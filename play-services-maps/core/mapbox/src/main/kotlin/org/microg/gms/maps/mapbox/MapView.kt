@@ -34,6 +34,11 @@ class MapViewImpl(private val context: Context, options: GoogleMapOptions?) : IM
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Log.d(TAG, "onCreate: ${options?.camera?.target}")
+        if (map != null) {
+            Log.d(TAG, "onCreate: map already created, ignoring")
+            return
+        }
+
         map = if (options.liteMode) {
             LiteGoogleMapImpl(context, options)
         } else {
