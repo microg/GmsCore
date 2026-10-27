@@ -26,6 +26,7 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
     private lateinit var allowRegister: TwoStatePreference
     private lateinit var status: Preference
     private lateinit var unregister: Preference
+    private lateinit var registerAgain: Preference
     private lateinit var unregisterCat: PreferenceCategory
 
     private lateinit var database: GcmDatabase
@@ -47,6 +48,7 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
         wakeForDelivery = preferenceScreen.findPreference("pref_push_app_wake_for_delivery") ?: wakeForDelivery
         allowRegister = preferenceScreen.findPreference("pref_push_app_allow_register") ?: allowRegister
         unregister = preferenceScreen.findPreference("pref_push_app_unregister") ?: unregister
+        registerAgain = preferenceScreen.findPreference("pref_push_app_register_again") ?: registerAgain
         unregisterCat = preferenceScreen.findPreference("prefcat_push_app_unregister") ?: unregisterCat
         status = preferenceScreen.findPreference("pref_push_app_status") ?: status
         wakeForDelivery.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValue ->
@@ -59,7 +61,7 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
             if (!enabled) {
                 val registrations = packageName?.let { database.getRegistrationsByApp(it) } ?: emptyList()
                 if (registrations.isNotEmpty()) {
-                    showUnregisterConfirm(R.string.gcm_unregister_after_deny_message)
+                    showUnregisterConfirm(R.string.gcm_unregister_after_deny_message) { deleteRegistrations() }
                 }
             }
             database.setAppAllowRegister(packageName, enabled)
@@ -67,25 +69,38 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
             true
         }
         unregister.onPreferenceClickListener = Preference.OnPreferenceClickListener {
-            showUnregisterConfirm(R.string.gcm_unregister_confirm_message)
+            showUnregisterConfirm(R.string.gcm_unregister_confirm_message) { setReceiveMessages(false) }
+            true
+        }
+        registerAgain.onPreferenceClickListener = Preference.OnPreferenceClickListener {
+            setReceiveMessages(true)
             true
         }
     }
 
 
-    private fun showUnregisterConfirm(unregisterConfirmDesc: Int) {
+    private fun showUnregisterConfirm(unregisterConfirmDesc: Int, onConfirm: () -> Unit) {
         val pm = requireContext().packageManager
         val applicationInfo = pm.getApplicationInfoIfExists(packageName)
         requireContext().buildAlertDialog()
                 .setTitle(getString(R.string.gcm_unregister_confirm_title, applicationInfo?.loadLabel(pm)
                         ?: packageName))
                 .setMessage(unregisterConfirmDesc)
-                .setPositiveButton(android.R.string.yes) { _, _ -> unregister() }
+                .setPositiveButton(android.R.string.yes) { _, _ -> onConfirm() }
                 .setNegativeButton(android.R.string.no) { _, _ -> }
                 .show()
     }
 
-    private fun unregister() {
+    private fun setReceiveMessages(receiveMessages: Boolean) {
+        lifecycleScope.launchWhenResumed {
+            withContext(Dispatchers.IO) {
+                database.setAppReceiveMessages(packageName, receiveMessages)
+            }
+            updateDetails()
+        }
+    }
+
+    private fun deleteRegistrations() {
         lifecycleScope.launchWhenResumed {
             withContext(Dispatchers.IO) {
                 for (registration in database.getRegistrationsByApp(packageName)) {
@@ -108,7 +123,10 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
             wakeForDelivery.isChecked = app?.wakeForDelivery ?: true
             allowRegister.isChecked = app?.allowRegister ?: true
             val registrations = packageName?.let { database.getRegistrationsByApp(it) } ?: emptyList()
+            val receiveMessages = app?.receiveMessages ?: true
             unregisterCat.isVisible = registrations.isNotEmpty()
+            unregister.isVisible = receiveMessages
+            registerAgain.isVisible = !receiveMessages
 
             val sb = StringBuilder()
             if ((app?.totalMessageCount ?: 0L) == 0L) {

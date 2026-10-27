@@ -43,6 +43,11 @@
             android:key="pref_push_app_unregister"
             android:title="@string/gcm_unregister_app"
             app:iconSpaceReserved="false" />
+        <Preference
+            android:key="pref_push_app_register_again"
+            android:summary="@string/pref_push_app_register_again_summary"
+            android:title="@string/pref_push_app_register_again_title"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory

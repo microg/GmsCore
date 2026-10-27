@@ -69,7 +69,7 @@ class PushNotificationAllAppsFragment : PreferenceFragmentCompat() {
                         true
                     }
                     pref.key = "pref_push_app_" + app.packageName
-                    pref to (database.getRegistrationsByApp(app.packageName))
+                    pref to (app.receiveMessages && database.getRegistrationsByApp(app.packageName).isNotEmpty())
                 }.sortedBy {
                     it.first.title.toString().lowercase()
                 }.mapIndexed { idx, pair ->
@@ -88,12 +88,12 @@ class PushNotificationAllAppsFragment : PreferenceFragmentCompat() {
             var hadUnregistered = false
 
             for (pair in apps) {
-                if (pair.second.isEmpty()) {
-                    unregistered.addPreference(pair.first)
-                    hadUnregistered = true
-                } else {
+                if (pair.second) {
                     registered.addPreference(pair.first)
                     hadRegistered = true
+                } else {
+                    unregistered.addPreference(pair.first)
+                    hadUnregistered = true
                 }
             }
 
