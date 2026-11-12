@@ -18,7 +18,7 @@ import java.util.List;
 @SafeParcelable.Class
 public final class RawDataPoint extends AbstractSafeParcelable {
     @Field(1)
-    final long timestampNanos;
+    final long endTimeNanos;
     @Field(2)
     final long startTimeNanos;
     @Field(3)
@@ -31,10 +31,10 @@ public final class RawDataPoint extends AbstractSafeParcelable {
     final long rawTimestamp;
 
     @Constructor
-    public RawDataPoint(@Param(1) long timestampNanos, @Param(2) long startTimeNanos,
+    public RawDataPoint(@Param(1) long endTimeNanos, @Param(2) long startTimeNanos,
                         @Param(3) Value[] values, @Param(4) int dataSourceIndex,
                         @Param(5) int originalDataSourceIndex, @Param(6) long rawTimestamp) {
-        this.timestampNanos = timestampNanos;
+        this.endTimeNanos = endTimeNanos;
         this.startTimeNanos = startTimeNanos;
         this.values = values;
         this.dataSourceIndex = dataSourceIndex;
