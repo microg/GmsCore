@@ -50,4 +50,6 @@
     <string name="pref_location_timeline_summary">定期記錄您的位置資訊，並提供給 Google 地圖時間軸使用。</string>
     <string name="pref_location_timeline_upload_title">同步至 Google 帳號</string>
     <string name="pref_location_timeline_upload_summary">將定位記錄同步至 Google 伺服器，以便在其他裝置上顯示。</string>
+    <string name="pref_location_timeline_accounts_title">透過 Google 帳戶管理</string>
+    <string name="pref_location_timeline_accounts_summary">選擇帳戶以管理其時間軸與伺服器同步設定。</string>
 </resources>
