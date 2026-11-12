@@ -23,6 +23,7 @@ import com.google.android.gms.fitness.request.UnsubscribeRequest
 import com.google.android.gms.fitness.service.FitnessStepRecorder
 import com.google.android.gms.fitness.result.ListSubscriptionsResult
 import com.google.android.gms.fitness.service.enforceActivityRecognitionPermission
+import com.google.android.gms.fitness.service.fitnessAccountName
 import org.microg.gms.BaseService
 import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
@@ -35,10 +36,9 @@ class FitRecordingBroker : BaseService(TAG, GmsService.FIT_RECORDING) {
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
         val packageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
             ?: throw IllegalArgumentException("Missing package name")
-        val clientId = "${request.account?.name.orEmpty()}\n$packageName"
         Log.d(TAG, "handleServiceRequest: packageName: $packageName")
         FitnessStepRecorder.resume(this)
-        callback.onPostInitCompleteWithConnectionInfo(CommonStatusCodes.SUCCESS, FitRecordingBrokerImpl(applicationContext, clientId, packageName),
+        callback.onPostInitCompleteWithConnectionInfo(CommonStatusCodes.SUCCESS, FitRecordingBrokerImpl(applicationContext, request.account.fitnessAccountName, packageName),
             ConnectionInfo().apply {
                 features = FITNESS_FEATURES
             })
@@ -48,7 +48,7 @@ class FitRecordingBroker : BaseService(TAG, GmsService.FIT_RECORDING) {
 
 class FitRecordingBrokerImpl(
     private val context: Context,
-    private val clientId: String,
+    private val accountName: String?,
     private val packageName: String
 ) : IGoogleFitRecordingApi.Stub() {
 
@@ -57,7 +57,7 @@ class FitRecordingBrokerImpl(
         val dataType = request.subscription.dataType ?: request.subscription.dataSource?.dataType
         val status = if (dataType?.name == DataType.TYPE_STEP_COUNT_DELTA.name) {
             context.enforceActivityRecognitionPermission(packageName)
-            if (FitnessStepRecorder.subscribe(context, clientId, request.subscription)) {
+            if (FitnessStepRecorder.subscribe(context, accountName, packageName, request.subscription)) {
                 Status.SUCCESS
             } else {
                 Status(FitnessStatusCodes.TRANSIENT_ERROR)
@@ -70,14 +70,14 @@ class FitRecordingBrokerImpl(
 
     override fun unsubscribe(request: UnsubscribeRequest) {
         Log.d(TAG, "unsubscribe request: $request")
-        FitnessStepRecorder.unsubscribe(context, clientId, request.dataType, request.dataSource)
+        FitnessStepRecorder.unsubscribe(context, accountName, packageName, request.dataType, request.dataSource)
         request.callback.onResult(Status.SUCCESS)
     }
 
     override fun listSubscriptions(request: ListSubscriptionsRequest) {
         Log.d(TAG, "listSubscriptions request: $request")
         return request.callback.onListSubscriptions(ListSubscriptionsResult(
-            FitnessStepRecorder.subscriptions(context, clientId, request.dataType), Status.SUCCESS
+            FitnessStepRecorder.subscriptions(context, accountName, packageName, request.dataType), Status.SUCCESS
         ))
     }
 
