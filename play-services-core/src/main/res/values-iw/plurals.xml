@@ -1,3 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <plurals name="pref_unifiednlp_summary">
+        <item quantity="one"><xliff:g example="1">%1$d</xliff:g> שרת עורפי הוגדר</item>
+        <item quantity="two"><xliff:g example="2">%1$d</xliff:g> שרתי עורף הוגדרו</item>
+        <item quantity="other"><xliff:g example="3">%1$d</xliff:g> שרתי עורף הוגדרו</item>
+    </plurals>
+    <plurals name="gcm_registered_apps_counter">
+        <item quantity="one"><xliff:g example="1">%1$d</xliff:g> אפליקציה רשומה</item>
+        <item quantity="two"><xliff:g example="2">%1$d</xliff:g> אפליקציות רשומות</item>
+        <item quantity="other"><xliff:g example="123">%1$d</xliff:g> אפליקציות רשומות</item>
+    </plurals>
+    <plurals name="cond_perm_summary">
+        <item quantity="one">לא ניתנה הרשאה שנדרשת לפעולה תקינה של שירותי microG.</item>
+        <item quantity="two">לא ניתנו הרשאות שנדרשות לפעולה תקינה של שירותי microG.</item>
+        <item quantity="other">לא ניתנו הרשאות שנדרשות לפעולה תקינה של שירותי microG.</item>
+    </plurals>
+    <plurals name="cond_perm_action">
+        <item quantity="one">בקשת ההרשאה החסרה</item>
+        <item quantity="two">בקשת ההרשאות החסרות</item>
+        <item quantity="other">בקשת ההרשאות החסרות</item>
+    </plurals>
 </resources>

@@ -1,5 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="service_name_location">מיקום</string>
     <string name="prefcat_geocoder_title">מפענח כתובות</string>
+    <string name="prefcat_location_apps_title">גישה לאחרונה</string>
+    <string name="prefcat_location_wifi_title">מיקום לפי Wi-Fi</string>
+    <string name="prefcat_location_cell_title">מיקום לפי רשת סלולרית</string>
+    <string name="pref_location_wifi_online_enabled_title">בקשה משירות מקוון</string>
+    <string name="pref_location_wifi_online_enabled_summary">אחזור מיקום מבוסס Wi-Fi משירות מיקום מקוון.</string>
+    <string name="pref_location_wifi_moving_enabled_title">בקשה מנקודה חמה</string>
+    <string name="pref_location_wifi_moving_enabled_summary">אחזור מיקום Wi-Fi ישירות מנקודות חמות נתמכות בעת חיבור אליהן.</string>
+    <string name="pref_location_wifi_learning_enabled_title">זכירה מ-GPS</string>
+    <string name="pref_location_wifi_learning_enabled_summary">שמירת מיקומי Wi-Fi באופן מקומי כאשר נעשה שימוש ב-GPS.</string>
+    <string name="pref_location_cell_online_enabled_title">בקשה משירות מקוון</string>
+    <string name="pref_location_cell_online_enabled_summary">אחזור מיקומי אנטנות סלולריות משירות מיקום מקוון.</string>
+    <string name="pref_location_cell_learning_enabled_title">זכירה מ-GPS</string>
+    <string name="pref_location_cell_learning_enabled_summary">שמירת מיקומי רשת סלולרית באופן מקומי כאשר נעשה שימוש ב-GPS.</string>
+    <string name="pref_geocoder_nominatim_enabled_title">שימוש ב-Nominatim</string>
+    <string name="pref_geocoder_nominatim_enabled_summary">פענוח כתובות באמצעות OpenStreetMap Nominatim.</string>
+    <string name="fragment_location_apps_title">אפליקציות עם גישה למיקום</string>
+    <string name="location_app_last_access_at">גישה אחרונה: <xliff:g example="Yesterday, 02:20 PM">%1$s</xliff:g></string>
+    <string name="pref_location_app_force_coarse_title">אילוץ מיקום משוער</string>
+    <string name="pref_location_app_force_coarse_summary">מחזיר תמיד לאפליקציה הזו מיקום משוער בלבד, תוך התעלמות מרמת ההרשאה שלה.</string>
+    <string name="prefcat_app_last_location">המיקום האחרון שדווח</string>
+    <string name="location_settings_dialog_message_title_for_better_experience">לחוויה טובה יותר, הפעל את המיקום במכשיר, שמשתמש בשירות המיקום של microG</string>
+    <string name="location_settings_dialog_message_title_to_continue">כדי להמשיך, הפעל את המיקום במכשיר, שמשתמש בשירות המיקום של microG</string>
+    <string name="location_settings_dialog_message_details_start_paragraph">המכשיר שלך יצטרך:</string>
+    <string name="location_settings_dialog_message_location_services_gps_and_nlp">להשתמש ב-GPS, ב-Wi-Fi, ברשתות סלולריות ובחיישנים</string>
+    <string name="location_settings_dialog_message_grant_permissions">להעניק הרשאות מיקום לשירותי microG</string>
+    <string name="location_settings_dialog_message_gls_consent">להשתמש בשירות המיקום של microG; כחלק משירות זה, microG עשוי לאסוף נתוני מיקום באופן תקופתי ולהשתמש בהם באופן אנונימי כדי לשפר את דיוק המיקום ואת השירותים מבוססי המיקום.</string>
+    <string name="location_settings_dialog_message_details_end_paragraph">לפרטים, עבור להגדרות המיקום.</string>
+    <string name="location_settings_dialog_btn_cancel">לא, תודה</string>
+    <string name="location_settings_dialog_btn_sure">אישור</string>
+    <string name="pref_location_custom_url_summary">אפשרות זו מאפשרת להגדיר כתובת URL מותאמת אישית לשירות. ערכים לא תקינים עלולים לגרום לכך ששירותי המיקום לא יגיבו או יהיו לא זמינים כלל.</string>
+    <string name="pref_location_custom_url_details">הנתיב /v1/geolocate מתווסף אוטומטית. אם ספק המיקום דורש מפתח, תוכל להוסיף אותו כפרמטר שאילתה לכתובת הבסיס.</string>
+    <string name="pref_location_custom_url_input_hint">כתובת URL מותאמת אישית של השירות</string>
+    <string name="pref_location_custom_source_title">מותאם אישית</string>
+    <string name="pref_location_source_title">בחירת שירות מיקום מקוון</string>
+    <string name="pref_location_source_terms">תנאים / פרטיות</string>
+    <string name="pref_location_source_suggested">מומלץ</string>
+    <string name="pref_location_import_export_title">ייבוא או ייצוא של נתוני מיקום</string>
+    <string name="notification_config_required_title">נדרשת הגדרה</string>
+    <string name="notification_config_required_text_online_sources">כדי להמשיך להשתמש בשירותי מיקום מקוונים, עליך לבחור שירות נתוני מיקום.</string>
+    <string name="location_data_export_wifi_title">ייצוא מסד הנתונים המקומי של מיקומי Wi-Fi</string>
+    <string name="location_data_export_cell_title">ייצוא מסד הנתונים המקומי של מיקומי אנטנות סלולריות</string>
+    <string name="location_data_import_title">ייבוא נתוני מיקום מקובץ</string>
+    <string name="location_data_import_result_toast">יובאו %1$d רשומות.</string>
+    <string name="prefcat_location_timeline_title">Google Maps Timeline</string>
+    <string name="pref_location_timeline_title">הפעלת היסטוריית מיקומים</string>
+    <string name="pref_location_timeline_summary">תיעוד תקופתי של פרטי המיקום שלך והפיכתם לזמינים ב-Google Maps Timeline.</string>
+    <string name="pref_location_timeline_upload_title">סנכרון לחשבון Google</string>
+    <string name="pref_location_timeline_upload_summary">סנכרון היסטוריית המיקומים לשרתי Google, כדי שאפשר יהיה להציג אותה במכשירים אחרים.</string>
+    <string name="pref_location_timeline_accounts_title">ניהול לפי חשבון Google</string>
+    <string name="pref_location_timeline_accounts_summary">בחירת חשבון לניהול הגדרות ה-Timeline והסנכרון עם השרת שלו.</string>
 </resources>
