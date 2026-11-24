@@ -408,7 +408,8 @@
         </receiver>
 
         <receiver
-            android:name="org.microg.gms.common.PersistentTrustedReceiver">
+            android:name="org.microg.gms.common.PersistentTrustedReceiver"
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.PACKAGE_DATA_CLEARED" />
                 <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED" />
