@@ -36,7 +36,7 @@ private const val AES_BLOCK_SIZE = 16
 private const val AEM_ALGORITHM = "AES/CTR/NoPadding"
 
 val currentIntervalNumber: Int
-    get() = floor(System.currentTimeMillis() / 1000.0 / ROLLING_WINDOW_LENGTH).toInt()
+    get() = (System.currentTimeMillis() / 1000L / ROLLING_WINDOW_LENGTH).toInt()
 
 val currentDayRollingStartNumber: Int
     get() = getDayRollingStartNumber(currentIntervalNumber)
