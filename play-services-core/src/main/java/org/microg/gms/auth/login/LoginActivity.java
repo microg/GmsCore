@@ -87,8 +87,6 @@ import static org.microg.gms.gcm.ExtensionsKt.KEY_GCM_REGISTER_ACCOUNT_NAME;
 public class LoginActivity extends AssistantActivity {
     public static final String TMPL_NEW_ACCOUNT = "new_account";
     public static final String EXTRA_TMPL = "tmpl";
-    public static final String EXTRA_EMAIL = "email";
-    public static final String EXTRA_TOKEN = "masterToken";
     public static final String EXTRA_RE_AUTH_ACCOUNT = "re_auth_account";
     public static final int STATUS_BAR_DISABLE_BACK = 0x00400000;
 
@@ -185,19 +183,7 @@ public class LoginActivity extends AssistantActivity {
             reAuthAccount = getIntent().getParcelableExtra(EXTRA_RE_AUTH_ACCOUNT);
             isReAuth = reAuthAccount != null;
         }
-        if (getIntent().hasExtra(EXTRA_TOKEN)) {
-            if (getIntent().hasExtra(EXTRA_EMAIL)) {
-                AccountManager accountManager = AccountManager.get(this);
-                Account account = new Account(getIntent().getStringExtra(EXTRA_EMAIL), accountType);
-                accountManager.addAccountExplicitly(account, getIntent().getStringExtra(EXTRA_TOKEN), null);
-                if (isAuthVisible(this) && SDK_INT >= 26) {
-                    accountManager.setAccountVisibility(account, PACKAGE_NAME_KEY_LEGACY_NOT_VISIBLE, VISIBILITY_USER_MANAGED_VISIBLE);
-                }
-                retrieveGmsToken(account);
-            } else {
-                retrieveRtToken(getIntent().getStringExtra(EXTRA_TOKEN));
-            }
-        } else if (android.os.Build.VERSION.SDK_INT < 21 || isReAuth) {
+        if (android.os.Build.VERSION.SDK_INT < 21 || isReAuth) {
             init();
         } else {
             setMessage(R.string.auth_before_connect);
