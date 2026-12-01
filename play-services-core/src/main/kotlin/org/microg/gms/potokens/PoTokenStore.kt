@@ -11,8 +11,10 @@ import com.google.android.gms.BuildConfig
 import androidx.core.content.edit
 
 private const val KEY_PO_TOKEN_WINDOW_STATE_VERSION = "po_token_window_state_version"
+private const val KEY_LAST_INTERVAL_TRIGGER_TIME = "po_token_last_interval_trigger_time"
+private const val PO_TOKEN_EXPIRATION_TIME = 7 * 24 * 60 * 60 * 1000L // 7 days
 
-class PoTokenStore(context: Context) {
+class PoTokenStore(private val context: Context) {
 
     private val sp: SharedPreferences =
         context.getSharedPreferences("com.google.android.gms.potokens", Context.MODE_PRIVATE)
@@ -30,6 +32,10 @@ class PoTokenStore(context: Context) {
                     putInt(KEY_PO_TOKEN_WINDOW_STATE_VERSION, BuildConfig.VERSION_CODE)
                 }
             }
+        }
+        // Restore intervalFlag from SharedPreferences if not migrating version
+        if (storedVersion >= BuildConfig.VERSION_CODE && !sp.contains(KEY_PO_TOKEN_INTERVAL_FLAG)) {
+            intervalFlag = sp.getBoolean(KEY_PO_TOKEN_INTERVAL_FLAG, false)
         }
     }
 
@@ -67,10 +73,42 @@ class PoTokenStore(context: Context) {
 
     fun updateIntervalFlag(flag: Boolean) {
         intervalFlag = flag
+        sp.edit().putBoolean(KEY_PO_TOKEN_INTERVAL_FLAG, flag).apply()
     }
 
     fun getIntervalFlag(): Boolean {
         return intervalFlag
+    }
+
+    fun saveLastIntervalTriggerTime(time: Long?) {
+        sp.edit().putLong(KEY_LAST_INTERVAL_TRIGGER_TIME, time ?: -1).apply()
+    }
+
+    fun getLastIntervalTriggerTime(): Long? {
+        val time = sp.getLong(KEY_LAST_INTERVAL_TRIGGER_TIME, -1L)
+        return if (time == -1L) null else time
+    }
+
+    fun saveUsedTokenInfoEncrypted(info: IntegrityTokenInfo) {
+        // Store both plain (for compatibility) and encrypted
+        sp.edit().putString(KEY_USED_INTEGRITY_TOKEN_INFO, info.toJsonStr()).apply()
+        PoTokenCrypto.putEncryptedString(context, KEY_USED_INTEGRITY_TOKEN_INFO_ENCRYPTED, info.toJsonStr())
+    }
+
+    fun loadUsedIntegrityTokenInfoEncrypted(): IntegrityTokenInfo? {
+        val encryptedJson = PoTokenCrypto.getEncryptedString(context, KEY_USED_INTEGRITY_TOKEN_INFO_ENCRYPTED)
+        if (encryptedJson != null) {
+            return parseToIntegrityTokenInfo(encryptedJson)
+        }
+        return null
+    }
+
+    fun clearExpiredTokens() {
+        val updateTime = getLastUpdateTime()
+        if (updateTime > 0 && System.currentTimeMillis() - updateTime > PO_TOKEN_EXPIRATION_TIME) {
+            sp.edit().clear().apply()
+            intervalFlag = false
+        }
     }
 
     fun clearOldTokenInfo() {
