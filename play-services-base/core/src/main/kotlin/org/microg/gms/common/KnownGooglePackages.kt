@@ -223,6 +223,12 @@ private val KNOWN_GOOGLE_PACKAGES = mapOf(
         setOf(ACCOUNT, AUTH, OWNER, CREDENTIALS)
     ),
 
+    // Google Read Along
+    Pair(
+        PackageAndCertHash("com.google.android.apps.seekh", SHA256, "91cee23760826348d2d4ba19d1cf0e4dd611df52f65893aa9b1f0576647d1848"),
+        setOf(ACCOUNT, AUTH, OWNER, APP_CERT)
+    ),
+
     // Google Finance
     Pair(
         PackageAndCertHash("com.google.android.apps.finance", SHA256, "52084247aba308cb08f4befc89e869ce3dc4cbce2329f524a9bb3b10bf7d9864"),
