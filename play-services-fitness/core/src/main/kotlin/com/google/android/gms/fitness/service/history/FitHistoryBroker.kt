@@ -9,6 +9,7 @@ import com.google.android.gms.fitness.service.FITNESS_FEATURES
 import android.os.Parcel
 import android.util.Log
 import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.api.Status
 import com.google.android.gms.common.internal.ConnectionInfo
 import com.google.android.gms.common.internal.GetServiceRequest
 import com.google.android.gms.common.internal.IGmsCallbacks
@@ -18,6 +19,7 @@ import com.google.android.gms.fitness.request.DataDeleteRequest
 import com.google.android.gms.fitness.request.DataInsertRequest
 import com.google.android.gms.fitness.request.DataPointChangesRequest
 import com.google.android.gms.fitness.request.DataReadRequest
+import com.google.android.gms.fitness.request.DataReadResult
 import com.google.android.gms.fitness.request.DataUpdateListenerRegistrationRequest
 import com.google.android.gms.fitness.request.DataUpdateListenerUnregistrationRequest
 import com.google.android.gms.fitness.request.DataUpdateRequest
@@ -46,6 +48,7 @@ class FitHistoryBrokerImpl : IGoogleFitHistoryApi.Stub() {
 
     override fun readData(request: DataReadRequest?) {
         Log.d(TAG, "Not implemented readData: $request")
+        request?.callback?.onPostResult(unsupportedReadResult())
     }
 
     override fun insertData(request: DataInsertRequest?) {
@@ -106,4 +109,8 @@ class FitHistoryBrokerImpl : IGoogleFitHistoryApi.Stub() {
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean =
         warnOnTransactionIssues(code, reply, flags, TAG) { super.onTransact(code, data, reply, flags) }
+
+    private fun unsupportedReadResult() = DataReadResult().apply {
+        status = Status(CommonStatusCodes.ERROR, "Reading fitness data is not supported")
+    }
 }
