@@ -19,9 +19,20 @@ public class RcsService extends Service {
 
     private final IRcsService.Stub binder = new IRcsService.Stub() {
         @Override
-        public void basicTypes(int anInt, long aLong, boolean aBoolean, float aFloat,
-                double aDouble, String aString) throws RemoteException {
-            // Placeholder para compatibilidade com interface AIDL
+        public boolean isRcsServiceAvailable() throws RemoteException {
+            Log.d(TAG, "isRcsServiceAvailable called");
+            return false;
+        }
+
+        @Override
+        public void deleteThread(int threadId) throws RemoteException {
+            Log.d(TAG, "deleteThread called: " + threadId);
+        }
+
+        @Override
+        public int getMessageCount(int rcsThreadId) throws RemoteException {
+            Log.d(TAG, "getMessageCount called: " + rcsThreadId);
+            return 0;
         }
     };
 
