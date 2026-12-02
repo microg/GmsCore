@@ -25,21 +25,13 @@ import org.microg.gms.utils.warnOnTransactionIssues
 private const val TAG = "PhenotypeService"
 private const val STORAGE_INFO_UNAVAILABLE = 29514
 
-internal val PHENOTYPE_FEATURES = arrayOf(
-    Feature("get_storage_info_api", 1L),
-)
-
-internal fun deliverStorageInfoFallback(callbacks: IGetStorageInfoCallbacks) {
-    callbacks.onResult(Status(STORAGE_INFO_UNAVAILABLE), null)
-}
-
 class PhenotypeService : BaseService(TAG, GmsService.PHENOTYPE) {
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest?, service: GmsService?) {
         val packageName = PackageUtils.getAndCheckCallingPackage(this, request?.packageName)
         callback.onPostInitCompleteWithConnectionInfo(
             0,
             PhenotypeServiceImpl(packageName).asBinder(),
-            ConnectionInfo().apply { features = PHENOTYPE_FEATURES },
+            ConnectionInfo().apply { features = arrayOf(Feature("get_storage_info_api", 1L)) },
         )
     }
 }
@@ -302,7 +294,7 @@ class PhenotypeServiceImpl(val packageName: String?) : IPhenotypeService.Stub() 
     override fun getStorageInfo(callbacks: IGetStorageInfoCallbacks) {
         Log.d(TAG, "getStorageInfo()")
         // Current Google Messages explicitly treats 29514 as a storage-info fallback.
-        deliverStorageInfoFallback(callbacks)
+        callbacks.onResult(Status(STORAGE_INFO_UNAVAILABLE), null)
     }
 
     override fun syncAllAfterOperation(callbacks: IPhenotypeCallbacks?, p1: Long) {
