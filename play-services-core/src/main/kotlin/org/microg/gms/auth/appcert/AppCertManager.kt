@@ -114,7 +114,7 @@ class AppCertManager(private val context: Context) {
 
                     override fun deliverError(error: VolleyError) {
                         if (error.networkResponse != null) {
-                            Log.d(TAG, "DeviceKey request failed with HTTP ${error.networkResponse.statusCode}")
+                            Log.d(TAG, "Error: ${Base64.encodeToString(error.networkResponse.data, 2)}")
                         } else {
                             Log.d(TAG, "Error: ${error.message}")
                         }
@@ -155,7 +155,7 @@ class AppCertManager(private val context: Context) {
         val proto = if (deviceKey != null) {
             val macSecret = deviceKey.macSecret?.toByteArray()
             if (macSecret == null) {
-                Log.w(TAG, "Invalid device key: missing MAC secret")
+                Log.w(TAG, "Invalid device key: $deviceKey")
                 return null
             }
             val mac = Mac.getInstance("HMACSHA256")
@@ -177,7 +177,7 @@ class AppCertManager(private val context: Context) {
             )
             return null // TODO
         }
-        Log.d(TAG, "Spatula header generated")
+        Log.d(TAG, "Spatula Header: $proto")
         return Base64.encodeToString(proto.encode(), Base64.NO_WRAP)
     }
 
