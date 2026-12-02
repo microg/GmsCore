@@ -18,6 +18,7 @@ import android.os.Parcel;
 import android.os.RemoteException;
 import android.util.Log;
 import org.microg.signature.fake.R;
+import org.microg.signature.fake.SystemQueryLog;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -74,6 +75,7 @@ public class SignatureService extends Service {
 
         @Override
         public String[] querySignature(String packageName, boolean suggested) throws RemoteException {
+            SystemQueryLog.recordQuery(SignatureService.this);
             try (Cursor cursor = database.query(TABLE_APPLIST, null, COLUMN_NAME + "=?",
                     new String[]{packageName}, null, null, null)) {
                 switch (cursor.getCount()) {

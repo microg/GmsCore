@@ -129,6 +129,9 @@ Please set up a password, PIN, or pattern lock screen."</string>
     <string name="self_check_resolution_perm_granted">This is a strong indicator that the ROM does support signature spoofing, but requires further action to activate it. Please check the documentation on which steps might be required.</string>
     <string name="self_check_name_system_spoofs">System spoofs signature: </string>
     <string name="self_check_resolution_system_spoofs">Please check the documentation on which steps might be required.</string>
+    <string name="self_check_name_huawei_signature_service">Huawei system asks microG for its signature: </string>
+    <string name="self_check_resolution_huawei_signature_service">The Huawei system has not asked microG for its signature since the device was started. Either this microG build is not signed with the official key, or this system does not support Huawei\'s signature spoofing.</string>
+    <string name="self_check_resolution_huawei_signature_service_not_recorded">microG has not recorded a signature request from the Huawei system yet. Open Self-Check again.</string>
 
     <string name="self_check_pkg_gms">microG Services</string>
     <string name="self_check_pkg_vending">microG Companion / Play Store</string>
