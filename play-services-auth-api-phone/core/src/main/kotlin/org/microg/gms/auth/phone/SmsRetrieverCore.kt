@@ -42,6 +42,8 @@ import kotlinx.coroutines.sync.withLock
 import org.microg.gms.auth.phone.SmsRetrieverRequestType.RETRIEVER
 import org.microg.gms.auth.phone.SmsRetrieverRequestType.USER_CONSENT
 import org.microg.gms.common.Constants
+import org.microg.gms.common.IIntentMessenger
+import org.microg.gms.common.InternalIntentMessenger
 import org.microg.gms.utils.getSignatures
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -141,20 +143,17 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
     private fun sendUserConsentBroadcast(request: SmsRetrieverRequest, messageBody: String) {
         val userConsentIntent = Intent(context, UserConsentPromptActivity::class.java)
         userConsentIntent.setPackage(Constants.GMS_PACKAGE_NAME)
-        userConsentIntent.putExtra(EXTRA_MESSENGER, Messenger(object : Handler(Looper.getMainLooper()) {
-            override fun handleMessage(msg: Message) {
-                if (Binder.getCallingUid() == Process.myUid()) {
-                    if (msg.what == MSG_REQUEST_MESSAGE_BODY) {
-                        msg.replyTo?.send(Message.obtain().apply {
-                            what = 1
-                            data = bundleOf("message" to messageBody)
-                        })
-                    } else if (msg.what == MSG_CONSUME_MESSAGE) {
-                        finishRequest(request)
-                    }
+        val mainHandler = Handler(Looper.getMainLooper())
+        val messenger = InternalIntentMessenger { intent ->
+            when (intent.action) {
+                ACTION_REQUEST_MESSAGE_BODY -> {
+                    val replyTo = intent.extras?.getBinder(EXTRA_REPLY_TO)?.let { IIntentMessenger.Stub.asInterface(it) } ?: return@InternalIntentMessenger
+                    replyTo.sendIntent(Intent(ACTION_REQUEST_MESSAGE_BODY).putExtra(EXTRA_MESSAGE_BODY, messageBody))
                 }
+                ACTION_CONSUME_MESSAGE -> mainHandler.post { finishRequest(request) }
             }
-        }))
+        }
+        userConsentIntent.putExtras(bundleOf(EXTRA_MESSENGER to messenger))
 
         sendReply(request, Status.SUCCESS, bundleOf(SmsRetriever.EXTRA_CONSENT_INTENT to userConsentIntent), false)
     }
