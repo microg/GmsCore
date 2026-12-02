@@ -147,7 +147,6 @@ public class LoginActivity extends AssistantActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                Log.d(TAG, "pageFinished: " + view.getUrl());
                 String pageUrl = view.getUrl();
                 if (pageUrl == null) pageUrl = url;
                 if (pageUrl == null) return;
