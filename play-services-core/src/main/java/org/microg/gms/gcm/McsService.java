@@ -575,9 +575,9 @@ public class McsService extends Service implements Handler.Callback {
     private void handleAppMessage(DataMessageStanza msg) {
         String packageName = msg.category;
         GcmDatabase.App app = database.getApp(packageName);
-        if (app != null && !app.receiveMessages) {
-            logd(this, "Not delivering message to " + packageName + ": receiving disabled");
-            rootHandler.sendMessage(rootHandler.obtainMessage(MSG_ACK, "receiving disabled " + packageName));
+        if (app != null && !app.relayMessages) {
+            logd(this, "Not delivering message to " + packageName + ": relaying disabled");
+            rootHandler.sendMessage(rootHandler.obtainMessage(MSG_ACK, "relaying disabled " + packageName));
             return;
         }
         database.noteAppMessage(packageName, DataMessageStanza.ADAPTER.encodedSize(msg));

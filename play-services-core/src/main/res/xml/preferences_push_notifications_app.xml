@@ -27,6 +27,14 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
+            android:key="pref_push_app_relay_messages"
+            android:persistent="false"
+            android:summary="@string/pref_push_app_relay_messages_summary"
+            android:title="@string/pref_push_app_relay_messages_title"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
             android:key="pref_push_app_wake_for_delivery"
             android:persistent="false"
             android:summary="@string/pref_push_app_wake_for_delivery_summary"
@@ -42,11 +50,6 @@
         <Preference
             android:key="pref_push_app_unregister"
             android:title="@string/gcm_unregister_app"
-            app:iconSpaceReserved="false" />
-        <Preference
-            android:key="pref_push_app_register_again"
-            android:summary="@string/pref_push_app_register_again_summary"
-            android:title="@string/pref_push_app_register_again_title"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
