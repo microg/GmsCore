@@ -202,7 +202,7 @@ class PoTokenHelper(val context: Context) {
     suspend fun callPoToken(packageName: String, inputData: ByteArray): ByteArray = poTokenMutex.withLock {
         require(packageName.isNotBlank()) { "packageName must not be blank" }
         require(inputData.isNotEmpty()) { "inputData must not be empty" }
-        var tokenInfo = poTokenStore.loadUsedIntegrityTokenInfo()
+        var tokenInfo = poTokenStore.loadUsedIntegrityTokenInfoWithMigration()
         val lastUpdateTime = poTokenStore.getLastUpdateTime()
         val flag = poTokenStore.getIntervalFlag()
         val nowElapsed = SystemClock.elapsedRealtime()
@@ -277,7 +277,7 @@ class PoTokenHelper(val context: Context) {
             Base64.encodeToString(backup.toByteArray(), Base64.DEFAULT),
             System.currentTimeMillis()
         )
-        store.saveUsedTokenInfo(tokenInfo)
+        store.saveUsedTokenInfoEncrypted(tokenInfo)
         store.clearOldTokenInfo()
         Log.d(TAG, "buildPoToken postPoTokenForGms end")
         tokenInfo
