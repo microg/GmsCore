@@ -63,6 +63,21 @@ class PoTokenStore(private val context: Context) {
         }
     }
 
+    fun loadUsedIntegrityTokenInfoWithMigration(): IntegrityTokenInfo? {
+        // Try encrypted store first (new path)
+        val encrypted = loadUsedIntegrityTokenInfoEncrypted()
+        if (encrypted != null) {
+            return encrypted
+        }
+        // Fallback to plaintext (legacy migration)
+        val legacy = loadUsedIntegrityTokenInfo()
+        if (legacy != null) {
+            // Migrate legacy plaintext to encrypted store
+            saveUsedTokenInfoEncrypted(legacy)
+        }
+        return legacy
+    }
+
     fun updateLastUpdateTime() {
         sp.edit().putLong(KEY_PO_TOKEN_ACCESSED_TIME, System.currentTimeMillis()).apply()
     }
@@ -90,8 +105,7 @@ class PoTokenStore(private val context: Context) {
     }
 
     fun saveUsedTokenInfoEncrypted(info: IntegrityTokenInfo) {
-        // Store both plain (for compatibility) and encrypted
-        sp.edit().putString(KEY_USED_INTEGRITY_TOKEN_INFO, info.toJsonStr()).apply()
+        // Store only in encrypted storage; plaintext path is deprecated
         PoTokenCrypto.putEncryptedString(context, KEY_USED_INTEGRITY_TOKEN_INFO_ENCRYPTED, info.toJsonStr())
     }
 
@@ -107,6 +121,7 @@ class PoTokenStore(private val context: Context) {
         val updateTime = getLastUpdateTime()
         if (updateTime > 0 && System.currentTimeMillis() - updateTime > PO_TOKEN_EXPIRATION_TIME) {
             sp.edit().clear().apply()
+            PoTokenCrypto.removeEncryptedKey(context, KEY_USED_INTEGRITY_TOKEN_INFO_ENCRYPTED)
             intervalFlag = false
         }
     }
