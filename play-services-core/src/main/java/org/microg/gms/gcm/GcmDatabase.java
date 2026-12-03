@@ -21,7 +21,7 @@ import static android.os.Build.VERSION.SDK_INT;
 public class GcmDatabase extends SQLiteOpenHelper {
     private static final String TAG = GcmDatabase.class.getSimpleName();
     public static final String DB_NAME = "gcmstatus";
-    private static int DB_VERSION = 1;
+    private static int DB_VERSION = 2;
     private static final String CREATE_TABLE_APPS = "CREATE TABLE apps (" +
             "package_name TEXT," +
             "last_error TEXT DEFAULT ''," +
@@ -30,6 +30,7 @@ public class GcmDatabase extends SQLiteOpenHelper {
             "total_message_bytes INTEGER," +
             "allow_register INTEGER DEFAULT 1," +
             "wake_for_delivery INTEGER DEFAULT 1," +
+            "relay_messages INTEGER DEFAULT 1," +
             "PRIMARY KEY (package_name));";
     private static final String TABLE_APPS = "apps";
     private static final String FIELD_PACKAGE_NAME = "package_name";
@@ -39,6 +40,7 @@ public class GcmDatabase extends SQLiteOpenHelper {
     private static final String FIELD_TOTAL_MESSAGE_BYTES = "total_message_bytes";
     private static final String FIELD_ALLOW_REGISTER = "allow_register";
     private static final String FIELD_WAKE_FOR_DELIVERY = "wake_for_delivery";
+    private static final String FIELD_RELAY_MESSAGES = "relay_messages";
 
     private static final String CREATE_TABLE_REGISTRATIONS = "CREATE TABLE registrations (" +
             "package_name TEXT," +
@@ -69,6 +71,7 @@ public class GcmDatabase extends SQLiteOpenHelper {
         public final long totalMessageBytes;
         public final boolean allowRegister;
         public final boolean wakeForDelivery;
+        public final boolean relayMessages;
 
         private App(Cursor cursor) {
             packageName = cursor.getString(cursor.getColumnIndexOrThrow(FIELD_PACKAGE_NAME));
@@ -78,6 +81,7 @@ public class GcmDatabase extends SQLiteOpenHelper {
             totalMessageBytes = cursor.getLong(cursor.getColumnIndexOrThrow(FIELD_TOTAL_MESSAGE_BYTES));
             allowRegister = cursor.getLong(cursor.getColumnIndexOrThrow(FIELD_ALLOW_REGISTER)) == 1;
             wakeForDelivery = cursor.getLong(cursor.getColumnIndexOrThrow(FIELD_WAKE_FOR_DELIVERY)) == 1;
+            relayMessages = cursor.getLong(cursor.getColumnIndexOrThrow(FIELD_RELAY_MESSAGES)) == 1;
         }
 
         public boolean hasError() {
@@ -163,6 +167,12 @@ public class GcmDatabase extends SQLiteOpenHelper {
         db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
     }
 
+    public synchronized void setAppRelayMessages(String packageName, boolean relayMessages) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put(FIELD_RELAY_MESSAGES, relayMessages ? 1 : 0);
+        db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
+    }
 
     public synchronized void removeApp(String packageName) {
         SQLiteDatabase db = getWritableDatabase();
@@ -311,7 +321,9 @@ public class GcmDatabase extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        throw new IllegalStateException("Upgrades not supported");
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE " + TABLE_APPS + " ADD COLUMN " + FIELD_RELAY_MESSAGES + " INTEGER DEFAULT 1");
+        }
     }
 
 }
