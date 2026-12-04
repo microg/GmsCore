@@ -40,7 +40,6 @@ import java.lang.RuntimeException
 import android.os.Build.VERSION.SDK_INT
 import androidx.recyclerview.widget.LinearLayoutManager
 import org.microg.gms.games.DeleteApplicationDataRequest
-import org.microg.gms.games.GAMES_PACKAGE_NAME
 import org.microg.gms.games.fetchAllSelfPlayers
 import java.util.Locale
 
@@ -187,11 +186,8 @@ class GameDeletePlayAccountFragment : Fragment() {
                     val authToken = requestGameToken(requireContext(), account, scopes) ?: throw RuntimeException("authToken is null")
                     getPlayersFirstPartyClient(requireContext(), authToken).DeletePlayerFirstParty().execute(DeletePlayerRequest())
                 }
-                val defaultAccount = GamesConfigurationService.getDefaultAccount(requireContext(), GAMES_PACKAGE_NAME)
-                if (account.name == defaultAccount?.name) {
-                    GamesConfigurationService.setDefaultAccount(requireContext(), GAMES_PACKAGE_NAME, null)
-                }
-                GamesConfigurationService.setPlayer(requireContext(), account, null)
+                // Also forget the account for every game, so none of them signs in to the deleted profile again.
+                GamesConfigurationService.forgetAccount(requireContext(), account)
                 isDeleteRefreshState = true
                 initPlayers()
                 loadIndividualGames()
