@@ -252,12 +252,15 @@ suspend fun registerForGames(context: Context, account: Account) {
     }
 }
 
+class PlayerNotFoundException(val account: Account) : Exception("No Play Games profile for ${account.name}")
+
 suspend fun performGamesSignIn(
     context: Context,
     packageName: String,
     account: Account,
     permitted: Boolean = false,
     scopes: List<Scope> = emptyList(),
+    allowCreatePlayer: Boolean = GameProfileSettings.getAllowCreatePlayer(context),
     queue: RequestQueue = singleInstanceOf { Volley.newRequestQueue(context.applicationContext) }
 ): Boolean {
     val realScopes = scopes.realScopes
@@ -284,10 +287,8 @@ suspend fun performGamesSignIn(
                 val statusCode = e.networkResponse?.statusCode
                 when (statusCode) {
                     404 -> {
+                        if (!allowCreatePlayer) throw PlayerNotFoundException(account)
                         try {
-                            if (!GameProfileSettings.getAllowCreatePlayer(context)) {
-                                return false
-                            }
                             registerForGames(context, account)
                             fetchSelfPlayer(context, authResponse.auth, queue)
                         } catch (e : Exception){
