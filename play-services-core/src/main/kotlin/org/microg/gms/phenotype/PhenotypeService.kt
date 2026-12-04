@@ -90,6 +90,10 @@ private val CONFIGURATION_OPTIONS = mapOf(
         Flag("45772982", 0L, 0), // pure black render (without it the bars are blue/gray)
         Flag("45750622", true, 0), // Fix "Conversation requires an update"
         Flag("45763529", true, 0), // Make Gemini Live first-use consent open immediately from the Live button
+        // Replace legacy Gemini Spark UI with Chat / Task mode switcher ("Remy convergence")
+        Flag("45815656", true, 0),
+        // Persist selected Chat / Task mode across sessions
+        Flag("45865635", true, 0),
     ),
     "com.google.android.libraries.search.googleapp.user#com.google.android.googlequicksearchbox" to arrayOf(
         // Allow the "Saved" tab in the Google app to appear as "Activity."
