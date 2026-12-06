@@ -1,5 +1,7 @@
 package org.microg.gms.rcs;
 
+import java.util.List;
+
 interface IRcsService {
     boolean isRcsServiceAvailable();
     void deleteThread(int threadId);
@@ -14,7 +16,7 @@ interface IRcsService {
     void startTyping(int threadId);
     void stopTyping(int threadId);
     void fetchMessageHistory(int threadId, int limit);
-    void createGroup(String name, List<String> participants);
+    void createGroup(String name, in List<String> participants);
     void addParticipant(int groupId, String participant);
     void removeParticipant(int groupId, String participant);
     void setGroupName(int groupId, String name);

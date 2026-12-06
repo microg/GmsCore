@@ -25,7 +25,7 @@ public class RcsService extends Service {
         @Override
         public boolean isRcsServiceAvailable() throws RemoteException {
             Log.d(TAG, "isRcsServiceAvailable called");
-            return true;
+            return false; // Stub implementation - RCS not actually available
         }
 
         @Override
@@ -70,12 +70,12 @@ public class RcsService extends Service {
         @Override
         public boolean isRcsCapable() throws RemoteException {
             Log.d(TAG, "isRcsCapable called");
-            return true;
+            return false; // Stub implementation - RCS not actually capable
         }
 
         @Override
         public void sendMessage(int threadId, String message) throws RemoteException {
-            Log.d(TAG, "sendMessage called: threadId=" + threadId + " message=" + message);
+            Log.d(TAG, "sendMessage called: threadId=" + threadId);
         }
 
         @Override
@@ -100,22 +100,22 @@ public class RcsService extends Service {
 
         @Override
         public void createGroup(String name, List<String> participants) throws RemoteException {
-            Log.d(TAG, "createGroup called: name=" + name + " participants=" + participants);
+            Log.d(TAG, "createGroup called");
         }
 
         @Override
         public void addParticipant(int groupId, String participant) throws RemoteException {
-            Log.d(TAG, "addParticipant called: groupId=" + groupId + " participant=" + participant);
+            Log.d(TAG, "addParticipant called: groupId=" + groupId);
         }
 
         @Override
         public void removeParticipant(int groupId, String participant) throws RemoteException {
-            Log.d(TAG, "removeParticipant called: groupId=" + groupId + " participant=" + participant);
+            Log.d(TAG, "removeParticipant called: groupId=" + groupId);
         }
 
         @Override
         public void setGroupName(int groupId, String name) throws RemoteException {
-            Log.d(TAG, "setGroupName called: groupId=" + groupId + " name=" + name);
+            Log.d(TAG, "setGroupName called: groupId=" + groupId);
         }
 
         @Override
@@ -125,12 +125,12 @@ public class RcsService extends Service {
 
         @Override
         public void downloadAttachment(String attachmentUrl) throws RemoteException {
-            Log.d(TAG, "downloadAttachment called: " + attachmentUrl);
+            Log.d(TAG, "downloadAttachment called");
         }
 
         @Override
         public void sendAttachment(int threadId, String filePath) throws RemoteException {
-            Log.d(TAG, "sendAttachment called: threadId=" + threadId + " filePath=" + filePath);
+            Log.d(TAG, "sendAttachment called: threadId=" + threadId);
         }
     };
 
