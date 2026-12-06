@@ -223,6 +223,12 @@ private val KNOWN_GOOGLE_PACKAGES = mapOf(
         setOf(ACCOUNT, AUTH, OWNER, CREDENTIALS)
     ),
 
+    // Google Read Along
+    Pair(
+        PackageAndCertHash("com.google.android.apps.seekh", SHA256, "91cee23760826348d2d4ba19d1cf0e4dd611df52f65893aa9b1f0576647d1848"),
+        setOf(ACCOUNT, AUTH, OWNER, APP_CERT)
+    ),
+
     // Google Finance
     Pair(
         PackageAndCertHash("com.google.android.apps.finance", SHA256, "52084247aba308cb08f4befc89e869ce3dc4cbce2329f524a9bb3b10bf7d9864"),
@@ -232,6 +238,12 @@ private val KNOWN_GOOGLE_PACKAGES = mapOf(
     // Flow
     Pair(
         PackageAndCertHash("com.google.android.apps.labs.whisk", SHA256, "2e7dbb9211acf86e2d288d1a0a4705b1480565d2dde54c1a66c11897d1c7c232"),
+        setOf(ACCOUNT, AUTH, OWNER)
+    ),
+
+    // Online Insights Study
+    Pair(
+        PackageAndCertHash("com.google.android.apps.onlineinsightspanel", SHA256, "ddc56d76cf04eea28bae7a02e1a8f5f0e45fc275880386986ceb6f5615230f9d"),
         setOf(ACCOUNT, AUTH, OWNER)
     ),
 
