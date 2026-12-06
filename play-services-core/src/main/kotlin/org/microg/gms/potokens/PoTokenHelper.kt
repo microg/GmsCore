@@ -159,7 +159,7 @@ class PoTokenHelper(val context: Context) {
         ) {
 
             override fun deliverResponse(response: GetPoIntegrityTokenResponse?) {
-                Log.d(TAG, "PoTokenHelper postPoTokenForGms response: $response")
+                Log.d(TAG, "PoTokenHelper postPoTokenForGms response received")
                 future.onResponse(response)
             }
 
@@ -200,7 +200,9 @@ class PoTokenHelper(val context: Context) {
     }
 
     suspend fun callPoToken(packageName: String, inputData: ByteArray): ByteArray = poTokenMutex.withLock {
-        var tokenInfo = poTokenStore.loadUsedIntegrityTokenInfo()
+        require(packageName.isNotBlank()) { "packageName must not be blank" }
+        require(inputData.isNotEmpty()) { "inputData must not be empty" }
+        var tokenInfo = poTokenStore.loadUsedIntegrityTokenInfoWithMigration()
         val lastUpdateTime = poTokenStore.getLastUpdateTime()
         val flag = poTokenStore.getIntervalFlag()
         val nowElapsed = SystemClock.elapsedRealtime()
@@ -252,6 +254,7 @@ class PoTokenHelper(val context: Context) {
             accessTokenLimitIntervalCount = nextAccessTokenLimitIntervalCount
             lastIntervalTriggerTime = nextLastIntervalTriggerTime
             nextIntervalFlag?.let { poTokenStore.updateIntervalFlag(it) }
+            poTokenStore.saveLastIntervalTriggerTime(nextLastIntervalTriggerTime)
             if (updateAccessTime) {
                 poTokenStore.updateLastUpdateTime()
             }
@@ -274,7 +277,7 @@ class PoTokenHelper(val context: Context) {
             Base64.encodeToString(backup.toByteArray(), Base64.DEFAULT),
             System.currentTimeMillis()
         )
-        store.saveUsedTokenInfo(tokenInfo)
+        store.saveUsedTokenInfoEncrypted(tokenInfo)
         store.clearOldTokenInfo()
         Log.d(TAG, "buildPoToken postPoTokenForGms end")
         tokenInfo
@@ -315,7 +318,7 @@ class PoTokenHelper(val context: Context) {
             "buildPoToken -> token data is missing or empty"
         }
         val keySet = KeySet.ADAPTER.decode(Base64.decode(keySetStr, Base64.DEFAULT))
-        Log.d(TAG, "buildPoToken: keySetStr: $keySetStr tokenDesc: $tokenDesc tokenBackup: $tokenBackup")
+        Log.d(TAG, "buildPoToken: building token from stored integrity info")
 
         val poTokenInfoData: ByteArray = PoTokenInfo(
             inputData = inputData.toByteString(),
