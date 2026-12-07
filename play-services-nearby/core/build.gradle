@@ -48,8 +48,15 @@ android {
 
     sourceSets {
         main {
-            java.srcDirs = ['src/main/kotlin']
+            java.srcDirs = ['src/main/kotlin', 'src/main/java']
         }
+        test {
+            java.srcDirs = ['src/test/kotlin', 'src/test/java']
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
     }
 
     lintOptions {
