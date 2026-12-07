@@ -9,12 +9,16 @@ import org.microg.gms.common.PublicApi;
 
 @PublicApi
 public abstract class ConnectionLifecycleCallback {
-    public void onConnectionInitiated(String endpointId, ConnectionInfo connectionInfo) {
+    public void onBandwidthChanged(String endpointId, BandwidthInfo bandwidthInfo) {
     }
 
-    public void onConnectionResult(String endpointId, int statusCode) {
-    }
+    public abstract void onConnectionInitiated(String endpointId, ConnectionInfo connectionInfo);
 
-    public void onDisconnected(String endpointId) {
+    public abstract void onConnectionResult(String endpointId, ConnectionResolution resolution);
+
+    public abstract void onDisconnected(String endpointId);
+
+    public byte[] onEndpointIdRotation(String endpointId) {
+        return null;
     }
 }

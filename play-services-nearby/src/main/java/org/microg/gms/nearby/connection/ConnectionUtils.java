@@ -43,17 +43,21 @@ public final class ConnectionUtils {
         return out;
     }
 
-    public static DiscoveredEndpointInfo matchEndpoint(UUID expected, List<UUID> advertised, byte[] serviceData, String address, String deviceName, String serviceId) {
+    public static String matchEndpointName(UUID expected, List<UUID> advertised, byte[] serviceData, String deviceName, String address) {
         if (expected == null || advertised == null || !advertised.contains(expected)) return null;
-        if (address == null) return null;
-        String name = null;
-        if (serviceData != null && serviceData.length > 0) name = new String(serviceData, StandardCharsets.UTF_8);
-        if (name == null) name = deviceName;
-        if (name == null) name = address;
-        return new DiscoveredEndpointInfo(address, name, serviceId);
+        if (serviceData != null && serviceData.length > 0) return new String(serviceData, StandardCharsets.UTF_8);
+        if (deviceName != null) return deviceName;
+        return address;
+    }
+
+    public static DiscoveredEndpointInfo matchEndpoint(UUID expected, List<UUID> advertised, byte[] serviceData, String deviceName, String serviceId) {
+        String name = matchEndpointName(expected, advertised, serviceData, deviceName, null);
+        if (name == null) return null;
+        return new DiscoveredEndpointInfo(serviceId, name);
     }
 
     public static boolean shouldDeliver(Map<String, Long> seen, String endpointId, long nowMs) {
+        if (endpointId == null) return false;
         Long last = seen.get(endpointId);
         if (last != null && nowMs - last < DISCOVERY_DEDUP_WINDOW_MS) return false;
         seen.put(endpointId, nowMs);

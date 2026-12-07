@@ -8,26 +8,26 @@ package com.google.android.gms.nearby.connection;
 import org.microg.gms.common.PublicApi;
 
 @PublicApi
-public class DiscoveredEndpointInfo {
-    private final String endpointId;
-    private final String endpointName;
+public final class DiscoveredEndpointInfo {
     private final String serviceId;
+    private final String endpointName;
+    private final byte[] endpointInfo;
 
-    public DiscoveredEndpointInfo(String endpointId, String endpointName, String serviceId) {
-        this.endpointId = endpointId;
-        this.endpointName = endpointName;
-        this.serviceId = serviceId;
+    public DiscoveredEndpointInfo(String serviceId, String endpointName) {
+        this.serviceId = serviceId == null ? "" : serviceId;
+        this.endpointName = endpointName == null ? "" : endpointName;
+        this.endpointInfo = this.endpointName.getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    public String getEndpointId() {
-        return endpointId;
+    public String getServiceId() {
+        return serviceId;
     }
 
     public String getEndpointName() {
         return endpointName;
     }
 
-    public String getServiceId() {
-        return serviceId;
+    public byte[] getEndpointInfo() {
+        return endpointInfo.clone();
     }
 }

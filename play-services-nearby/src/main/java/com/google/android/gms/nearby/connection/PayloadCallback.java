@@ -9,6 +9,7 @@ import org.microg.gms.common.PublicApi;
 
 @PublicApi
 public abstract class PayloadCallback {
-    public void onPayloadReceived(String endpointId, Payload payload) {
-    }
+    public abstract void onPayloadReceived(String endpointId, Payload payload);
+
+    public abstract void onPayloadTransferUpdate(String endpointId, PayloadTransferUpdate update);
 }

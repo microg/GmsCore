@@ -9,6 +9,8 @@ import junit.framework.TestCase;
 
 import com.google.android.gms.nearby.connection.AdvertisingOptions;
 import com.google.android.gms.nearby.connection.ConnectionInfo;
+import com.google.android.gms.nearby.connection.ConnectionOptions;
+import com.google.android.gms.nearby.connection.ConnectionsClient;
 import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo;
 import com.google.android.gms.nearby.connection.DiscoveryOptions;
 import com.google.android.gms.nearby.connection.Payload;
@@ -24,6 +26,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,24 +55,44 @@ public class NearbyConnectionsTest extends TestCase {
         Assert.assertSame(Strategy.P2P_STAR, new DiscoveryOptions.Builder().build().getStrategy());
         Assert.assertSame(Strategy.P2P_STAR, new AdvertisingOptions.Builder().setStrategy(null).build().getStrategy());
         Assert.assertSame(Strategy.P2P_STAR, new DiscoveryOptions.Builder().setStrategy(null).build().getStrategy());
+        Assert.assertFalse(new AdvertisingOptions.Builder().build().getLowPower());
+        Assert.assertFalse(new DiscoveryOptions.Builder().build().getLowPower());
+        Assert.assertTrue(new AdvertisingOptions.Builder().setLowPower(true).build().getLowPower());
+        Assert.assertTrue(new DiscoveryOptions.Builder().setLowPower(true).build().getLowPower());
+        Assert.assertEquals(new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_STAR).build(),
+                new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_STAR).build());
+        Assert.assertEquals(ConnectionsClient.MAX_BYTES_DATA_SIZE, 1047552);
+        Assert.assertNotNull(new ConnectionOptions.Builder().setLowPower(true).build());
     }
 
     public void testEndpointInfoGetters() {
-        DiscoveredEndpointInfo info = new DiscoveredEndpointInfo("id1", "Pixel", "svc");
-        Assert.assertEquals("id1", info.getEndpointId());
+        DiscoveredEndpointInfo info = new DiscoveredEndpointInfo("svc", "Pixel");
         Assert.assertEquals("Pixel", info.getEndpointName());
         Assert.assertEquals("svc", info.getServiceId());
-        ConnectionInfo ci = new ConnectionInfo("Pixel", true);
+        Assert.assertArrayEquals("Pixel".getBytes(), info.getEndpointInfo());
+        ConnectionInfo ci = new ConnectionInfo("Pixel", "1234", true);
         Assert.assertEquals("Pixel", ci.getEndpointName());
         Assert.assertTrue(ci.isIncomingConnection());
+        Assert.assertEquals("1234", ci.getAuthenticationToken());
+        Assert.assertEquals("1234", ci.getAuthenticationDigits());
+        Assert.assertFalse(ci.isConnectionVerified());
+        Assert.assertNotNull(ci.getEndpointInfo());
+        Assert.assertNotNull(ci.getRawAuthenticationToken());
     }
 
     public void testPayloadBytes() {
         Payload p = Payload.fromBytes("hi".getBytes());
         Assert.assertEquals(Payload.Type.BYTES, p.getType());
         Assert.assertArrayEquals("hi".getBytes(), p.asBytes());
+        Assert.assertNull(p.asFile());
+        Assert.assertNull(p.asStream());
         Assert.assertEquals(0, Payload.fromBytes(null).asBytes().length);
         Assert.assertEquals(0, Payload.fromBytes(new byte[0]).asBytes().length);
+        Assert.assertNotSame(Payload.fromBytes("a".getBytes()).getId(), Payload.fromBytes("b".getBytes()).getId());
+        Assert.assertEquals(1, Payload.Type.BYTES);
+        Assert.assertEquals(2, Payload.Type.FILE);
+        Assert.assertEquals(3, Payload.Type.STREAM);
+        p.close();
     }
 
     public void testServiceUuidStable() {
@@ -182,15 +205,17 @@ public class NearbyConnectionsTest extends TestCase {
         UUID expected = ConnectionUtils.serviceUuid("svc");
         List<UUID> advertised = new ArrayList<>();
         advertised.add(expected);
-        DiscoveredEndpointInfo info = ConnectionUtils.matchEndpoint(expected, advertised, "peer".getBytes(), "AA:BB", "SysName", "svc");
+        Assert.assertEquals("peer", ConnectionUtils.matchEndpointName(expected, advertised, "peer".getBytes(), "SysName", "AA:BB"));
+        Assert.assertNull(ConnectionUtils.matchEndpointName(expected, new ArrayList<UUID>(), "peer".getBytes(), "SysName", "AA:BB"));
+        Assert.assertNull(ConnectionUtils.matchEndpointName(expected, null, "peer".getBytes(), "SysName", "AA:BB"));
+        Assert.assertEquals("SysName", ConnectionUtils.matchEndpointName(expected, advertised, null, "SysName", "AA:BB"));
+        Assert.assertEquals("AA:BB", ConnectionUtils.matchEndpointName(expected, advertised, null, null, "AA:BB"));
+        Assert.assertNull(ConnectionUtils.matchEndpointName(null, advertised, "peer".getBytes(), "SysName", "AA:BB"));
+        DiscoveredEndpointInfo info = ConnectionUtils.matchEndpoint(expected, advertised, "peer".getBytes(), "SysName", "svc");
         Assert.assertNotNull(info);
-        Assert.assertEquals("AA:BB", info.getEndpointId());
         Assert.assertEquals("peer", info.getEndpointName());
-        Assert.assertNull(ConnectionUtils.matchEndpoint(expected, new ArrayList<UUID>(), "peer".getBytes(), "AA:BB", "SysName", "svc"));
-        Assert.assertNull(ConnectionUtils.matchEndpoint(expected, null, "peer".getBytes(), "AA:BB", "SysName", "svc"));
-        Assert.assertNull(ConnectionUtils.matchEndpoint(expected, advertised, "peer".getBytes(), null, "SysName", "svc"));
-        DiscoveredEndpointInfo fallback = ConnectionUtils.matchEndpoint(expected, advertised, null, "AA:BB", null, "svc");
-        Assert.assertEquals("AA:BB", fallback.getEndpointName());
+        Assert.assertEquals("svc", info.getServiceId());
+        Assert.assertNull(ConnectionUtils.matchEndpoint(expected, new ArrayList<UUID>(), "peer".getBytes(), "SysName", "svc"));
     }
 
     public void testShouldDeliver() {
@@ -199,6 +224,7 @@ public class NearbyConnectionsTest extends TestCase {
         Assert.assertFalse(ConnectionUtils.shouldDeliver(seen, "a", 100001));
         Assert.assertTrue(ConnectionUtils.shouldDeliver(seen, "a", 100000 + 3001));
         Assert.assertTrue(ConnectionUtils.shouldDeliver(seen, "b", 100001));
+        Assert.assertFalse(ConnectionUtils.shouldDeliver(seen, null, 100001));
     }
 
     public void testValidationFailsFast() {
@@ -213,24 +239,32 @@ public class NearbyConnectionsTest extends TestCase {
         Assert.assertFalse(t4.isSuccessful());
         Task<Void> t5 = client.startAdvertising("n", "svc", null, null);
         Assert.assertFalse(t5.isSuccessful());
-        Task<Void> t6 = client.startDiscovery("svc", new com.google.android.gms.nearby.connection.EndpointDiscoveryCallback() {
-        }, null);
+        Task<Void> t6 = client.startAdvertising(new byte[]{1}, "svc", null, null);
         Assert.assertFalse(t6.isSuccessful());
+        Task<Void> t7 = client.startDiscovery("svc", new com.google.android.gms.nearby.connection.EndpointDiscoveryCallback() {
+        }, null);
+        Assert.assertFalse(t7.isSuccessful());
     }
 
     public void testStopsAreIdempotent() {
         ConnectionsClientImpl client = new ConnectionsClientImpl(null);
-        Assert.assertTrue(client.stopAdvertising().isSuccessful());
-        Assert.assertTrue(client.stopDiscovery().isSuccessful());
+        client.stopAdvertising();
+        client.stopDiscovery();
         client.stopAllEndpoints();
+        client.disconnectFromEndpoint("id");
     }
 
     public void testConnectionStubsFailFast() {
         ConnectionsClientImpl client = new ConnectionsClientImpl(null);
         Assert.assertFalse(client.requestConnection("n", "id", null).isSuccessful());
+        Assert.assertFalse(client.requestConnection("n", "id", null, null).isSuccessful());
+        Assert.assertFalse(client.requestConnection(new byte[]{1}, "id", null).isSuccessful());
+        Assert.assertFalse(client.requestConnection(new byte[]{1}, "id", null, new ConnectionOptions.Builder().build()).isSuccessful());
         Assert.assertFalse(client.acceptConnection("id", null).isSuccessful());
         Assert.assertFalse(client.rejectConnection("id").isSuccessful());
         Assert.assertFalse(client.sendPayload("id", Payload.fromBytes(new byte[]{1})).isSuccessful());
+        Assert.assertFalse(client.sendPayload(Collections.singletonList("id"), Payload.fromBytes(new byte[]{1})).isSuccessful());
+        Assert.assertFalse(client.cancelPayload(1).isSuccessful());
         client.disconnectFromEndpoint("id");
     }
 }
