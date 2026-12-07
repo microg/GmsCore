@@ -22,7 +22,9 @@ public final class ConnectionUtils {
     public static String mdnsServiceName(String endpointName, String serviceId) {
         String name = endpointName == null ? "" : endpointName.trim();
         if (name.isEmpty()) name = "microg";
-        if (name.length() > 32) name = name.substring(0, 32);
-        return name.replace('.', '-') + "." + MDNS_SERVICE_TYPE;
+        String clean = name.replace('.', '-').replaceAll("[^A-Za-z0-9-]", "-");
+        if (clean.length() > 24) clean = clean.substring(0, 24);
+        String hash = serviceUuid(serviceId).toString().substring(0, 8);
+        return clean + "-" + hash + "." + MDNS_SERVICE_TYPE;
     }
 }
