@@ -326,6 +326,26 @@ object SettingsContract {
         )
     }
 
+    object NearbySharing {
+        const val ID = "nearbySharing"
+        fun getContentUri(context: Context) = Uri.withAppendedPath(getAuthorityUri(context), ID)
+        fun getContentType(context: Context) = "vnd.android.cursor.item/vnd.${getAuthority(context)}.$ID"
+
+        const val ENABLED = "nearby_sharing_enabled"
+        const val DEVICE_NAME = "nearby_sharing_device_name"
+        const val VISIBILITY = "nearby_sharing_visibility"
+        const val FAST_INIT_ENABLED = "nearby_sharing_fast_init_enabled"
+        const val USE_SYSTEM_DOWNLOADS = "nearby_sharing_use_system_downloads"
+
+        val PROJECTION = arrayOf(
+            ENABLED,
+            DEVICE_NAME,
+            VISIBILITY,
+            FAST_INIT_ENABLED,
+            USE_SYSTEM_DOWNLOADS
+        )
+    }
+
     private fun <T> withoutCallingIdentity(f: () -> T): T {
         val identity = Binder.clearCallingIdentity()
         try {

@@ -75,5 +75,80 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name="org.microg.gms.nearby.sharing.NearbySharingService"
+            android:exported="true"
+            android:process=":persistent">
+            <intent-filter>
+                <action android:name="com.google.android.gms.nearby.sharing.START_SERVICE" />
+                <action android:name="com.google.android.gms.nearby.sharing.service.NearbySharingService.START" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="org.microg.gms.nearby.connection.NearbyConnectionsService"
+            android:exported="true"
+            android:process=":persistent">
+            <intent-filter>
+                <action android:name="com.google.android.gms.nearby.connection.service.START" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="org.microg.gms.nearby.sharing.QuickShareReceiveService"
+            android:exported="false"
+            android:process=":persistent" />
+
+        <service
+            android:name="org.microg.gms.nearby.sharing.QuickShareTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_quick_share"
+            android:label="@string/quick_share_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:process=":persistent">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name="org.microg.gms.nearby.sharing.ui.QuickShareShareActivity"
+            android:exported="true"
+            android:icon="@drawable/ic_quick_share"
+            android:label="@string/quick_share_title"
+            android:process=":ui"
+            android:theme="@style/Theme.AppCompat.DayNight">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="org.microg.gms.nearby.sharing.ui.QuickShareReceiveActivity"
+            android:exported="true"
+            android:label="@string/quick_share_receive_title"
+            android:process=":ui"
+            android:theme="@style/Theme.AppCompat.DayNight" />
+
+        <activity
+            android:name="org.microg.gms.nearby.sharing.ui.QuickShareSettingsActivity"
+            android:exported="true"
+            android:label="@string/quick_share_title"
+            android:process=":ui"
+            android:theme="@style/Theme.AppCompat.DayNight">
+            <intent-filter android:priority="-100">
+                <action android:name="com.google.android.gms.settings.NEARBY_SHARING_SETTINGS" />
+                <action android:name="android.settings.NEARBY_SHARING_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
