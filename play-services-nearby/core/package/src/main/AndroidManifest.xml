@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <permission
         android:name="com.google.android.gms.nearby.exposurenotification.EXPOSURE_CALLBACK"
@@ -22,5 +27,8 @@
         <meta-data
             android:name="org.microg.gms.ui.settings.entry:nearby-exposurenotifications"
             android:value="org.microg.gms.nearby.exposurenotification.ui.ExposureNotificationsSettingsProvider" />
+        <meta-data
+            android:name="org.microg.gms.ui.settings.entry:nearby-sharing"
+            android:value="org.microg.gms.nearby.sharing.ui.QuickShareSettingsProvider" />
     </application>
 </manifest>

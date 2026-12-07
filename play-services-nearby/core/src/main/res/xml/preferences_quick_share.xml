@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2026 microG Project Team
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <SwitchPreferenceCompat
+        android:key="pref_quick_share_enabled"
+        android:title="@string/quick_share_pref_enabled_title"
+        android:summary="@string/quick_share_pref_enabled_summary"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="pref_quick_share_device_name"
+        android:title="@string/quick_share_pref_device_name_title"
+        app:iconSpaceReserved="false" />
+
+    <ListPreference
+        android:key="pref_quick_share_visibility"
+        android:title="@string/quick_share_pref_visibility_title"
+        android:entries="@array/quick_share_visibility_entries"
+        android:entryValues="@array/quick_share_visibility_values"
+        app:iconSpaceReserved="false" />
+
+    <SwitchPreferenceCompat
+        android:key="pref_quick_share_fast_init"
+        android:title="@string/quick_share_pref_fast_init_title"
+        android:summary="@string/quick_share_pref_fast_init_summary"
+        app:iconSpaceReserved="false" />
+
+    <SwitchPreferenceCompat
+        android:key="pref_quick_share_downloads"
+        android:title="@string/quick_share_pref_downloads_title"
+        android:summary="@string/quick_share_pref_downloads_summary"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="pref_quick_share_receive_now"
+        android:title="@string/quick_share_receive_title"
+        android:summary="@string/quick_share_pref_receive_summary"
+        app:iconSpaceReserved="false" />
+</PreferenceScreen>

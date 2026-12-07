@@ -74,4 +74,69 @@ Your identity or test result won&apos;t be shared with other people."</string>
     <string name="pref_exposure_error_nearby_not_granted_description">Tap to grant required permissions to Exposure Notifications</string>
     <string name="exposure_grant_background_location_description">Almost there! You will need to enable background location access by selecting the \'Allow all the time\' option on the next screen. Then press back.</string>
     <string name="exposure_grant_background_location_button">Update Settings</string>
+
+    <string name="quick_share_title">Quick Share</string>
+    <string name="quick_share_receive_title">Receive with Quick Share</string>
+    <string name="quick_share_receiving_active">Ready to receive from nearby devices</string>
+    <string name="quick_share_turn_off">Turn off</string>
+    <string name="quick_share_tile_off">Off</string>
+    <string name="quick_share_looking_for_devices">Looking for nearby devices…</string>
+    <string name="quick_share_select_device">Select a nearby device to send</string>
+    <string name="quick_share_nothing_to_share">Nothing to share</string>
+    <string name="quick_share_pair_qr_link">Pair via QR link</string>
+    <string name="quick_share_qr_paired">QR code paired — looking for device…</string>
+    <string name="quick_share_qr_invalid">Invalid Quick Share QR link</string>
+    <string name="quick_share_qr_code">Quick Share QR code</string>
+    <string name="quick_share_copy_qr_link">Copy QR link</string>
+    <string name="quick_share_copied">Copied to clipboard</string>
+    <string name="quick_share_copy_received">Copy received content</string>
+    <string name="quick_share_device_icon">Device icon</string>
+    <string name="quick_share_device_phone">Phone</string>
+    <string name="quick_share_device_tablet">Tablet</string>
+    <string name="quick_share_device_laptop">Laptop</string>
+    <string name="quick_share_items_count"><xliff:g example="3">%1$d</xliff:g> items</string>
+    <string name="quick_share_pin_label">PIN: <xliff:g example="4821">%1$s</xliff:g></string>
+    <string name="quick_share_status_connecting">Connecting to <xliff:g example="Pixel">%1$s</xliff:g>…</string>
+    <string name="quick_share_status_waiting_accept">Waiting for <xliff:g example="Pixel">%1$s</xliff:g> to accept…</string>
+    <string name="quick_share_status_sending">Sending to <xliff:g example="Pixel">%1$s</xliff:g>…</string>
+    <string name="quick_share_status_receiving">Receiving from <xliff:g example="Pixel">%1$s</xliff:g>…</string>
+    <string name="quick_share_status_sent">Sent to <xliff:g example="Pixel">%1$s</xliff:g></string>
+    <string name="quick_share_status_rejected"><xliff:g example="Pixel">%1$s</xliff:g> declined the transfer</string>
+    <string name="quick_share_status_no_space">Not enough storage space on receiving device</string>
+    <string name="quick_share_status_cancelled">Transfer cancelled</string>
+    <string name="quick_share_status_timed_out">Transfer timed out</string>
+    <string name="quick_share_status_failed">Transfer failed</string>
+    <string name="quick_share_declined_status">Transfer declined</string>
+    <string name="quick_share_visible_as">Visible as <xliff:g example="Pixel">%1$s</xliff:g></string>
+    <string name="quick_share_waiting_for_sender">Waiting for a nearby device to share…</string>
+    <string name="quick_share_verify_pin_prompt">Verify the 4-digit PIN matches the sender before accepting</string>
+    <string name="quick_share_incoming_title"><xliff:g example="Pixel">%1$s</xliff:g> wants to share</string>
+    <string name="quick_share_transfer_complete_from">Received from <xliff:g example="Pixel">%1$s</xliff:g></string>
+    <string name="quick_share_saved_to_downloads">Saved to Downloads/Quick Share</string>
+    <string name="quick_share_wifi_received">Wi-Fi credentials received for <xliff:g example="HomeNet">%1$s</xliff:g></string>
+    <string name="quick_share_nearby_device_sharing">Device nearby is sharing</string>
+    <string name="quick_share_tap_to_receive">Tap to become visible and receive</string>
+    <string name="quick_share_accept">Accept</string>
+    <string name="quick_share_decline">Decline</string>
+    <string name="quick_share_status_summary_enabled">Enabled • <xliff:g example="Pixel">%1$s</xliff:g></string>
+    <string name="quick_share_visibility_everyone">Everyone</string>
+    <string name="quick_share_visibility_hidden">Hidden (QR code only)</string>
+    <string name="quick_share_pref_enabled_title">Enable Quick Share</string>
+    <string name="quick_share_pref_enabled_summary">Allow nearby devices to discover and share with this device</string>
+    <string name="quick_share_pref_device_name_title">Device name</string>
+    <string name="quick_share_pref_visibility_title">Device visibility</string>
+    <string name="quick_share_pref_fast_init_title">Fast Initiation alerts</string>
+    <string name="quick_share_pref_fast_init_summary">Listen for nearby BLE Quick Share signals</string>
+    <string name="quick_share_pref_downloads_title">Save to Downloads</string>
+    <string name="quick_share_pref_downloads_summary">Store received files in Downloads/Quick Share</string>
+    <string name="quick_share_pref_receive_summary">Open receive screen and display pairing QR code</string>
+
+    <string-array name="quick_share_visibility_entries">
+        <item>@string/quick_share_visibility_everyone</item>
+        <item>@string/quick_share_visibility_hidden</item>
+    </string-array>
+    <string-array name="quick_share_visibility_values">
+        <item>3</item>
+        <item>1</item>
+    </string-array>
 </resources>
