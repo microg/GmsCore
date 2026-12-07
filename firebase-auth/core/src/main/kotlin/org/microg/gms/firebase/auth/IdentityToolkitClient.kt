@@ -83,10 +83,11 @@ class IdentityToolkitClient(context: Context, private val apiKey: String, privat
                     .put("canHandleCodeInApp", canHandleCodeInApp))
 
 
-    suspend fun sendVerificationCode(phoneNumber: String? = null, reCaptchaToken: String? = null): JSONObject =
+    suspend fun sendVerificationCode(phoneNumber: String? = null, reCaptchaToken: String? = null, appSignatureHash: String? = null): JSONObject =
             request("sendVerificationCode", JSONObject()
                     .put("phoneNumber", phoneNumber)
-                    .put("recaptchaToken", reCaptchaToken))
+                    .put("recaptchaToken", reCaptchaToken)
+                    .put("autoRetrievalInfo", appSignatureHash?.let { JSONObject().put("appSignatureHash", it) }))
 
     suspend fun setAccountInfo(idToken: String? = null, localId: String? = null, email: String? = null, password: String? = null, displayName: String? = null, photoUrl: String? = null, deleteAttribute: List<String> = emptyList()): JSONObject =
             request("setAccountInfo", JSONObject()
