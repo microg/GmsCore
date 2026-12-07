@@ -14,4 +14,7 @@ public abstract class EndpointDiscoveryCallback {
 
     public void onEndpointLost(String endpointId) {
     }
+
+    public void onScanFailed(int errorCode) {
+    }
 }

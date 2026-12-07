@@ -5,11 +5,16 @@
 
 package org.microg.gms.nearby.connection;
 
+import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo;
+
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public final class ConnectionUtils {
     public static final String MDNS_SERVICE_TYPE = "_FC9F5ED42C8A._tcp.";
+    public static final long DISCOVERY_DEDUP_WINDOW_MS = 3000;
 
     private ConnectionUtils() {
     }
@@ -26,5 +31,33 @@ public final class ConnectionUtils {
         if (clean.length() > 24) clean = clean.substring(0, 24);
         String hash = serviceUuid(serviceId).toString().substring(0, 8);
         return clean + "-" + hash + "." + MDNS_SERVICE_TYPE;
+    }
+
+    public static byte[] nameBytes(String endpointName) {
+        String name = endpointName == null ? "" : endpointName.trim();
+        if (name.isEmpty()) name = "microg";
+        byte[] raw = name.getBytes(StandardCharsets.UTF_8);
+        if (raw.length <= 10) return raw;
+        byte[] out = new byte[10];
+        System.arraycopy(raw, 0, out, 0, 10);
+        return out;
+    }
+
+    public static DiscoveredEndpointInfo matchEndpoint(UUID expected, List<UUID> advertised, byte[] serviceData, String address, String deviceName, String serviceId) {
+        if (expected == null || advertised == null || !advertised.contains(expected)) return null;
+        if (address == null) return null;
+        String name = null;
+        if (serviceData != null && serviceData.length > 0) name = new String(serviceData, StandardCharsets.UTF_8);
+        if (name == null) name = deviceName;
+        if (name == null) name = address;
+        return new DiscoveredEndpointInfo(address, name, serviceId);
+    }
+
+    public static boolean shouldDeliver(Map<String, Long> seen, String endpointId, long nowMs) {
+        Long last = seen.get(endpointId);
+        if (last != null && nowMs - last < DISCOVERY_DEDUP_WINDOW_MS) return false;
+        seen.put(endpointId, nowMs);
+        if (seen.size() > 200) seen.clear();
+        return true;
     }
 }
