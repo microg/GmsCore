@@ -82,4 +82,8 @@ public class CapabilityManager {
         capabilities.remove(capability);
         return CommonStatusCodes.SUCCESS;
     }
+
+    public Set<String> list() {
+        return new HashSet<>(capabilities);
+    }
 }

@@ -27,11 +27,13 @@ import android.util.Log;
 
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.wearable.Asset;
+import com.google.android.gms.wearable.CapabilityApi;
 import com.google.android.gms.wearable.ConnectionConfiguration;
 import com.google.android.gms.wearable.internal.*;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -281,10 +283,15 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public void getConnectedCapability(IWearableCallbacks callbacks, String capability, int nodeFilter) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getConnectedCapability " + capability + ", " + nodeFilter);
+        Log.d(TAG, "getConnectedCapability " + capability + ", " + nodeFilter);
         postMain(callbacks, () -> {
+            Set<String> reachable = new HashSet<>();
+            for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
+                reachable.add(n.getId());
+            }
             List<NodeParcelable> nodes = new ArrayList<>();
             for (String host : capabilities.getNodesForCapability(capability)) {
+                if (nodeFilter == CapabilityApi.FILTER_REACHABLE && !reachable.contains(host)) continue;
                 nodes.add(new NodeParcelable(host, host));
             }
             CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
@@ -294,13 +301,31 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public void getAllCapabilities(IWearableCallbacks callbacks, int nodeFilter) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getConnectedCapaibilties: " + nodeFilter);
-        callbacks.onGetAllCapabilitiesResponse(new GetAllCapabilitiesResponse());
+        Log.d(TAG, "getAllCapabilities: " + nodeFilter);
+        postMain(callbacks, () -> {
+            Set<String> reachable = new HashSet<>();
+            for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
+                reachable.add(n.getId());
+            }
+            List<CapabilityInfoParcelable> all = new ArrayList<>();
+            for (String name : capabilities.list()) {
+                List<NodeParcelable> nodes = new ArrayList<>();
+                for (String host : capabilities.getNodesForCapability(name)) {
+                    if (nodeFilter == CapabilityApi.FILTER_REACHABLE && !reachable.contains(host)) continue;
+                    nodes.add(new NodeParcelable(host, host));
+                }
+                all.add(new CapabilityInfoParcelable(name, nodes));
+            }
+            GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+            response.statusCode = 0;
+            response.capabilities = all;
+            callbacks.onGetAllCapabilitiesResponse(response);
+        });
     }
 
     @Override
     public void addLocalCapability(IWearableCallbacks callbacks, String capability) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: addLocalCapability: " + capability);
+        Log.d(TAG, "addLocalCapability: " + capability);
         this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
@@ -311,7 +336,7 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public void removeLocalCapability(IWearableCallbacks callbacks, String capability) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: removeLocalCapability: " + capability);
+        Log.d(TAG, "removeLocalCapability: " + capability);
         this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
