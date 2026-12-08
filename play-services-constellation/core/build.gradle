@@ -18,6 +18,7 @@ dependencies {
     implementation project(':play-services-iid')
     implementation project(':play-services-tasks-ktx')
 
+    implementation "androidx.annotation:annotation:$annotationVersion"
     implementation "androidx.appcompat:appcompat:$appcompatVersion"
     implementation "androidx.core:core-ktx:$coreVersion"
     implementation "androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion"

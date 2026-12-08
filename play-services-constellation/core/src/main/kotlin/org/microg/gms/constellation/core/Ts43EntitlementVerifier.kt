@@ -11,6 +11,7 @@ import android.os.Build
 import android.telephony.TelephonyManager
 import android.util.Base64
 import android.util.Log
+import androidx.annotation.RequiresApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -324,6 +325,7 @@ class Ts43EntitlementVerifier(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.N)
     @SuppressLint("MissingPermission")
     private fun invokeUiccAuth(tm: TelephonyManager, requestB64: String): String? {
         return try {

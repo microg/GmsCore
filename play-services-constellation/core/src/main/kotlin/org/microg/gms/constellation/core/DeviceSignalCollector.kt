@@ -17,6 +17,7 @@ import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import okio.ByteString.Companion.toByteString
 import org.microg.gms.common.Constants
@@ -100,6 +101,7 @@ class DeviceSignalCollector(private val context: Context) {
         return if (fallback != null) listOf(fallback) else emptyList()
     }
 
+    @RequiresApi(Build.VERSION_CODES.LOLLIPOP_MR1)
     @SuppressLint("MissingPermission", "HardwareIds")
     private fun buildDescriptorForSubscription(
         baseTm: TelephonyManager,
@@ -196,6 +198,7 @@ class DeviceSignalCollector(private val context: Context) {
         )
     }
 
+    @RequiresApi(Build.VERSION_CODES.LOLLIPOP_MR1)
     @SuppressLint("MissingPermission", "HardwareIds")
     private fun readPhoneNumberForSubscription(
         tm: TelephonyManager,
@@ -213,6 +216,7 @@ class DeviceSignalCollector(private val context: Context) {
         return runCatching { sub.number }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
+    @RequiresApi(Build.VERSION_CODES.LOLLIPOP_MR1)
     @Suppress("DEPRECATION")
     private fun formatMccMnc(sub: SubscriptionInfo): String? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
