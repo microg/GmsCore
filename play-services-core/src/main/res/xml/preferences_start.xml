@@ -45,6 +45,10 @@
             android:key="pref_snet"
             android:title="@string/service_name_device_attestation" />
         <Preference
+            android:icon="@drawable/ic_phone_verification"
+            android:key="pref_pnv"
+            android:title="@string/service_name_phone_number_verification" />
+        <Preference
             android:icon="@drawable/ic_shop"
             android:key="pref_vending"
             android:title="@string/service_name_vending" />

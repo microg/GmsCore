@@ -24,6 +24,9 @@
             android:id="@+id/openSafetyNetSettings"
             app:destination="@id/safetyNetFragment" />
         <action
+            android:id="@+id/openPnvSettings"
+            app:destination="@id/phoneNumberVerificationFragment" />
+        <action
             android:id="@+id/openVendingSettings"
             app:destination="@id/vendingFragment" />
         <action
@@ -204,6 +207,13 @@
         android:id="@+id/workProfileFragment"
         android:name="org.microg.gms.ui.WorkProfileFragment"
         android:label="@string/service_name_work_profile" />
+
+    <!-- Phone number verification -->
+
+    <fragment
+        android:id="@+id/phoneNumberVerificationFragment"
+        android:name="org.microg.gms.constellation.core.ui.PhoneNumberVerificationFragment"
+        android:label="@string/service_name_phone_number_verification" />
 
     <!-- More -->
 
