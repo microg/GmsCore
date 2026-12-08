@@ -287,27 +287,51 @@ public class WearableServiceImpl extends IWearableService.Stub {
         this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
-                Set<String> reachable = null;
-                if (nodeFilter == CapabilityApi.FILTER_REACHABLE) {
-                    reachable = new HashSet<>();
-                    for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
-                        reachable.add(n.getId());
-                    }
+                if (nodeFilter != CapabilityApi.FILTER_ALL && nodeFilter != CapabilityApi.FILTER_REACHABLE) {
+                    Log.w(TAG, "invalid nodeFilter: " + nodeFilter);
+                    GetCapabilityResponse response = new GetCapabilityResponse(8, null);
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetCapabilityResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                    return;
                 }
-                List<NodeParcelable> nodes = new ArrayList<>();
-                for (String host : capabilities.getNodesForCapability(capability)) {
-                    if (reachable != null && !reachable.contains(host)) continue;
-                    nodes.add(new NodeParcelable(host, host));
-                }
-                CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
-                GetCapabilityResponse response = new GetCapabilityResponse(0, capabilityInfo);
-                mainHandler.post(() -> {
-                    try {
-                        callbacks.onGetCapabilityResponse(response);
-                    } catch (RemoteException e) {
-                        Log.w(TAG, e);
+                try {
+                    Set<String> reachable = null;
+                    if (nodeFilter == CapabilityApi.FILTER_REACHABLE) {
+                        reachable = new HashSet<>();
+                        for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
+                            reachable.add(n.getId());
+                        }
                     }
-                });
+                    List<NodeParcelable> nodes = new ArrayList<>();
+                    for (String host : capabilities.getNodesForCapability(capability)) {
+                        if (reachable != null && !reachable.contains(host)) continue;
+                        nodes.add(new NodeParcelable(host, host));
+                    }
+                    CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
+                    GetCapabilityResponse response = new GetCapabilityResponse(0, capabilityInfo);
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetCapabilityResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                } catch (Exception e) {
+                    Log.w(TAG, e);
+                    GetCapabilityResponse response = new GetCapabilityResponse(8, null);
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetCapabilityResponse(response);
+                        } catch (RemoteException e2) {
+                            Log.w(TAG, e2);
+                        }
+                    });
+                }
             }
         });
     }
@@ -318,32 +342,60 @@ public class WearableServiceImpl extends IWearableService.Stub {
         this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
-                Set<String> reachable = null;
-                if (nodeFilter == CapabilityApi.FILTER_REACHABLE) {
-                    reachable = new HashSet<>();
-                    for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
-                        reachable.add(n.getId());
-                    }
+                if (nodeFilter != CapabilityApi.FILTER_ALL && nodeFilter != CapabilityApi.FILTER_REACHABLE) {
+                    Log.w(TAG, "invalid nodeFilter: " + nodeFilter);
+                    GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+                    response.statusCode = 8;
+                    response.capabilities = new ArrayList<>();
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetAllCapabilitiesResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                    return;
                 }
-                List<CapabilityInfoParcelable> all = new ArrayList<>();
-                for (String name : capabilities.list()) {
-                    List<NodeParcelable> nodes = new ArrayList<>();
-                    for (String host : capabilities.getNodesForCapability(name)) {
-                        if (reachable != null && !reachable.contains(host)) continue;
-                        nodes.add(new NodeParcelable(host, host));
+                try {
+                    Set<String> reachable = null;
+                    if (nodeFilter == CapabilityApi.FILTER_REACHABLE) {
+                        reachable = new HashSet<>();
+                        for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
+                            reachable.add(n.getId());
+                        }
                     }
-                    all.add(new CapabilityInfoParcelable(name, nodes));
+                    List<CapabilityInfoParcelable> all = new ArrayList<>();
+                    for (String name : capabilities.listAll()) {
+                        List<NodeParcelable> nodes = new ArrayList<>();
+                        for (String host : capabilities.getNodesForCapability(name)) {
+                            if (reachable != null && !reachable.contains(host)) continue;
+                            nodes.add(new NodeParcelable(host, host));
+                        }
+                        all.add(new CapabilityInfoParcelable(name, nodes));
+                    }
+                    GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+                    response.statusCode = 0;
+                    response.capabilities = all;
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetAllCapabilitiesResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                } catch (Exception e) {
+                    Log.w(TAG, e);
+                    GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+                    response.statusCode = 8;
+                    response.capabilities = new ArrayList<>();
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetAllCapabilitiesResponse(response);
+                        } catch (RemoteException e2) {
+                            Log.w(TAG, e2);
+                        }
+                    });
                 }
-                GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
-                response.statusCode = 0;
-                response.capabilities = all;
-                mainHandler.post(() -> {
-                    try {
-                        callbacks.onGetAllCapabilitiesResponse(response);
-                    } catch (RemoteException e) {
-                        Log.w(TAG, e);
-                    }
-                });
             }
         });
     }

@@ -18,6 +18,7 @@ package org.microg.gms.wearable;
 
 import android.content.Context;
 import android.net.Uri;
+import android.util.Log;
 
 import com.google.android.gms.common.api.CommonStatusCodes;
 import com.google.android.gms.common.data.DataHolder;
@@ -56,12 +57,16 @@ public class CapabilityManager {
 
     public Set<String> getNodesForCapability(String capability) {
         DataHolder dataHolder = wearable.getDataItemsByUriAsHolder(buildCapabilityUri(capability, false), packageName);
-        Set<String> nodes = new HashSet<>();
-        for (int i = 0; i < dataHolder.getCount(); i++) {
-            nodes.add(dataHolder.getString("host", i, 0));
+        if (dataHolder == null) return new HashSet<>();
+        try {
+            Set<String> nodes = new HashSet<>();
+            for (int i = 0; i < dataHolder.getCount(); i++) {
+                nodes.add(dataHolder.getString("host", i, 0));
+            }
+            return nodes;
+        } finally {
+            dataHolder.close();
         }
-        dataHolder.close();
-        return nodes;
     }
 
     public int add(String capability) {
@@ -88,5 +93,26 @@ public class CapabilityManager {
         synchronized (capabilities) {
             return new HashSet<>(capabilities);
         }
+    }
+
+    public Set<String> listAll() {
+        Set<String> all = list();
+        DataHolder holder = null;
+        try {
+            String sig = PackageUtils.firstSignatureDigest(context, packageName);
+            String prefix = "/capabilities/" + packageName + "/" + sig + "/";
+            holder = wearable.getDataItemsAsHolder(packageName);
+            for (int i = 0; i < holder.getCount(); i++) {
+                String path = holder.getString("path", i, 0);
+                if (path != null && path.startsWith(prefix) && path.length() > prefix.length()) {
+                    all.add(Uri.decode(path.substring(prefix.length())));
+                }
+            }
+        } catch (Exception e) {
+            Log.w("GmsWearCap", e);
+        } finally {
+            if (holder != null) holder.close();
+        }
+        return all;
     }
 }

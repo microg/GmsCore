@@ -83,7 +83,7 @@ public class WearableImpl {
     private final NodeDatabaseHelper nodeDatabase;
     private final ConfigurationDatabaseHelper configDatabase;
     private final Map<String, List<ListenerInfo>> listeners = new HashMap<String, List<ListenerInfo>>();
-    private final Set<Node> connectedNodes = new HashSet<Node>();
+    private final Set<Node> connectedNodes = Collections.synchronizedSet(new HashSet<Node>());
     private final Map<String, WearableConnection> activeConnections = new HashMap<String, WearableConnection>();
     private RpcHelper rpcHelper;
     private SocketConnectionThread sct;
@@ -218,14 +218,18 @@ public class WearableImpl {
     }
 
     private void addConnectedNode(Node node) {
-        connectedNodes.add(node);
+        synchronized (connectedNodes) {
+            connectedNodes.add(node);
+        }
         onConnectedNodes(getConnectedNodesParcelableList());
     }
 
     private void removeConnectedNode(String nodeId) {
-        for (Node connectedNode : new ArrayList<Node>(connectedNodes)) {
-            if (connectedNode.getId().equals(nodeId))
-                connectedNodes.remove(connectedNode);
+        synchronized (connectedNodes) {
+            for (Node connectedNode : new ArrayList<Node>(connectedNodes)) {
+                if (connectedNode.getId().equals(nodeId))
+                    connectedNodes.remove(connectedNode);
+            }
         }
         onConnectedNodes(getConnectedNodesParcelableList());
     }
@@ -386,8 +390,10 @@ public class WearableImpl {
 
     public List<NodeParcelable> getConnectedNodesParcelableList() {
         List<NodeParcelable> nodes = new ArrayList<NodeParcelable>();
-        for (Node connectedNode : connectedNodes) {
-            nodes.add(new NodeParcelable(connectedNode));
+        synchronized (connectedNodes) {
+            for (Node connectedNode : connectedNodes) {
+                nodes.add(new NodeParcelable(connectedNode));
+            }
         }
         return nodes;
     }
