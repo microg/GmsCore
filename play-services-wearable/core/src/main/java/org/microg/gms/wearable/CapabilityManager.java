@@ -27,6 +27,7 @@ import com.google.android.gms.wearable.internal.NodeParcelable;
 
 import org.microg.gms.common.PackageUtils;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -36,7 +37,7 @@ public class CapabilityManager {
     private final WearableImpl wearable;
     private final String packageName;
 
-    private Set<String> capabilities = new HashSet<String>();
+    private final Set<String> capabilities = Collections.synchronizedSet(new HashSet<String>());
 
     public CapabilityManager(Context context, WearableImpl wearable, String packageName) {
         this.context = context;
@@ -84,6 +85,8 @@ public class CapabilityManager {
     }
 
     public Set<String> list() {
-        return new HashSet<>(capabilities);
+        synchronized (capabilities) {
+            return new HashSet<>(capabilities);
+        }
     }
 }

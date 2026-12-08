@@ -284,42 +284,67 @@ public class WearableServiceImpl extends IWearableService.Stub {
     @Override
     public void getConnectedCapability(IWearableCallbacks callbacks, String capability, int nodeFilter) throws RemoteException {
         Log.d(TAG, "getConnectedCapability " + capability + ", " + nodeFilter);
-        postMain(callbacks, () -> {
-            Set<String> reachable = new HashSet<>();
-            for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
-                reachable.add(n.getId());
+        this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
+            @Override
+            public void run(IWearableCallbacks callbacks) throws RemoteException {
+                Set<String> reachable = null;
+                if (nodeFilter == CapabilityApi.FILTER_REACHABLE) {
+                    reachable = new HashSet<>();
+                    for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
+                        reachable.add(n.getId());
+                    }
+                }
+                List<NodeParcelable> nodes = new ArrayList<>();
+                for (String host : capabilities.getNodesForCapability(capability)) {
+                    if (reachable != null && !reachable.contains(host)) continue;
+                    nodes.add(new NodeParcelable(host, host));
+                }
+                CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
+                GetCapabilityResponse response = new GetCapabilityResponse(0, capabilityInfo);
+                mainHandler.post(() -> {
+                    try {
+                        callbacks.onGetCapabilityResponse(response);
+                    } catch (RemoteException e) {
+                        Log.w(TAG, e);
+                    }
+                });
             }
-            List<NodeParcelable> nodes = new ArrayList<>();
-            for (String host : capabilities.getNodesForCapability(capability)) {
-                if (nodeFilter == CapabilityApi.FILTER_REACHABLE && !reachable.contains(host)) continue;
-                nodes.add(new NodeParcelable(host, host));
-            }
-            CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
-            callbacks.onGetCapabilityResponse(new GetCapabilityResponse(0, capabilityInfo));
         });
     }
 
     @Override
     public void getAllCapabilities(IWearableCallbacks callbacks, int nodeFilter) throws RemoteException {
         Log.d(TAG, "getAllCapabilities: " + nodeFilter);
-        postMain(callbacks, () -> {
-            Set<String> reachable = new HashSet<>();
-            for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
-                reachable.add(n.getId());
-            }
-            List<CapabilityInfoParcelable> all = new ArrayList<>();
-            for (String name : capabilities.list()) {
-                List<NodeParcelable> nodes = new ArrayList<>();
-                for (String host : capabilities.getNodesForCapability(name)) {
-                    if (nodeFilter == CapabilityApi.FILTER_REACHABLE && !reachable.contains(host)) continue;
-                    nodes.add(new NodeParcelable(host, host));
+        this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
+            @Override
+            public void run(IWearableCallbacks callbacks) throws RemoteException {
+                Set<String> reachable = null;
+                if (nodeFilter == CapabilityApi.FILTER_REACHABLE) {
+                    reachable = new HashSet<>();
+                    for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
+                        reachable.add(n.getId());
+                    }
                 }
-                all.add(new CapabilityInfoParcelable(name, nodes));
+                List<CapabilityInfoParcelable> all = new ArrayList<>();
+                for (String name : capabilities.list()) {
+                    List<NodeParcelable> nodes = new ArrayList<>();
+                    for (String host : capabilities.getNodesForCapability(name)) {
+                        if (reachable != null && !reachable.contains(host)) continue;
+                        nodes.add(new NodeParcelable(host, host));
+                    }
+                    all.add(new CapabilityInfoParcelable(name, nodes));
+                }
+                GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+                response.statusCode = 0;
+                response.capabilities = all;
+                mainHandler.post(() -> {
+                    try {
+                        callbacks.onGetAllCapabilitiesResponse(response);
+                    } catch (RemoteException e) {
+                        Log.w(TAG, e);
+                    }
+                });
             }
-            GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
-            response.statusCode = 0;
-            response.capabilities = all;
-            callbacks.onGetAllCapabilitiesResponse(response);
         });
     }
 
