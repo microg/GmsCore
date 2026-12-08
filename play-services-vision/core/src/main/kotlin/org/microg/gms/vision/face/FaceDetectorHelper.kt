@@ -204,6 +204,14 @@ class FaceDetectorHelper(context: Context) {
         val uBuffer = image.planes[1].buffer
         val vBuffer = image.planes[2].buffer
 
+        // get() advances the position of the caller's buffers. The Image belongs to
+        // whoever called detectFaces and may be read again afterwards (consumers
+        // commonly convert the same frame themselves), so restore the positions
+        // instead of leaving the planes consumed.
+        val yPosition = yBuffer.position()
+        val uPosition = uBuffer.position()
+        val vPosition = vBuffer.position()
+
         val ySize = yBuffer.remaining()
         val uSize = uBuffer.remaining()
         val vSize = vBuffer.remaining()
@@ -212,6 +220,10 @@ class FaceDetectorHelper(context: Context) {
         yBuffer.get(nv21, 0, ySize)
         vBuffer.get(nv21, ySize, vSize)
         uBuffer.get(nv21, ySize + vSize, uSize)
+
+        yBuffer.position(yPosition)
+        uBuffer.position(uPosition)
+        vBuffer.position(vPosition)
 
         return nv21toBitmap(nv21, width, height)
     }
@@ -245,8 +257,10 @@ class FaceDetectorHelper(context: Context) {
         val bitmap = when (image.format) {
             ImageFormat.JPEG -> {
                 val buffer = image.planes[0].buffer
+                val position = buffer.position()
                 val bytes = ByteArray(buffer.remaining())
                 buffer.get(bytes)
+                buffer.position(position)
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             }
 
