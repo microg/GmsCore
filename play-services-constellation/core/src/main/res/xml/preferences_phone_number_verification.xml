@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2026 microG Project Team
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <org.microg.gms.ui.SwitchBarPreference
+        android:key="phone_number_verification_enabled"
+        android:persistent="false"
+        android:title="@string/pref_pnv_enable_title" />
+
+    <org.microg.gms.ui.TextPreference
+        android:key="pref_pnv_intro"
+        android:selectable="false"
+        android:summary="@string/pref_pnv_intro"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="phone_number_verification_clear_cache"
+        android:persistent="false"
+        android:title="@string/pref_pnv_clear_cache_title"
+        app:iconSpaceReserved="false" />
+
+    <org.microg.gms.ui.TextPreference
+        android:key="pref_pnv_disclaimer"
+        android:selectable="false"
+        android:summary="@string/pref_pnv_disclaimer"
+        app:iconSpaceReserved="false" />
+
+</PreferenceScreen>
