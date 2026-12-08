@@ -473,6 +473,22 @@ public class WearableImpl {
         return new DataHolder(dataHolderItems, 0, null);
     }
 
+    public DataHolder getCapabilityDataItemsAsHolder(String packageName, String pathPrefix) {
+        Cursor dataHolderItems = nodeDatabase.getCapabilityDataItemsForHolder(packageName, PackageUtils.firstSignatureDigest(context, packageName), pathPrefix);
+        return new DataHolder(dataHolderItems, 0, null);
+    }
+
+    public DataHolder getCapabilityDataItemAsHolder(String packageName, String path) {
+        String sig;
+        try {
+            sig = PackageUtils.firstSignatureDigest(context, packageName);
+        } catch (Exception e) {
+            return null;
+        }
+        Cursor dataHolderItems = nodeDatabase.getCapabilityDataItemForHolder(packageName, sig, path);
+        return new DataHolder(dataHolderItems, 0, null);
+    }
+
     private String fixHost(String host, boolean nothingToLocal) {
         if (TextUtils.isEmpty(host) && nothingToLocal) return getLocalNodeId();
         if (TextUtils.isEmpty(host)) return null;

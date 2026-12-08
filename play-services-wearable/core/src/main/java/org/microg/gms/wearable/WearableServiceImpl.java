@@ -35,6 +35,7 @@ import java.io.FileNotFoundException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class WearableServiceImpl extends IWearableService.Stub {
@@ -284,11 +285,36 @@ public class WearableServiceImpl extends IWearableService.Stub {
     @Override
     public void getConnectedCapability(IWearableCallbacks callbacks, String capability, int nodeFilter) throws RemoteException {
         Log.d(TAG, "getConnectedCapability " + capability + ", " + nodeFilter);
-        this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
+        Handler networkHandler = this.wearable.networkHandler;
+        if (networkHandler == null) {
+            Log.w(TAG, "networkHandler not ready");
+            GetCapabilityResponse response = new GetCapabilityResponse(8, null);
+            mainHandler.post(() -> {
+                try {
+                    callbacks.onGetCapabilityResponse(response);
+                } catch (RemoteException e) {
+                    Log.w(TAG, e);
+                }
+            });
+            return;
+        }
+        networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
                 if (nodeFilter != CapabilityApi.FILTER_ALL && nodeFilter != CapabilityApi.FILTER_REACHABLE) {
                     Log.w(TAG, "invalid nodeFilter: " + nodeFilter);
+                    GetCapabilityResponse response = new GetCapabilityResponse(8, null);
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetCapabilityResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                    return;
+                }
+                if (capability == null || capability.isEmpty()) {
+                    Log.w(TAG, "invalid capability");
                     GetCapabilityResponse response = new GetCapabilityResponse(8, null);
                     mainHandler.post(() -> {
                         try {
@@ -339,7 +365,22 @@ public class WearableServiceImpl extends IWearableService.Stub {
     @Override
     public void getAllCapabilities(IWearableCallbacks callbacks, int nodeFilter) throws RemoteException {
         Log.d(TAG, "getAllCapabilities: " + nodeFilter);
-        this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
+        Handler networkHandler = this.wearable.networkHandler;
+        if (networkHandler == null) {
+            Log.w(TAG, "networkHandler not ready");
+            GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+            response.statusCode = 8;
+            response.capabilities = new ArrayList<>();
+            mainHandler.post(() -> {
+                try {
+                    callbacks.onGetAllCapabilitiesResponse(response);
+                } catch (RemoteException e) {
+                    Log.w(TAG, e);
+                }
+            });
+            return;
+        }
+        networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
                 if (nodeFilter != CapabilityApi.FILTER_ALL && nodeFilter != CapabilityApi.FILTER_REACHABLE) {
@@ -365,13 +406,15 @@ public class WearableServiceImpl extends IWearableService.Stub {
                         }
                     }
                     List<CapabilityInfoParcelable> all = new ArrayList<>();
-                    for (String name : capabilities.listAll()) {
+                    Map<String, Set<String>> grouped = capabilities.getNodesByCapability();
+                    if (grouped == null) throw new IllegalStateException("capability enumeration failed");
+                    for (Map.Entry<String, Set<String>> entry : grouped.entrySet()) {
                         List<NodeParcelable> nodes = new ArrayList<>();
-                        for (String host : capabilities.getNodesForCapability(name)) {
+                        for (String host : entry.getValue()) {
                             if (reachable != null && !reachable.contains(host)) continue;
                             nodes.add(new NodeParcelable(host, host));
                         }
-                        all.add(new CapabilityInfoParcelable(name, nodes));
+                        all.add(new CapabilityInfoParcelable(entry.getKey(), nodes));
                     }
                     GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
                     response.statusCode = 0;
@@ -403,10 +446,29 @@ public class WearableServiceImpl extends IWearableService.Stub {
     @Override
     public void addLocalCapability(IWearableCallbacks callbacks, String capability) throws RemoteException {
         Log.d(TAG, "addLocalCapability: " + capability);
-        this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
+        Handler networkHandler = this.wearable.networkHandler;
+        if (networkHandler == null) {
+            Log.w(TAG, "networkHandler not ready");
+            try {
+                callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(8));
+            } catch (RemoteException e) {
+                Log.w(TAG, e);
+            }
+            return;
+        }
+        networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
-                callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(capabilities.add(capability)));
+                if (capability == null || capability.isEmpty()) {
+                    callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(8));
+                    return;
+                }
+                try {
+                    callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(capabilities.add(capability)));
+                } catch (Exception e) {
+                    Log.w(TAG, e);
+                    callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(8));
+                }
             }
         });
     }
@@ -414,10 +476,29 @@ public class WearableServiceImpl extends IWearableService.Stub {
     @Override
     public void removeLocalCapability(IWearableCallbacks callbacks, String capability) throws RemoteException {
         Log.d(TAG, "removeLocalCapability: " + capability);
-        this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
+        Handler networkHandler = this.wearable.networkHandler;
+        if (networkHandler == null) {
+            Log.w(TAG, "networkHandler not ready");
+            try {
+                callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(8));
+            } catch (RemoteException e) {
+                Log.w(TAG, e);
+            }
+            return;
+        }
+        networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
-                callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(capabilities.remove(capability)));
+                if (capability == null || capability.isEmpty()) {
+                    callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(8));
+                    return;
+                }
+                try {
+                    callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(capabilities.remove(capability)));
+                } catch (Exception e) {
+                    Log.w(TAG, e);
+                    callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(8));
+                }
             }
         });
     }

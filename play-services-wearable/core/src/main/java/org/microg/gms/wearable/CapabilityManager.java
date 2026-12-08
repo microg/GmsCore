@@ -29,7 +29,9 @@ import com.google.android.gms.wearable.internal.NodeParcelable;
 import org.microg.gms.common.PackageUtils;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 public class CapabilityManager {
@@ -56,11 +58,14 @@ public class CapabilityManager {
     }
 
     public Set<String> getNodesForCapability(String capability) {
-        DataHolder dataHolder = wearable.getDataItemsByUriAsHolder(buildCapabilityUri(capability, false), packageName);
+        if (capability == null) return new HashSet<>();
+        String expectedPath = buildCapabilityUri(capability, false).getPath();
+        DataHolder dataHolder = wearable.getCapabilityDataItemAsHolder(packageName, expectedPath);
         if (dataHolder == null) return new HashSet<>();
         try {
             Set<String> nodes = new HashSet<>();
             for (int i = 0; i < dataHolder.getCount(); i++) {
+                if (!expectedPath.equals(dataHolder.getString("path", i, 0))) continue;
                 nodes.add(dataHolder.getString("host", i, 0));
             }
             return nodes;
@@ -96,23 +101,42 @@ public class CapabilityManager {
     }
 
     public Set<String> listAll() {
-        Set<String> all = list();
+        Map<String, Set<String>> grouped = getNodesByCapability();
+        if (grouped == null) return list();
+        return new HashSet<>(grouped.keySet());
+    }
+
+    public Map<String, Set<String>> getNodesByCapability() {
+        Map<String, Set<String>> result = new HashMap<>();
+        synchronized (capabilities) {
+            for (String name : capabilities) {
+                result.put(name, new HashSet<String>());
+            }
+        }
         DataHolder holder = null;
         try {
             String sig = PackageUtils.firstSignatureDigest(context, packageName);
             String prefix = "/capabilities/" + packageName + "/" + sig + "/";
-            holder = wearable.getDataItemsAsHolder(packageName);
+            holder = wearable.getCapabilityDataItemsAsHolder(packageName, prefix);
+            if (holder == null) return null;
             for (int i = 0; i < holder.getCount(); i++) {
                 String path = holder.getString("path", i, 0);
                 if (path != null && path.startsWith(prefix) && path.length() > prefix.length()) {
-                    all.add(Uri.decode(path.substring(prefix.length())));
+                    String name = Uri.decode(path.substring(prefix.length()));
+                    Set<String> hosts = result.get(name);
+                    if (hosts == null) {
+                        hosts = new HashSet<String>();
+                        result.put(name, hosts);
+                    }
+                    hosts.add(holder.getString("host", i, 0));
                 }
             }
         } catch (Exception e) {
             Log.w("GmsWearCap", e);
+            return null;
         } finally {
             if (holder != null) holder.close();
         }
-        return all;
+        return result;
     }
 }
