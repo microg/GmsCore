@@ -34,6 +34,7 @@ import com.google.android.gms.common.data.DataHolder;
 import com.google.android.gms.wearable.Asset;
 import com.google.android.gms.wearable.ConnectionConfiguration;
 import com.google.android.gms.wearable.Node;
+import com.google.android.gms.wearable.internal.CapabilityInfoParcelable;
 import com.google.android.gms.wearable.internal.IWearableListener;
 import com.google.android.gms.wearable.internal.MessageEventParcelable;
 import com.google.android.gms.wearable.internal.NodeParcelable;
@@ -83,7 +84,7 @@ public class WearableImpl {
     private final NodeDatabaseHelper nodeDatabase;
     private final ConfigurationDatabaseHelper configDatabase;
     private final Map<String, List<ListenerInfo>> listeners = new HashMap<String, List<ListenerInfo>>();
-    private final Set<Node> connectedNodes = new HashSet<Node>();
+    private final Set<Node> connectedNodes = Collections.synchronizedSet(new HashSet<Node>());
     private final Map<String, WearableConnection> activeConnections = new HashMap<String, WearableConnection>();
     private RpcHelper rpcHelper;
     private SocketConnectionThread sct;
@@ -218,14 +219,18 @@ public class WearableImpl {
     }
 
     private void addConnectedNode(Node node) {
-        connectedNodes.add(node);
+        synchronized (connectedNodes) {
+            connectedNodes.add(node);
+        }
         onConnectedNodes(getConnectedNodesParcelableList());
     }
 
     private void removeConnectedNode(String nodeId) {
-        for (Node connectedNode : new ArrayList<Node>(connectedNodes)) {
-            if (connectedNode.getId().equals(nodeId))
-                connectedNodes.remove(connectedNode);
+        synchronized (connectedNodes) {
+            for (Node connectedNode : new ArrayList<Node>(connectedNodes)) {
+                if (connectedNode.getId().equals(nodeId))
+                    connectedNodes.remove(connectedNode);
+            }
         }
         onConnectedNodes(getConnectedNodesParcelableList());
     }
@@ -386,8 +391,10 @@ public class WearableImpl {
 
     public List<NodeParcelable> getConnectedNodesParcelableList() {
         List<NodeParcelable> nodes = new ArrayList<NodeParcelable>();
-        for (Node connectedNode : connectedNodes) {
-            nodes.add(new NodeParcelable(connectedNode));
+        synchronized (connectedNodes) {
+            for (Node connectedNode : connectedNodes) {
+                nodes.add(new NodeParcelable(connectedNode));
+            }
         }
         return nodes;
     }
@@ -447,6 +454,11 @@ public class WearableImpl {
         invokeListeners(null, listener -> listener.onConnectedNodes(nodes));
     }
 
+    public void onCapabilityChanged(CapabilityInfoParcelable capabilityInfo) {
+        Log.d(TAG, "onCapabilityChanged: " + capabilityInfo);
+        invokeListeners(null, listener -> listener.onConnectedCapabilityChanged(capabilityInfo));
+    }
+
     public DataItemRecord putData(PutDataRequest request, String packageName) {
         DataItemInternal dataItem = new DataItemInternal(fixHost(request.getUri().getHost(), true), request.getUri().getPath());
         for (Map.Entry<String, Asset> assetEntry : request.getAssets().entrySet()) {
@@ -464,6 +476,22 @@ public class WearableImpl {
 
     public DataHolder getDataItemsAsHolder(String packageName) {
         Cursor dataHolderItems = nodeDatabase.getDataItemsForDataHolder(packageName, PackageUtils.firstSignatureDigest(context, packageName));
+        return new DataHolder(dataHolderItems, 0, null);
+    }
+
+    public DataHolder getCapabilityDataItemsAsHolder(String packageName, String pathPrefix) {
+        Cursor dataHolderItems = nodeDatabase.getCapabilityDataItemsForHolder(packageName, PackageUtils.firstSignatureDigest(context, packageName), pathPrefix);
+        return new DataHolder(dataHolderItems, 0, null);
+    }
+
+    public DataHolder getCapabilityDataItemAsHolder(String packageName, String path) {
+        String sig;
+        try {
+            sig = PackageUtils.firstSignatureDigest(context, packageName);
+        } catch (Exception e) {
+            return null;
+        }
+        Cursor dataHolderItems = nodeDatabase.getCapabilityDataItemForHolder(packageName, sig, path);
         return new DataHolder(dataHolderItems, 0, null);
     }
 
