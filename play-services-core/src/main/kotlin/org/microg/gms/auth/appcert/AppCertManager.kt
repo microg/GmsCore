@@ -170,14 +170,19 @@ class AppCertManager(private val context: Context) {
             )
         } else {
             Log.d(TAG, "Using fallback spatula header based on Android ID")
-            val androidId = getSettings(context, CheckIn.getContentUri(context), arrayOf(CheckIn.ANDROID_ID)) { cursor: Cursor -> cursor.getLong(0) }
+            val androidId = runCatching {
+                getSettings(context, CheckIn.getContentUri(context), arrayOf(CheckIn.ANDROID_ID)) { cursor: Cursor -> cursor.getLong(0) }
+            }.getOrDefault(0L)
+            if (androidId == 0L || packageCertificateHash == null) {
+                Log.w(TAG, "Cannot build fallback spatula header for $packageName")
+                return null
+            }
             SpatulaHeaderProto(
                     packageInfo = SpatulaHeaderProto.PackageInfo(packageName, packageCertificateHash),
                     deviceId = androidId
             )
-            return null // TODO
         }
-        Log.d(TAG, "Spatula Header: $proto")
+        Log.d(TAG, "Built spatula header for $packageName")
         return Base64.encodeToString(proto.encode(), Base64.NO_WRAP)
     }
 

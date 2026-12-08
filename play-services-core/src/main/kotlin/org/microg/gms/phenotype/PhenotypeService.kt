@@ -173,14 +173,21 @@ private val CONFIGURATION_OPTIONS = mapOf(
         Flag("45756972", true, 0),
         Flag("45767607", true, 0),
     ),
+    "com.google.android.ims.library" to arrayOf(
+        Flag("RcsProvisioning__min_gmscore_version_for_upi_without_acs_fallback_met", true, 0),
+    ),
     "com.google.android.apps.messaging#com.google.android.apps.messaging" to arrayOf(
         Flag("bugle_phenotype__enable_penpal_conversation", true, 0),
         Flag("bugle_phenotype__bug_325090692_enable_penpal_dasher_check", false, 0),
+        Flag("bugle_phenotype__enableDownloadCertificatesForMlsProvisioning", true, 0),
+        Flag("bugle_phenotype__enableUploadKeyPackagesForMlsProvisioning", true, 0),
     ),
     "com.google.android.videos" to arrayOf(
         Flag("AppRefreshFeature__enable_entity_page_trailer_autoplay", true, 0),
     ),
 )
+
+fun getConfiguredFlags(packageName: String?): Array<Flag>? = packageName?.let { CONFIGURATION_OPTIONS[it] }
 
 class PhenotypeServiceImpl(val packageName: String?) : IPhenotypeService.Stub() {
     override fun register(callbacks: IPhenotypeCallbacks, packageName: String?, version: Int, p3: Array<out String>?, p4: ByteArray?) {
@@ -223,12 +230,22 @@ class PhenotypeServiceImpl(val packageName: String?) : IPhenotypeService.Stub() 
 
     override fun getFlag(callbacks: IPhenotypeCallbacks, packageName: String?, name: String?, type: Int) {
         Log.d(TAG, "getFlag($packageName, $name, $type)")
-        callbacks.onFlag(Status.SUCCESS, null)
+        val flag = getConfiguredFlags(packageName)?.firstOrNull { it.name == name }
+        callbacks.onFlag(Status.SUCCESS, flag)
     }
 
     override fun getCommitedConfiguration(callbacks: IPhenotypeCallbacks, packageName: String?) {
         Log.d(TAG, "getCommitedConfiguration($packageName)")
-        callbacks.onCommittedConfiguration(Status.SUCCESS, configurationsResult())
+        val configured = getConfiguredFlags(packageName)
+        if (configured != null) {
+            callbacks.onCommittedConfiguration(Status.SUCCESS, configurationsResult(arrayOf(Configuration().apply {
+                id = 0
+                flags = configured
+                removeNames = emptyArray()
+            })))
+        } else {
+            callbacks.onCommittedConfiguration(Status.SUCCESS, configurationsResult())
+        }
     }
 
     override fun getConfigurationSnapshotWithToken(callbacks: IPhenotypeCallbacks, packageName: String?, user: String?, p3: String?) {
