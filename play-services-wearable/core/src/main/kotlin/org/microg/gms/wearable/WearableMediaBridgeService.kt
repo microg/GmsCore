@@ -15,6 +15,7 @@ import android.media.session.PlaybackState
 import android.os.Build
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.RequiresApi
@@ -55,6 +56,14 @@ class WearableMediaBridgeService : NotificationListenerService() {
             super.onListenerDisconnected()
         }
         teardownTracking()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        // Media session state is tracked via MediaSessionManager callbacks.
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        // Media session state is tracked via MediaSessionManager callbacks.
     }
 
     override fun onDestroy() {
