@@ -217,7 +217,9 @@ public class InstanceID {
             if (token != null) return token;
         }
         String token = requestToken(authorizedEntity, scope, extras);
-        storeInstance.putToken(subtype, authorizedEntity, scope, token);
+        if (token != null && !token.isEmpty()) {
+            storeInstance.putToken(subtype, authorizedEntity, scope, token);
+        }
         return token;
     }
 
@@ -246,8 +248,21 @@ public class InstanceID {
     }
 
     @PublicApi(exclude = true)
-    public String requestToken(String authorizedEntity, String scope, Bundle extras) {
-        throw new UnsupportedOperationException();
+    public String requestToken(String authorizedEntity, String scope, Bundle extras) throws IOException {
+        if (Looper.getMainLooper() == Looper.myLooper()) throw new IOException(ERROR_MAIN_THREAD);
+
+        Bundle requestExtras = extras != null ? new Bundle(extras) : new Bundle();
+        if (scope != null) {
+            requestExtras.putString(EXTRA_SCOPE, scope);
+        }
+        requestExtras.putString(EXTRA_SENDER, authorizedEntity);
+        String effectiveSubtype = TextUtils.isEmpty(subtype) ? authorizedEntity : subtype;
+        requestExtras.putString(EXTRA_SUBTYPE, effectiveSubtype);
+        requestExtras.putString("X-" + EXTRA_SUBTYPE, effectiveSubtype);
+        requestExtras.putString(EXTRA_SUBSCIPTION, authorizedEntity);
+        requestExtras.putString("X-" + EXTRA_SUBSCIPTION, authorizedEntity);
+
+        return rpc.handleRegisterMessageResult(rpc.sendRegisterMessageBlocking(requestExtras, getKeyPair()));
     }
 
     private synchronized KeyPair getKeyPair() {
