@@ -10,6 +10,7 @@ import android.accounts.AccountManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Parcel
 import android.util.Log
 import androidx.core.app.PendingIntentCompat
@@ -38,6 +39,7 @@ import org.microg.gms.utils.warnOnTransactionIssues
 import java.util.UUID
 
 private const val TAG = "GamesConnectService"
+private const val GAMES_APP_ID = "com.google.android.gms.games.APP_ID"
 
 class GamesConnectService : BaseService(TAG, GmsService.GAMES) {
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
@@ -77,6 +79,14 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
             }
         }
         lifecycleScope.launchWhenStarted {
+            val appId = getGamesAppId()
+            Log.d(TAG, "signIn appId: $appId")
+            if (appId.isNullOrEmpty() || appId.any { it !in '0'..'9' }) {
+                Log.w(TAG, "Invalid or missing Play Games application ID for $packageName appId:$appId")
+                callback?.onSignIn(Status(CommonStatusCodes.DEVELOPER_ERROR), null)
+                return@launchWhenStarted
+            }
+
             val status = autoSelectLogin(request)
             if (status) {
                 Log.d(TAG, "signIn success")
@@ -85,6 +95,16 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
                 runCatching { sendSignInRequired() }.onFailure { Log.w(TAG, "signIn fail", it) }
             }
         }
+    }
+
+    private fun getGamesAppId(): String? {
+        val appInfo = try {
+            context.packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.w(TAG, "getGamesAppId: ", e)
+            return null
+        }
+        return appInfo.metaData?.getString(GAMES_APP_ID)
     }
 
     private suspend fun autoSelectLogin(request: GamesSignInRequest?): Boolean {
