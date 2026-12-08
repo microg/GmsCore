@@ -24,13 +24,16 @@ import com.google.android.gms.common.api.CommonStatusCodes;
 import com.google.android.gms.common.data.DataHolder;
 import com.google.android.gms.wearable.Node;
 import com.google.android.gms.wearable.WearableStatusCodes;
+import com.google.android.gms.wearable.internal.CapabilityInfoParcelable;
 import com.google.android.gms.wearable.internal.NodeParcelable;
 
 import org.microg.gms.common.PackageUtils;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -82,6 +85,7 @@ public class CapabilityManager {
         DataItemRecord record = wearable.putDataItem(packageName, PackageUtils.firstSignatureDigest(context, packageName), wearable.getLocalNodeId(), dataItem);
         this.capabilities.add(capability);
         wearable.syncRecordToAll(record);
+        notifyChanged(capability);
         return CommonStatusCodes.SUCCESS;
     }
 
@@ -91,7 +95,20 @@ public class CapabilityManager {
         }
         wearable.deleteDataItems(buildCapabilityUri(capability, true), packageName);
         capabilities.remove(capability);
+        notifyChanged(capability);
         return CommonStatusCodes.SUCCESS;
+    }
+
+    private void notifyChanged(String capability) {
+        try {
+            List<NodeParcelable> nodes = new ArrayList<>();
+            for (String host : getNodesForCapability(capability)) {
+                nodes.add(new NodeParcelable(host, host));
+            }
+            wearable.onCapabilityChanged(new CapabilityInfoParcelable(capability, nodes));
+        } catch (Exception e) {
+            Log.w("GmsWearCap", e);
+        }
     }
 
     public Set<String> list() {

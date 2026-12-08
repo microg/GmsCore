@@ -34,6 +34,7 @@ import com.google.android.gms.common.data.DataHolder;
 import com.google.android.gms.wearable.Asset;
 import com.google.android.gms.wearable.ConnectionConfiguration;
 import com.google.android.gms.wearable.Node;
+import com.google.android.gms.wearable.internal.CapabilityInfoParcelable;
 import com.google.android.gms.wearable.internal.IWearableListener;
 import com.google.android.gms.wearable.internal.MessageEventParcelable;
 import com.google.android.gms.wearable.internal.NodeParcelable;
@@ -451,6 +452,11 @@ public class WearableImpl {
     public void onConnectedNodes(List<NodeParcelable> nodes) {
         Log.d(TAG, "onConnectedNodes: " + nodes);
         invokeListeners(null, listener -> listener.onConnectedNodes(nodes));
+    }
+
+    public void onCapabilityChanged(CapabilityInfoParcelable capabilityInfo) {
+        Log.d(TAG, "onCapabilityChanged: " + capabilityInfo);
+        invokeListeners(null, listener -> listener.onConnectedCapabilityChanged(capabilityInfo));
     }
 
     public DataItemRecord putData(PutDataRequest request, String packageName) {
