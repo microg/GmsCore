@@ -5,7 +5,7 @@
 
 package org.microg.wearable
 
-import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -86,7 +86,7 @@ class WearableConnectionTest {
                     .targetNodeId("watch-1")
                     .sourceNodeId("phone-1")
                     .path("/rpc/echo")
-                    .rawData(ByteString.of(payload, 0, payload.size))
+                    .rawData(payload.toByteString())
                     .requiresResponse(true)
                     .senderRequestId(7)
                     .priority(1)
@@ -166,7 +166,7 @@ class WearableConnectionTest {
         val writer = TestStreamConnection(ByteArray(0))
         writer.writePieceRaw(
             MessagePiece.Builder()
-                .data(ByteString.of(msgBytes, 0, msgBytes.size))
+                .data(msgBytes.toByteString())
                 .digest("INVALID_DIGEST")
                 .thisPiece(1)
                 .totalPieces(1)
@@ -189,7 +189,7 @@ class WearableConnectionTest {
         val writer = TestStreamConnection(ByteArray(0))
         writer.writePieceRaw(
             MessagePiece.Builder()
-                .data(ByteString.of(part1, 0, part1.size))
+                .data(part1.toByteString())
                 .digest("WRONG_MERGED_DIGEST")
                 .thisPiece(1)
                 .totalPieces(2)
@@ -198,7 +198,7 @@ class WearableConnectionTest {
         )
         writer.writePieceRaw(
             MessagePiece.Builder()
-                .data(ByteString.of(part2, 0, part2.size))
+                .data(part2.toByteString())
                 .digest("WRONG_MERGED_DIGEST")
                 .thisPiece(2)
                 .totalPieces(2)
@@ -243,7 +243,7 @@ class WearableConnectionTest {
         val writer = TestStreamConnection(ByteArray(0))
         writer.writePieceRaw(
             MessagePiece.Builder()
-                .data(ByteString.of(1, 2))
+                .data(byteArrayOf(1, 2).toByteString())
                 .digest("abc")
                 .thisPiece(2)
                 .totalPieces(2)
@@ -266,7 +266,7 @@ class WearableConnectionTest {
         for (queueId in 1..(WearableConnection.MAX_INCOMPLETE_QUEUES + 1)) {
             writer.writePieceRaw(
                 MessagePiece.Builder()
-                    .data(ByteString.of(queueId.toByte()))
+                    .data(byteArrayOf(queueId.toByte()).toByteString())
                     .digest("digest-$queueId")
                     .thisPiece(1)
                     .totalPieces(2)
