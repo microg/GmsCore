@@ -96,7 +96,7 @@ class NetworkHandleProxyFactory(private val context: Context) : HandleProxyFacto
                 hasAccount = false,
                 isGoogleCn = false,
                 enableInlineVm = true,
-                cached = getCacheDir().list()?.map { it.decodeHex() }.orEmpty(),
+                cached = getCacheDir().list()?.mapNotNull { runCatching { it.decodeHex() }.getOrNull() }.orEmpty(),
                 arch = System.getProperty("os.arch"),
                 ping = pingData,
                 field10 = extra?.let { of(*it) },
@@ -135,7 +135,7 @@ class NetworkHandleProxyFactory(private val context: Context) : HandleProxyFacto
         })
         val signed: SignedResponse = future.get()
         val response = signed.unpack()
-        val vmKey = response.vmChecksum!!.hex()
+        val vmKey = response.vmChecksum!!.hex().uppercase(Locale.US)
         if (!isValidCache(vmKey)) {
             val temp = File(getCacheDir(), "${UUID.randomUUID()}.apk")
             temp.parentFile!!.mkdirs()
