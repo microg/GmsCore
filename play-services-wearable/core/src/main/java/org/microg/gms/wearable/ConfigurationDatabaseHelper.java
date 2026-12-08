@@ -26,26 +26,52 @@ import com.google.android.gms.wearable.ConnectionConfiguration;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 public class ConfigurationDatabaseHelper extends SQLiteOpenHelper {
 
     public static final String NULL_STRING = "NULL_STRING";
     public static final String TABLE_NAME = "connectionConfigurations";
     public static final String BY_NAME = "name=?";
+    private static final int DB_VERSION = 3;
 
     public ConfigurationDatabaseHelper(Context context) {
-        super(context, "connectionconfig.db", null, 2);
+        super(context, "connectionconfig.db", null, DB_VERSION);
     }
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE connectionConfigurations (_id INTEGER PRIMARY KEY AUTOINCREMENT,androidId TEXT,name TEXT NOT NULL,pairedBtAddress TEXT NOT NULL,connectionType INTEGER NOT NULL,role INTEGER NOT NULL,connectionEnabled INTEGER NOT NULL,nodeId TEXT, UNIQUE(name) ON CONFLICT REPLACE);");
+        db.execSQL("CREATE TABLE connectionConfigurations ("
+                + "_id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "androidId TEXT,"
+                + "name TEXT NOT NULL,"
+                + "pairedBtAddress TEXT NOT NULL,"
+                + "connectionType INTEGER NOT NULL,"
+                + "role INTEGER NOT NULL,"
+                + "connectionEnabled INTEGER NOT NULL,"
+                + "nodeId TEXT,"
+                + "packageName TEXT,"
+                + "dataItemSyncEnabled INTEGER NOT NULL DEFAULT 1,"
+                + "removeOnUnbond INTEGER NOT NULL DEFAULT 0,"
+                + "skipIfNotBonded INTEGER NOT NULL DEFAULT 0,"
+                + "UNIQUE(name) ON CONFLICT REPLACE);");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 3) {
+            addColumnIfMissing(db, "packageName", "TEXT");
+            addColumnIfMissing(db, "dataItemSyncEnabled", "INTEGER NOT NULL DEFAULT 1");
+            addColumnIfMissing(db, "removeOnUnbond", "INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(db, "skipIfNotBonded", "INTEGER NOT NULL DEFAULT 0");
+        }
+    }
 
+    private static void addColumnIfMissing(SQLiteDatabase db, String column, String spec) {
+        try {
+            db.execSQL("ALTER TABLE " + TABLE_NAME + " ADD COLUMN " + column + " " + spec + ";");
+        } catch (Exception ignored) {
+            // Column already exists
+        }
     }
 
     private static ConnectionConfiguration configFromCursor(final Cursor cursor) {
@@ -57,16 +83,62 @@ public class ConfigurationDatabaseHelper extends SQLiteOpenHelper {
         String nodeId = cursor.getString(cursor.getColumnIndexOrThrow("nodeId"));
         if (NULL_STRING.equals(name)) name = null;
         if (NULL_STRING.equals(pairedBtAddress)) pairedBtAddress = null;
-        return new ConnectionConfiguration(name, pairedBtAddress, connectionType, role, enabled > 0, nodeId);
+        ConnectionConfiguration config = new ConnectionConfiguration(name, pairedBtAddress, connectionType, role, enabled > 0, nodeId);
+        int pkgIdx = cursor.getColumnIndex("packageName");
+        if (pkgIdx >= 0) config.packageName = cursor.getString(pkgIdx);
+        int syncIdx = cursor.getColumnIndex("dataItemSyncEnabled");
+        if (syncIdx >= 0) config.dataItemSyncEnabled = cursor.getInt(syncIdx) != 0;
+        int removeIdx = cursor.getColumnIndex("removeOnUnbond");
+        if (removeIdx >= 0) config.removeConnectionWhenBondRemovedByUser = cursor.getInt(removeIdx) != 0;
+        int skipIdx = cursor.getColumnIndex("skipIfNotBonded");
+        if (skipIdx >= 0) config.skipConnectingIfDeviceNotBonded = cursor.getInt(skipIdx) != 0;
+        return config;
     }
 
     public ConnectionConfiguration getConfiguration(String name) {
+        if (name == null) return null;
         Cursor cursor = getReadableDatabase().query(TABLE_NAME, null, BY_NAME, new String[]{name}, null, null, null);
         ConnectionConfiguration config = null;
         if (cursor != null) {
-            if (cursor.moveToNext())
-                config = configFromCursor(cursor);
-            cursor.close();
+            try {
+                if (cursor.moveToNext()) {
+                    config = configFromCursor(cursor);
+                }
+            } finally {
+                cursor.close();
+            }
+        }
+        return config;
+    }
+
+    public ConnectionConfiguration getConfigurationByNodeId(String nodeId) {
+        if (nodeId == null) return null;
+        Cursor cursor = getReadableDatabase().query(TABLE_NAME, null, "nodeId=?", new String[]{nodeId}, null, null, null);
+        ConnectionConfiguration config = null;
+        if (cursor != null) {
+            try {
+                if (cursor.moveToNext()) {
+                    config = configFromCursor(cursor);
+                }
+            } finally {
+                cursor.close();
+            }
+        }
+        return config;
+    }
+
+    public ConnectionConfiguration getConfigurationByAddress(String bluetoothAddress) {
+        if (bluetoothAddress == null) return null;
+        Cursor cursor = getReadableDatabase().query(TABLE_NAME, null, "LOWER(pairedBtAddress)=LOWER(?)", new String[]{bluetoothAddress}, null, null, null);
+        ConnectionConfiguration config = null;
+        if (cursor != null) {
+            try {
+                if (cursor.moveToNext()) {
+                    config = configFromCursor(cursor);
+                }
+            } finally {
+                cursor.close();
+            }
         }
         return config;
     }
@@ -82,17 +154,23 @@ public class ConfigurationDatabaseHelper extends SQLiteOpenHelper {
         } else if (config.role == 2) {
             contentValues.put("name", "server");
         } else {
-            contentValues.put("name", "NULL_STRING");
+            contentValues.put("name", NULL_STRING);
         }
         if (config.address != null) {
             contentValues.put("pairedBtAddress", config.address);
         } else {
-            contentValues.put("pairedBtAddress", "NULL_STRING");
+            contentValues.put("pairedBtAddress", NULL_STRING);
         }
         contentValues.put("connectionType", config.type);
         contentValues.put("role", config.role);
-        contentValues.put("connectionEnabled", true);
+        contentValues.put("connectionEnabled", config.enabled ? 1 : 0);
         contentValues.put("nodeId", config.nodeId);
+        if (config.packageName != null) {
+            contentValues.put("packageName", config.packageName);
+        }
+        contentValues.put("dataItemSyncEnabled", config.dataItemSyncEnabled ? 1 : 0);
+        contentValues.put("removeOnUnbond", config.removeConnectionWhenBondRemovedByUser ? 1 : 0);
+        contentValues.put("skipIfNotBonded", config.skipConnectingIfDeviceNotBonded ? 1 : 0);
         if (oldNodeId == null) {
             getWritableDatabase().insert(TABLE_NAME, null, contentValues);
         } else {
@@ -103,22 +181,30 @@ public class ConfigurationDatabaseHelper extends SQLiteOpenHelper {
     public ConnectionConfiguration[] getAllConfigurations() {
         Cursor cursor = getReadableDatabase().query(TABLE_NAME, null, null, null, null, null, null);
         if (cursor != null) {
-            List<ConnectionConfiguration> configurations = new ArrayList<ConnectionConfiguration>();
-            while (cursor.moveToNext()) {
-                configurations.add(configFromCursor(cursor));
+            try {
+                List<ConnectionConfiguration> configurations = new ArrayList<>();
+                while (cursor.moveToNext()) {
+                    configurations.add(configFromCursor(cursor));
+                }
+                return configurations.toArray(new ConnectionConfiguration[0]);
+            } finally {
+                cursor.close();
             }
-            cursor.close();
-            return configurations.toArray(new ConnectionConfiguration[configurations.size()]);
         } else {
-            return null;
+            return new ConnectionConfiguration[0];
         }
     }
 
     public void setEnabledState(String name, boolean enabled) {
-        getWritableDatabase().execSQL("UPDATE connectionConfigurations SET connectionEnabled=? WHERE name=?", new String[]{enabled ? "1" : "0", name});
+        if (name == null) return;
+        getWritableDatabase().execSQL(
+                "UPDATE connectionConfigurations SET connectionEnabled=? WHERE name=?",
+                new String[]{enabled ? "1" : "0", name}
+        );
     }
 
     public int deleteConfiguration(String name) {
+        if (name == null) return 0;
         return getWritableDatabase().delete(TABLE_NAME, BY_NAME, new String[]{name});
     }
 }

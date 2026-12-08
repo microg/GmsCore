@@ -19,7 +19,6 @@ package com.google.android.gms.wearable;
 import com.google.android.gms.common.api.Result;
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.common.data.AbstractDataBuffer;
-import com.google.android.gms.common.data.DataBuffer;
 import com.google.android.gms.common.data.DataHolder;
 
 import org.microg.gms.common.PublicApi;
@@ -29,21 +28,54 @@ import org.microg.gms.common.PublicApi;
  */
 @PublicApi
 public class DataEventBuffer extends AbstractDataBuffer<DataEvent> implements Result {
-    private Status status;
+    private final Status status;
+    private final DataItemBuffer itemView;
 
     @PublicApi(exclude = true)
     public DataEventBuffer(DataHolder dataHolder) {
         super(dataHolder);
-        status = new Status(dataHolder.getStatusCode());
+        this.status = new Status(dataHolder != null ? dataHolder.getStatusCode() : 8);
+        this.itemView = new DataItemBuffer(dataHolder);
     }
 
     @Override
     public DataEvent get(int position) {
-        return null;
+        if (dataHolder == null || position < 0 || position >= dataHolder.getCount()) {
+            return null;
+        }
+        int windowIndex = dataHolder.getWindowIndex(position);
+        int eventType = DataEvent.TYPE_CHANGED;
+        try {
+            eventType = dataHolder.getInteger("event_type", position, windowIndex);
+        } catch (Exception ignored) {
+        }
+        final int finalType = eventType;
+        final DataItem item = itemView.get(position);
+        return new DataEvent() {
+            @Override
+            public DataItem getDataItem() {
+                return item;
+            }
+
+            @Override
+            public int getType() {
+                return finalType;
+            }
+
+            @Override
+            public DataEvent freeze() {
+                return this;
+            }
+
+            @Override
+            public boolean isDataValid() {
+                return item != null;
+            }
+        };
     }
 
     @Override
     public Status getStatus() {
-        return null;
+        return status;
     }
 }

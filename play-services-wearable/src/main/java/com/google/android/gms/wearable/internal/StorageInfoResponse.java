@@ -17,7 +17,29 @@
 package com.google.android.gms.wearable.internal;
 
 import org.microg.safeparcel.AutoSafeParcelable;
+import org.microg.safeparcel.SafeParceled;
+
+import java.util.Collections;
+import java.util.List;
 
 public class StorageInfoResponse extends AutoSafeParcelable {
+    @SafeParceled(1)
+    private int versionCode = 1;
+    @SafeParceled(2)
+    public int statusCode;
+    @SafeParceled(3)
+    public long totalSizeBytes;
+    @SafeParceled(value = 4, subClass = PackageStorageInfo.class)
+    public List<PackageStorageInfo> packageStorageInfo;
+
+    private StorageInfoResponse() {
+    }
+
+    public StorageInfoResponse(int statusCode, long totalSizeBytes, List<PackageStorageInfo> packageStorageInfo) {
+        this.statusCode = statusCode;
+        this.totalSizeBytes = totalSizeBytes;
+        this.packageStorageInfo = packageStorageInfo != null ? packageStorageInfo : Collections.<PackageStorageInfo>emptyList();
+    }
+
     public static final Creator<StorageInfoResponse> CREATOR = new AutoCreator<StorageInfoResponse>(StorageInfoResponse.class);
 }
