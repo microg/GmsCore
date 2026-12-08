@@ -33,11 +33,18 @@ import java.util.Map;
 public class NodeDatabaseHelper extends SQLiteOpenHelper {
     private static final String TAG = "GmsWearNodeDB";
 
+    public static final int FILTER_LITERAL = 0;
+    public static final int FILTER_PREFIX = 1;
+
     private static final String DB_NAME = "node.db";
-    private static final String[] GDIBHAP_FIELDS = new String[]{"dataitems_id", "packageName", "signatureDigest", "host", "path", "seqId", "deleted", "sourceNode", "data", "timestampMs", "assetsPresent", "assetname", "assets_digest", "v1SourceNode", "v1SeqId"};
+    private static final String[] GDIBHAP_FIELDS = new String[]{
+            "dataitems_id", "packageName", "signatureDigest", "host", "path",
+            "seqId", "deleted", "sourceNode", "data", "timestampMs",
+            "assetsPresent", "assetname", "assets_digest", "v1SourceNode", "v1SeqId"
+    };
     private static final int VERSION = 9;
 
-    private ClockworkNodePreferences clockworkNodePreferences;
+    private final ClockworkNodePreferences clockworkNodePreferences;
 
     public NodeDatabaseHelper(Context context) {
         super(context, DB_NAME, null, VERSION);
@@ -65,41 +72,100 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE UNIQUE INDEX dataitems_SOURCENODE_DELETED_AND_SEQID ON dataitems(sourceNode,deleted,seqId);");
     }
 
+    /**
+     * Escapes SQL LIKE metacharacters ({@code \}, {@code %}, {@code _}) while preserving
+     * Wearable URI {@code *} wildcards as {@code %}.
+     */
+    public static String toSqlLikePattern(String raw, boolean prefixMatch) {
+        if (raw == null) return "%";
+        StringBuilder sb = new StringBuilder(raw.length() + 4);
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '\\' || c == '%' || c == '_') {
+                sb.append('\\').append(c);
+            } else if (c == '*') {
+                sb.append('%');
+            } else {
+                sb.append(c);
+            }
+        }
+        if (prefixMatch || raw.endsWith("/")) {
+            if (sb.length() == 0 || sb.charAt(sb.length() - 1) != '%') {
+                sb.append('%');
+            }
+        }
+        return sb.toString();
+    }
+
     public synchronized Cursor getDataItemsForDataHolder(String packageName, String signatureDigest) {
-        return getDataItemsForDataHolderByHostAndPath(packageName, signatureDigest, null, null);
+        return getDataItemsForDataHolderByHostAndPath(packageName, signatureDigest, null, null, FILTER_LITERAL);
     }
 
     public synchronized Cursor getDataItemsForDataHolderByHostAndPath(String packageName, String signatureDigest, String host, String path) {
-        String[] params;
-        String selection;
-        if (path == null) {
-            params = new String[]{packageName, signatureDigest};
-            selection = "packageName = ? AND signatureDigest = ?";
-        } else if (TextUtils.isEmpty(host)) {
-            if (path.endsWith("/")) path = path + "%";
-            path = path.replace("*", "%");
-            params = new String[]{packageName, signatureDigest, path};
-            selection = "packageName = ? AND signatureDigest = ? AND path LIKE ?";
-        } else {
-            if (path.endsWith("/")) path = path + "%";
-            path = path.replace("*", "%");
-            host = host.replace("*", "%");
-            params = new String[]{packageName, signatureDigest, host, path};
-            selection = "packageName = ? AND signatureDigest = ? AND host = ? AND path LIKE ?";
+        return getDataItemsForDataHolderByHostAndPath(packageName, signatureDigest, host, path, FILTER_LITERAL);
+    }
+
+    public synchronized Cursor getDataItemsForDataHolderByHostAndPath(
+            String packageName,
+            String signatureDigest,
+            String host,
+            String path,
+            int typeFilter
+    ) {
+        boolean isPrefix = (typeFilter == FILTER_PREFIX);
+        List<String> paramList = new ArrayList<>();
+        StringBuilder selection = new StringBuilder("packageName = ? AND signatureDigest = ?");
+        paramList.add(packageName);
+        paramList.add(signatureDigest);
+
+        if (!TextUtils.isEmpty(host) && !"*".equals(host)) {
+            if (host.contains("*")) {
+                selection.append(" AND host LIKE ? ESCAPE '\\'");
+                paramList.add(toSqlLikePattern(host, false));
+            } else {
+                selection.append(" AND host = ?");
+                paramList.add(host);
+            }
         }
-        selection += " AND deleted=0 AND assetsPresent !=0";
-        return getReadableDatabase().rawQuery("SELECT host AS host,path AS path,data AS data,\'\' AS tags,assetname AS asset_key,assets_digest AS asset_id FROM dataItemsAndAssets WHERE " + selection, params);
+
+        if (path != null) {
+            if (isPrefix || path.contains("*") || path.endsWith("/")) {
+                selection.append(" AND path LIKE ? ESCAPE '\\'");
+                paramList.add(toSqlLikePattern(path, isPrefix));
+            } else {
+                selection.append(" AND path = ?");
+                paramList.add(path);
+            }
+        }
+
+        selection.append(" AND deleted=0 AND assetsPresent != 0");
+        return getReadableDatabase().rawQuery(
+                "SELECT host AS host,path AS path,data AS data,'' AS tags,assetname AS asset_key,assets_digest AS asset_id "
+                        + "FROM dataItemsAndAssets WHERE " + selection,
+                paramList.toArray(new String[0])
+        );
+    }
+
+    /**
+     * Asset-agnostic prefix query for capability DataItems (which carry no assets).
+     */
+    public synchronized Cursor getCapabilityItemsByPathPrefix(String packageName, String signatureDigest, String pathPrefix) {
+        String pattern = toSqlLikePattern(pathPrefix, true);
+        return getReadableDatabase().rawQuery(
+                "SELECT host AS host, path AS path FROM dataItemsAndAssets "
+                        + "WHERE packageName = ? AND signatureDigest = ? AND path LIKE ? ESCAPE '\\' AND deleted = 0",
+                new String[]{packageName, signatureDigest, pattern}
+        );
     }
 
     public synchronized Cursor getDataItemsByHostAndPath(String packageName, String signatureDigest, String host, String path) {
         Log.d(TAG, "getDataItemsByHostAndPath: " + packageName + ", " + signatureDigest + ", " + host + ", " + path);
-        return getDataItemsByHostAndPath(getReadableDatabase(), packageName, signatureDigest, host, path);
+        return getDataItemsByHostAndPath(getReadableDatabase(), packageName, signatureDigest, host, path, FILTER_LITERAL);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion != VERSION) {
-            // TODO: Upgrade not supported, cleaning up
             db.execSQL("DROP TABLE IF EXISTS appkeys;");
             db.execSQL("DROP TABLE IF EXISTS dataitems;");
             db.execSQL("DROP TABLE IF EXISTS assets;");
@@ -134,15 +200,13 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
     public synchronized void putRecord(DataItemRecord record) {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
-        Cursor cursor = getDataItemsByHostAndPath(db, record.packageName, record.signatureDigest, record.dataItem.host, record.dataItem.path);
+        Cursor cursor = getDataItemsByHostAndPath(db, record.packageName, record.signatureDigest, record.dataItem.host, record.dataItem.path, FILTER_LITERAL);
         try {
             String key;
             if (cursor.moveToNext()) {
-                // update
                 key = cursor.getString(0);
                 updateRecord(db, key, record);
             } else {
-                // insert
                 key = insertRecord(db, record);
             }
             if (record.assetsAreReady) {
@@ -153,8 +217,8 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
             db.setTransactionSuccessful();
         } finally {
             cursor.close();
+            db.endTransaction();
         }
-        db.endTransaction();
     }
 
     private static void updateRecord(SQLiteDatabase db, String key, DataItemRecord record) {
@@ -174,39 +238,69 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
 
     private static String finishRecord(SQLiteDatabase db, String key, DataItemRecord record) {
         if (!record.deleted) {
-            for (Map.Entry<String, Asset> asset : record.dataItem.getAssets().entrySet()) {
-                ContentValues assetValues = new ContentValues();
-                assetValues.put("assets_digest", asset.getValue().getDigest());
-                assetValues.put("dataitems_id", key);
-                assetValues.put("assetname", asset.getKey());
-                db.insertWithOnConflict("assetrefs", "assetname", assetValues, SQLiteDatabase.CONFLICT_IGNORE);
+            Map<String, Asset> assets = record.dataItem.getAssets();
+            if (assets.isEmpty()) {
+                record.assetsAreReady = true;
+            } else {
+                for (Map.Entry<String, Asset> asset : assets.entrySet()) {
+                    ContentValues assetValues = new ContentValues();
+                    assetValues.put("assets_digest", asset.getValue().getDigest());
+                    assetValues.put("dataitems_id", key);
+                    assetValues.put("assetname", asset.getKey());
+                    db.insertWithOnConflict("assetrefs", "assetname", assetValues, SQLiteDatabase.CONFLICT_IGNORE);
+                }
+                Cursor status = db.query("assetsReadyStatus", new String[]{"nowReady"}, "dataitems_id=?", new String[]{key}, null, null, null);
+                try {
+                    if (status.moveToNext()) {
+                        record.assetsAreReady = status.getLong(0) != 0;
+                    }
+                } finally {
+                    status.close();
+                }
             }
-            Cursor status = db.query("assetsReadyStatus", new String[]{"nowReady"}, "dataitems_id=?", new String[]{key}, null, null, null);
-            if (status.moveToNext()) {
-                record.assetsAreReady = status.getLong(0) != 0;
-            }
-            status.close();
         } else {
             record.assetsAreReady = false;
         }
         return key;
     }
 
-    private static Cursor getDataItemsByHostAndPath(SQLiteDatabase db, String packageName, String signatureDigest, String host, String path) {
-        String[] params;
-        String selection;
-        if (path == null) {
-            params = new String[]{packageName, signatureDigest};
-            selection = "packageName =? AND signatureDigest =?";
-        } else if (host == null) {
-            params = new String[]{packageName, signatureDigest, path};
-            selection = "packageName =? AND signatureDigest =? AND path =?";
-        } else {
-            params = new String[]{packageName, signatureDigest, host, path};
-            selection = "packageName =? AND signatureDigest =? AND host =? AND path =?";
+    private static Cursor getDataItemsByHostAndPath(
+            SQLiteDatabase db,
+            String packageName,
+            String signatureDigest,
+            String host,
+            String path,
+            int typeFilter
+    ) {
+        boolean isPrefix = (typeFilter == FILTER_PREFIX);
+        List<String> paramList = new ArrayList<>();
+        StringBuilder selection = new StringBuilder("packageName = ? AND signatureDigest = ?");
+        paramList.add(packageName);
+        paramList.add(signatureDigest);
+
+        if (!TextUtils.isEmpty(host) && !"*".equals(host)) {
+            selection.append(" AND host = ?");
+            paramList.add(host);
         }
-        selection += " AND deleted=0";
-        return db.query("dataItemsAndAssets", GDIBHAP_FIELDS, selection, params, null, null, "packageName, signatureDigest, host, path");
+        if (path != null) {
+            if (isPrefix || path.contains("*")) {
+                selection.append(" AND path LIKE ? ESCAPE '\\'");
+                paramList.add(toSqlLikePattern(path, isPrefix));
+            } else {
+                selection.append(" AND path = ?");
+                paramList.add(path);
+            }
+        }
+        selection.append(" AND deleted=0");
+        return db.query(
+                "dataItemsAndAssets",
+                GDIBHAP_FIELDS,
+                selection.toString(),
+                paramList.toArray(new String[0]),
+                null,
+                null,
+                "packageName, signatureDigest, host, path"
+        );
     }
 
     public Cursor getModifiedDataItems(final String nodeId, final long seqId, final boolean excludeDeleted) {
@@ -215,22 +309,30 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
     }
 
     public synchronized List<DataItemRecord> deleteDataItems(String packageName, String signatureDigest, String host, String path) {
-        List<DataItemRecord> updated = new ArrayList<DataItemRecord>();
+        return deleteDataItems(packageName, signatureDigest, host, path, FILTER_LITERAL);
+    }
+
+    public synchronized List<DataItemRecord> deleteDataItems(String packageName, String signatureDigest, String host, String path, int typeFilter) {
+        List<DataItemRecord> updated = new ArrayList<>();
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
-        Cursor cursor = getDataItemsByHostAndPath(db, packageName, signatureDigest, host, path);
-        while (cursor.moveToNext()) {
-            DataItemRecord record = DataItemRecord.fromCursor(cursor);
-            record.deleted = true;
-            record.assetsAreReady = true;
-            record.dataItem.data = null;
-            record.seqId = clockworkNodePreferences.getNextSeqId();
-            record.v1SeqId = record.seqId;
-            updateRecord(db, cursor.getString(0), record);
-            updated.add(record);
+        Cursor cursor = getDataItemsByHostAndPath(db, packageName, signatureDigest, host, path, typeFilter);
+        try {
+            while (cursor.moveToNext()) {
+                DataItemRecord record = DataItemRecord.fromCursor(cursor);
+                record.deleted = true;
+                record.assetsAreReady = true;
+                record.dataItem.data = null;
+                record.seqId = clockworkNodePreferences.getNextSeqId();
+                record.v1SeqId = record.seqId;
+                updateRecord(db, cursor.getString(0), record);
+                updated.add(record);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            cursor.close();
+            db.endTransaction();
         }
-        db.setTransactionSuccessful();
-        db.endTransaction();
         return updated;
     }
 
@@ -243,10 +345,13 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
         Cursor cursor = db.query("dataItemsAndAssets", new String[]{"seqId"}, "sourceNode=?", new String[]{sourceNode}, null, null, "seqId DESC", "1");
         long res = 1;
         if (cursor != null) {
-            if (cursor.moveToFirst()) {
-                res = cursor.getLong(0);
+            try {
+                if (cursor.moveToFirst()) {
+                    res = cursor.getLong(0);
+                }
+            } finally {
+                cursor.close();
             }
-            cursor.close();
         }
         return res;
     }
@@ -287,11 +392,39 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.update("assets", cv, "digest=?", new String[]{digest});
         Cursor status = db.query("assetsReadyStatus", null, "nowReady != markedReady", null, null, null, null);
-        while (status.moveToNext()) {
-            cv = new ContentValues();
-            cv.put("assetsPresent", status.getInt(status.getColumnIndexOrThrow("nowReady")));
-            db.update("dataitems", cv, "_id=?", new String[]{Integer.toString(status.getInt(status.getColumnIndexOrThrow("dataitems_id")))});
+        try {
+            while (status.moveToNext()) {
+                cv = new ContentValues();
+                cv.put("assetsPresent", status.getInt(status.getColumnIndexOrThrow("nowReady")));
+                db.update("dataitems", cv, "_id=?", new String[]{Integer.toString(status.getInt(status.getColumnIndexOrThrow("dataitems_id")))});
+            }
+        } finally {
+            status.close();
         }
-        status.close();
+    }
+
+    public synchronized long estimateDataBytes() {
+        Cursor cursor = getReadableDatabase().rawQuery("SELECT COALESCE(SUM(LENGTH(data)), 0) FROM dataitems WHERE deleted = 0", null);
+        if (cursor == null) return 0L;
+        try {
+            return cursor.moveToFirst() ? cursor.getLong(0) : 0L;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    public synchronized void clearAllData() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("assetrefs", null, null);
+            db.delete("assetsacls", null, null);
+            db.delete("assets", null, null);
+            db.delete("dataitems", null, null);
+            db.delete("nodeinfo", null, null);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 }

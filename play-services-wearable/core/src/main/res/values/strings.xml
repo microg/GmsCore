@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2025 microG Project Team
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+<resources>
+    <string name="wearable_media_bridge_label">Wear OS Media Control Bridge</string>
+    <string name="wearable_tos_title">Wear OS Device Setup</string>
+    <string name="wearable_tos_message">Allow microG to connect with your Wear OS watch over Bluetooth and sync app data locally between your phone and watch.</string>
+    <string name="wearable_tos_message_with_device">Allow microG to connect with %1$s over Bluetooth and sync app data locally between your phone and watch.</string>
+    <string name="wearable_tos_location_opt_in">Share phone location with paired watch apps</string>
+    <string name="wearable_tos_diagnostics_opt_in">Allow local diagnostics logging for wearable apps</string>
+    <string name="wearable_tos_accept">Accept</string>
+    <string name="wearable_tos_decline">Decline</string>
+</resources>
