@@ -79,4 +79,10 @@ interface IWearableService {
     void getConnection(IWearableCallbacks callbacks) = 2;
     void enableConnection(IWearableCallbacks callbacks) = 3;
     void disableConnection(IWearableCallbacks callbacks) = 4;
+
+    // RPC, Node & Channel flush (Wear OS 3+)
+    void sendRpcRequest(IWearableCallbacks callbacks, String targetNodeId, String path, in byte[] data) = 57;
+    void getCompanionPackageForNode(IWearableCallbacks callbacks, String nodeId) = 62;
+    void getNodeId(IWearableCallbacks callbacks, String bluetoothAddress) = 66;
+    void notifyChannelFlushed(IWearableCallbacks callbacks, String channelToken) = 116;
 }

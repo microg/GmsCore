@@ -62,4 +62,11 @@ public class WearableStatusCodes extends CommonStatusCodes {
      * Indicates that the WiFi credential sync no credential fetched.
      */
     public static final int WIFI_CREDENTIAL_SYNC_NO_CREDENTIAL_FETCHED = 4008;
+    public static final int UNSUPPORTED_BY_TARGET_NODE = 4009;
+    public static final int ACCOUNT_KEY_CREATION_FAILED = 4010;
+    public static final int MODEL_ID_UNAVAILABLE = 4011;
+    public static final int MIGRATION_NOT_CANCELLABLE = 4012;
+    public static final int NO_MIGRATION_FOUND_TO_CANCEL = 4013;
+    public static final int FEATURE_DISABLED = 4014;
+    public static final int WIFI_CONNECTION_FAILED = 4015;
 }
