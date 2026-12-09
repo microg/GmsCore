@@ -19,21 +19,24 @@ package com.google.android.gms.cast.framework.internal;
 import android.os.RemoteException;
 import android.util.Log;
 
+import androidx.mediarouter.media.MediaRouteSelector;
+import androidx.mediarouter.media.MediaRouter;
+
 import com.google.android.gms.cast.framework.IDiscoveryManager;
 import com.google.android.gms.cast.framework.IDiscoveryManagerListener;
-import com.google.android.gms.cast.framework.internal.CastContextImpl;
 import com.google.android.gms.dynamic.IObjectWrapper;
 import com.google.android.gms.dynamic.ObjectWrapper;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.HashSet;
 
 public class DiscoveryManagerImpl extends IDiscoveryManager.Stub {
     private static final String TAG = DiscoveryManagerImpl.class.getSimpleName();
 
-    private CastContextImpl castContextImpl;
-
-    private Set discoveryManagerListeners = new HashSet();
+    private final CastContextImpl castContextImpl;
+    private final Set<IDiscoveryManagerListener> discoveryManagerListeners = new LinkedHashSet<IDiscoveryManagerListener>();
+    private boolean deviceAvailable = false;
 
     public DiscoveryManagerImpl(CastContextImpl castContextImpl) {
         this.castContextImpl = castContextImpl;
@@ -41,24 +44,61 @@ public class DiscoveryManagerImpl extends IDiscoveryManager.Stub {
 
     @Override
     public void startDiscovery() {
-        Log.d(TAG, "unimplemented Method: startDiscovery");
+        IMediaRouter router = this.castContextImpl.getRouter();
+        MediaRouteSelector selector = this.castContextImpl.getMergedSelector();
+        if (router != null && selector != null) {
+            try {
+                router.addCallback(selector.asBundle(), MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN);
+            } catch (RemoteException ex) {
+                Log.w(TAG, "Error starting Cast discovery: " + ex.getMessage());
+            }
+        }
     }
 
     @Override
     public void stopDiscovery() {
-        Log.d(TAG, "unimplemented Method: stopDiscovery");
+        IMediaRouter router = this.castContextImpl.getRouter();
+        MediaRouteSelector selector = this.castContextImpl.getMergedSelector();
+        if (router != null && selector != null) {
+            try {
+                router.addCallback(selector.asBundle(), MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY);
+            } catch (RemoteException ex) {
+                Log.w(TAG, "Error stopping active Cast discovery: " + ex.getMessage());
+            }
+        }
+    }
+
+    void onDeviceAvailabilityChanged(boolean available) {
+        if (this.deviceAvailable == available) {
+            return;
+        }
+        this.deviceAvailable = available;
+        for (IDiscoveryManagerListener listener : new ArrayList<IDiscoveryManagerListener>(this.discoveryManagerListeners)) {
+            try {
+                listener.onDeviceAvailabilityChanged(available);
+            } catch (RemoteException ex) {
+                Log.w(TAG, "Error notifying onDeviceAvailabilityChanged: " + ex.getMessage());
+            }
+        }
     }
 
     @Override
     public void addDiscoveryManagerListener(IDiscoveryManagerListener listener) {
-        Log.d(TAG, "unimplemented Method: addDiscoveryManagerListener");
-        this.discoveryManagerListeners.add(listener);
+        if (listener != null) {
+            this.discoveryManagerListeners.add(listener);
+            try {
+                listener.onDeviceAvailabilityChanged(this.deviceAvailable);
+            } catch (RemoteException ex) {
+                Log.w(TAG, "Error sending initial device availability: " + ex.getMessage());
+            }
+        }
     }
 
     @Override
     public void removeDiscoveryManagerListener(IDiscoveryManagerListener listener) {
-        Log.d(TAG, "unimplemented Method: removeDiscoveryManagerListener");
-        this.discoveryManagerListeners.remove(listener);
+        if (listener != null) {
+            this.discoveryManagerListeners.remove(listener);
+        }
     }
 
     @Override
