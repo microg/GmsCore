@@ -595,6 +595,19 @@ public class WearableImpl {
         Log.d(TAG, "Closed connection to " + nodeId + " on error");
     }
 
+    /**
+     * Sends a message to every currently connected node.
+     *
+     * @return the number of nodes the message was written to.
+     */
+    public int sendMessageToAll(String packageName, String path, byte[] data) {
+        int sent = 0;
+        for (String nodeId : new ArrayList<String>(activeConnections.keySet())) {
+            if (sendMessage(packageName, nodeId, path, data) != -1) sent++;
+        }
+        return sent;
+    }
+
     public int sendMessage(String packageName, String targetNodeId, String path, byte[] data) {
         if (activeConnections.containsKey(targetNodeId)) {
             WearableConnection connection = activeConnections.get(targetNodeId);

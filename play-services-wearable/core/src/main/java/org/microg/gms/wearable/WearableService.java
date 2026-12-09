@@ -27,6 +27,7 @@ import com.google.android.gms.common.internal.IGmsCallbacks;
 import org.microg.gms.BaseService;
 import org.microg.gms.common.GmsService;
 import org.microg.gms.common.PackageUtils;
+import org.microg.gms.wearable.notification.NotificationBridge;
 
 public class WearableService extends BaseService {
 
@@ -78,10 +79,12 @@ public class WearableService extends BaseService {
         ConfigurationDatabaseHelper configurationDatabaseHelper = new ConfigurationDatabaseHelper(getApplicationContext());
         NodeDatabaseHelper nodeDatabaseHelper = new NodeDatabaseHelper(getApplicationContext());
         wearable = new WearableImpl(getApplicationContext(), nodeDatabaseHelper, configurationDatabaseHelper);
+        NotificationBridge.attach(wearable);
     }
 
     @Override
     public void onDestroy() {
+        NotificationBridge.detach(wearable);
         super.onDestroy();
         wearable.stop();
     }
