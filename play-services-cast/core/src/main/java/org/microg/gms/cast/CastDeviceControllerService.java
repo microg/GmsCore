@@ -16,35 +16,40 @@
 
 package org.microg.gms.cast;
 
+import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
-import android.os.Parcel;
-import android.util.ArrayMap;
 import android.util.Log;
 
-import com.google.android.gms.cast.CastDevice;
-import com.google.android.gms.cast.internal.ICastDeviceControllerListener;
+import com.google.android.gms.common.internal.ConnectionInfo;
 import com.google.android.gms.common.internal.GetServiceRequest;
-import com.google.android.gms.common.internal.BinderWrapper;
 import com.google.android.gms.common.internal.IGmsCallbacks;
 
 import org.microg.gms.BaseService;
 import org.microg.gms.common.GmsService;
 
-import su.litvak.chromecast.api.v2.ChromeCast;
-import su.litvak.chromecast.api.v2.ChromeCasts;
-import su.litvak.chromecast.api.v2.Status;
-import su.litvak.chromecast.api.v2.ChromeCastsListener;
-
 public class CastDeviceControllerService extends BaseService {
     private static final String TAG = CastDeviceControllerService.class.getSimpleName();
 
     public CastDeviceControllerService() {
-        super("GmsCastDeviceControllerSvc", GmsService.CAST);
+        super("GmsCastDeviceControllerSvc", GmsService.CAST, GmsService.CAST_API);
     }
 
     @Override
     public void handleServiceRequest(IGmsCallbacks callback, GetServiceRequest request, GmsService service) throws RemoteException {
-        callback.onPostInitComplete(0, new CastDeviceControllerImpl(this, request.packageName, request.extras), null);
+        ConnectionInfo connectionInfo = new ConnectionInfo();
+        connectionInfo.params = new Bundle();
+        connectionInfo.features = CastFeatures.FEATURES;
+
+        IBinder binder;
+        if (service == GmsService.CAST_API) {
+            Log.d(TAG, "Handling CAST_API request for " + request.packageName);
+            binder = new CastServiceImpl(this);
+        } else {
+            Log.d(TAG, "Handling CAST request for " + request.packageName);
+            binder = new CastDeviceControllerImpl(this, request.packageName, request.extras);
+        }
+
+        callback.onPostInitCompleteWithConnectionInfo(0, binder, connectionInfo);
     }
 }

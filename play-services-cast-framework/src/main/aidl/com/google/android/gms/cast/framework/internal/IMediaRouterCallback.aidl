@@ -9,4 +9,6 @@ interface IMediaRouterCallback {
     void onRouteSelected(String routeId, in Bundle extras) = 3;
     void unknown(String routeId, in Bundle extras) = 4;
     void onRouteUnselected(String routeId, in Bundle extras, int reason) = 5;
+    int getVersion() = 6;
+    void onRouteSelectedWithId(String routeId, String originalRouteId, in Bundle extras) = 7;
 }
