@@ -32,5 +32,9 @@ public class ApplicationStatus extends AutoSafeParcelable {
     @SafeParceled(2)
     private String applicationStatus;
 
+    public String getApplicationStatus() {
+        return applicationStatus;
+    }
+
     public static final Creator<ApplicationStatus> CREATOR = new AutoCreator<ApplicationStatus>(ApplicationStatus.class);
 }
