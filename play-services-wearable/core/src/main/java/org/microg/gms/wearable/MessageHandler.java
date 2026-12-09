@@ -26,6 +26,8 @@ import com.google.android.gms.wearable.internal.MessageEventParcelable;
 
 import org.microg.gms.profile.Build;
 import org.microg.gms.settings.SettingsContract;
+
+import org.microg.gms.wearable.notification.NotificationBridge;
 import org.microg.wearable.ServerMessageListener;
 import org.microg.wearable.proto.AckAsset;
 import org.microg.wearable.proto.Connect;
@@ -143,8 +145,10 @@ public class MessageHandler extends ServerMessageListener {
     public void onRpcRequest(Request rpcRequest) {
         Log.d(TAG, "onRpcRequest: " + rpcRequest);
         if (TextUtils.isEmpty(rpcRequest.targetNodeId) || rpcRequest.targetNodeId.equals(wearable.getLocalNodeId())) {
+            byte[] rawData = rpcRequest.rawData != null ? rpcRequest.rawData.toByteArray() : null;
+            NotificationBridge.onMessageReceived(rpcRequest.path, rawData);
             MessageEventParcelable messageEvent = new MessageEventParcelable();
-            messageEvent.data = rpcRequest.rawData != null ? rpcRequest.rawData.toByteArray() : null;
+            messageEvent.data = rawData;
             messageEvent.path = rpcRequest.path;
             messageEvent.requestId = rpcRequest.requestId + 31 * (rpcRequest.generation + 527);
             messageEvent.sourceNodeId = TextUtils.isEmpty(rpcRequest.sourceNodeId) ? peerNodeId : rpcRequest.sourceNodeId;
