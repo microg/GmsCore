@@ -32,6 +32,8 @@
         <item>com.mobillium.papara</item>
         <item>co.com.fincaraiz.app</item>
         <item>com.frisby.frisby</item>
+        <item>com.android.chrome</item>
+        <item>com.microsoft.emmx</item>
     </string-array>
     <string-array name="signature_never_fake">
         <item>com.truecaller</item>
