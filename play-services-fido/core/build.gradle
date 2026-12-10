@@ -35,6 +35,8 @@ dependencies {
 
     implementation 'com.google.zxing:core:3.5.2'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+
+    testImplementation 'junit:junit:4.13.2'
 }
 
 android {
@@ -55,6 +57,7 @@ android {
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+        test.java.srcDirs += 'src/test/kotlin'
     }
 
     lintOptions {

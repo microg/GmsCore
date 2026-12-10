@@ -20,7 +20,7 @@ private const val TAG = "FidoCbor"
 fun CBORObject.AsStringSequence(): Iterable<String> = Iterable {
     object : Iterator<String> {
         var index = 0
-        override fun hasNext(): Boolean = size() + 1 < index
+        override fun hasNext(): Boolean = index < size()
         override fun next(): String = get(index++).AsString()
     }
 }
@@ -28,7 +28,7 @@ fun CBORObject.AsStringSequence(): Iterable<String> = Iterable {
 fun CBORObject.AsInt32Sequence(): Iterable<Int> = Iterable {
     object : Iterator<Int> {
         var index = 0
-        override fun hasNext(): Boolean = size() + 1 < index
+        override fun hasNext(): Boolean = index < size()
         override fun next(): Int = get(index++).AsInt32()
     }
 }
@@ -89,7 +89,7 @@ fun PublicKeyCredentialDescriptor.encodeAsCbor() = CBORObject.NewMap().apply {
 fun CBORObject.decodeAsPublicKeyCredentialDescriptor() = PublicKeyCredentialDescriptor(
     get("type")?.AsString() ?: "".also { Log.w(TAG, "type was not present") },
     get("id")?.GetByteString() ?: ByteArray(0).also { Log.w(TAG, "id was not present") },
-    get("transports")?.AsStringSequence()?.map { Transport.fromString(it) }
+    get("transports")?.AsStringSequence()?.mapNotNull { runCatching { Transport.fromString(it) }.getOrNull() }
 )
 
 fun<T> List<T>.encodeAsCbor(f: (T) -> CBORObject) = CBORObject.NewArray().apply { this@encodeAsCbor.forEach { Add(f(it)) } }
