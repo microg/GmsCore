@@ -6,12 +6,17 @@
 package org.microg.gms.fido.core.hybrid.controller
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.hardware.usb.UsbManager
+import android.nfc.NfcAdapter
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
+import androidx.core.content.getSystemService
 import com.google.android.gms.fido.fido2.api.common.ErrorCode
 import com.upokecenter.cbor.CBORObject
 import kotlinx.coroutines.runBlocking
@@ -47,7 +52,8 @@ private const val TAG = "AuthenticatorController"
 
 @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
 class HybridAuthenticatorController(context: Context) {
-    private val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+    private val appContext = context.applicationContext
+    private val adapter = (appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
     private var bleAdvertiser: HybridBleAdvertiser? = null
     private var transport: AuthenticatorTunnelTransport? = null
     private var handshakePhase = HandshakePhase.NONE
@@ -116,7 +122,7 @@ class HybridAuthenticatorController(context: Context) {
                 runBlocking {
                     runCatching {
                         when (handshakePhase) {
-                            HandshakePhase.CLIENT_HELLO_SENT -> if (data.size >= 65) handleClientHello(websocket, data, peerPublicKey) else error("Unexpected handshake payload size")
+                            HandshakePhase.CLIENT_HELLO_SENT -> if (data.size >= 65) handleClientHello(websocket, data, peerPublicKey, handleAuthenticator) else error("Unexpected handshake payload size")
                             HandshakePhase.READY -> handleCtapRequest(websocket, data, handleAuthenticator).also {
                                 completed.invoke(it != null)
                                 if (!cont.isCompleted) cont.tryResumeData(it)
@@ -140,7 +146,12 @@ class HybridAuthenticatorController(context: Context) {
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
-    private fun handleClientHello(ws: TunnelWebsocket?, data: ByteArray, peerPublicKey: ECPublicKey) {
+    private suspend fun handleClientHello(
+        ws: TunnelWebsocket?,
+        data: ByteArray,
+        peerPublicKey: ECPublicKey,
+        handleAuthenticator: suspend (Ctap2Request) -> Ctap2Response?
+    ) {
         bleAdvertiser?.stopAdvertising()
         val state = noiseState ?: error("Noise state not initialized")
         val pcEphemeralPubKey = data.copyOfRange(0, 65)
@@ -168,7 +179,9 @@ class HybridAuthenticatorController(context: Context) {
         crypter = NoiseCrypter(rxKey, txKey)
         handshakePhase = HandshakePhase.READY
 
-        val message = encryptGetInfoPayload() ?: error("Failed to encrypt post-handshake message")
+        val getInfo = (handleAuthenticator(AuthenticatorGetInfoRequest()) as? AuthenticatorGetInfoResponse)
+            ?: defaultGetInfoResponse()
+        val message = encryptGetInfoPayload(getInfo) ?: error("Failed to encrypt post-handshake message")
 
         Log.d(TAG, "Encrypted post-handshake message size: ${message.size} bytes")
 
@@ -176,35 +189,23 @@ class HybridAuthenticatorController(context: Context) {
         Log.d(TAG, "✓ Post-handshake message sent successfully")
     }
 
-    private fun encryptGetInfoPayload(): ByteArray? {
+    private fun defaultGetInfoResponse(): AuthenticatorGetInfoResponse = AuthenticatorGetInfoResponse(
+        versions = arrayListOf("FIDO_2_0", "FIDO_2_1"),
+        aaguid = ByteArray(16),
+        extensions = listOf("prf"),
+        options = AuthenticatorGetInfoResponse.Companion.Options(
+            residentKey = true,
+            userPresence = true,
+            userVerification = true,
+            platformDevice = false
+        ),
+        transports = getSupportedTransports(appContext)
+    )
+
+    private fun encryptGetInfoPayload(getInfo: AuthenticatorGetInfoResponse): ByteArray? {
         val crypter = this.crypter ?: error("Crypter not initialized, cannot send post-handshake message")
 
-        val getInfoBytes = AuthenticatorGetInfoResponse(
-            versions = arrayListOf("FIDO_2_0", "FIDO_2_1"),
-            aaguid = ByteArray(16),
-            extensions = listOf("prf"),
-            options = AuthenticatorGetInfoResponse.Companion.Options(
-                residentKey = true,
-                userPresence = true,
-                userVerification = true,
-                platformDevice = false),
-            transports = listOf("internal", "cable")
-        ).encodePayload()
-
-        Log.d(TAG, "GetInfo response size: ${getInfoBytes.size} bytes")
-        Log.d(TAG, "GetInfo response (hex): ${getInfoBytes.hex()}")
-
-        val getInfoByteString = CBORObject.FromObject(getInfoBytes)
-
-        val postHandshakeMessage = CBORObject.NewMap().apply {
-            set(1, getInfoByteString)
-            set(3, CBORObject.NewArray().apply {
-                Add("dc")
-                Add("ctap")
-            })
-        }
-
-        val messageBytes = postHandshakeMessage.EncodeToBytes()
+        val messageBytes = buildPostHandshakeMessage(getInfo)
         Log.d(TAG, "Post-handshake message size: ${messageBytes.size} bytes")
         Log.d(TAG, "Post-handshake message (hex): ${messageBytes.hex()}")
         return crypter.encrypt(messageBytes)
@@ -331,6 +332,48 @@ class HybridAuthenticatorController(context: Context) {
             send(encrypted)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send CTAP response", e)
+        }
+    }
+
+    companion object {
+        internal fun buildPostHandshakeMessage(getInfo: AuthenticatorGetInfoResponse): ByteArray {
+            val getInfoBytes = getInfo.encodePayload()
+            val postHandshakeMessage = CBORObject.NewMap().apply {
+                set(1, CBORObject.FromObject(getInfoBytes))
+                set(3, CBORObject.NewArray().apply {
+                    Add("dc")
+                    Add("ctap")
+                })
+            }
+            return postHandshakeMessage.EncodeToBytes()
+        }
+
+        internal fun collectSupportedTransports(
+            hasScreenLock: Boolean,
+            hasUsb: Boolean,
+            hasNfc: Boolean,
+            hasHybrid: Boolean = true
+        ): List<String> = buildList {
+            if (hasScreenLock) add("internal")
+            if (hasHybrid) add("hybrid")
+            if (hasUsb) add("usb")
+            if (hasNfc) add("nfc")
+        }
+
+        fun getSupportedTransports(context: Context): List<String> {
+            val hasScreenLock = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                context.getSystemService<KeyguardManager>()?.isDeviceSecure == true
+            val hasUsb = context.packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST) &&
+                context.getSystemService<UsbManager>() != null
+            val hasNfc = runCatching {
+                NfcAdapter.getDefaultAdapter(context)?.isEnabled == true
+            }.getOrDefault(false)
+            return collectSupportedTransports(
+                hasScreenLock = hasScreenLock,
+                hasUsb = hasUsb,
+                hasNfc = hasNfc,
+                hasHybrid = true
+            )
         }
     }
 }
