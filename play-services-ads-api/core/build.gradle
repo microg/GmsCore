@@ -9,6 +9,8 @@ apply plugin: 'kotlin-android'
 dependencies {
     api project(':play-services-ads-api')
     implementation project(':play-services-base-core')
+
+    testImplementation 'junit:junit:4.13.2'
 }
 
 android {
@@ -25,6 +27,11 @@ android {
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+        test.java.srcDirs += 'src/test/kotlin'
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
     }
 
     compileOptions {

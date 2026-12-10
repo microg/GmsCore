@@ -26,10 +26,13 @@ private const val TAG = "LegacyAdManager"
  * Minimal [IAdManager] returned by [AdManagerCreatorImpl] for the banner/interstitial path.
  *
  * It is a non-null ad manager so the AdMob SDK keeps using microG's remote result. No ad is served:
- * [getView] returns an empty container, [loadAd] reports "no fill", and the listeners/getters are
- * accepted but inert.
+ * [getView] returns an empty container, [loadAd] reports "no fill", [getAdSize]/[setAdSize] retain
+ * the requested [AdSizeParcel], and the remaining listeners/getters are accepted but inert.
  */
-internal class LegacyAdManager(private val context: Context?) : IAdManager.Stub() {
+internal class LegacyAdManager(
+    private val context: Context?,
+    @Volatile private var adSize: AdSizeParcel? = null,
+) : IAdManager.Stub() {
     private val adView: FrameLayout? by lazy { context?.let { FrameLayout(it) } }
 
     override fun getView(): IObjectWrapper = ObjectWrapper.wrap(adView)
@@ -42,8 +45,10 @@ internal class LegacyAdManager(private val context: Context?) : IAdManager.Stub(
     override fun resume() = Unit
     override fun setAdListener(listener: IAdListener?) = Unit
     override fun setAppEventListener(listener: IAppEventListener?) = Unit
-    override fun getAdSize(): AdSizeParcel? = null
-    override fun setAdSize(adSize: AdSizeParcel?) = Unit
+    override fun getAdSize(): AdSizeParcel? = adSize
+    override fun setAdSize(adSize: AdSizeParcel?) {
+        this.adSize = adSize
+    }
     override fun setAdClickListener(listener: IAdClickListener?) = Unit
     override fun setManualImpressionFlag(flag: Int) = Unit
     override fun getVideoController(): IVideoController? = null
