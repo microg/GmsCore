@@ -614,8 +614,8 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
         const val LOCATION_TIME_CLIFF_END_MS = 60000L
         const val DEBOUNCE_DELAY_MS = 5000L
         const val MAX_WIFI_SCAN_CACHE_AGE = 1000L * 60 * 60 * 24 // 1 day
-        const val MAX_LOCAL_WIFI_AGE_MS = 60_000_000L // 1 minute
-        const val MAX_LOCAL_WIFI_SCAN_AGE_MS = 600_000_000L // 10 minutes
+        const val MAX_LOCAL_WIFI_AGE_MS = 60_000L // 1 minute
+        const val MAX_LOCAL_WIFI_SCAN_AGE_MS = 600_000L // 10 minutes
         const val MOVING_WIFI_HIGH_POWER_ACCURACY = 100f
     }
 }
