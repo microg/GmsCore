@@ -293,7 +293,11 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
         }
         if ((candidate?.accuracy ?: Float.MAX_VALUE) <= 50f && (candidate?.precision ?: 0.0) > 1.0) return candidate
         val ichnaeaCandidate = queryIchnaeaWifiLocation(wifis, minimumPrecision = (candidate?.precision ?: 0.0))
-        if (ichnaeaCandidate != null && ichnaeaCandidate.accuracy >= (candidate?.accuracy ?: 0f)) {
+        if (ichnaeaCandidate != null &&
+            (candidate == null ||
+                (ichnaeaCandidate.hasAccuracy() &&
+                    (!candidate.hasAccuracy() ||
+                        ichnaeaCandidate.accuracy <= candidate.accuracy)))) {
             ichnaeaCandidate.mayTakeAltitude(candidate)
             candidate = ichnaeaCandidate
         }
