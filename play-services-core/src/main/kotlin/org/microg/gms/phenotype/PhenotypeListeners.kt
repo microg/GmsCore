@@ -35,8 +35,7 @@ internal object PhenotypeListeners {
         }
     }
 
-    fun notifyChanges(context: Context, configPackages: Set<String>) {
-        val database = PhenotypeDatabase.getInstance(context)
+    fun notifyChanges(context: Context, configPackages: Set<String>, database: PhenotypeDatabase = PhenotypeDatabase.getInstance(context)) {
         val androidPackages = database.getAndroidPackageNames(configPackages)
         val byApplication = configPackages.mapNotNull { name -> androidPackages[name]?.let { it to name } }
             .groupBy({ it.first }, { it.second })

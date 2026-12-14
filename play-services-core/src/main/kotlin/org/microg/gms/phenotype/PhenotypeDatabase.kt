@@ -8,6 +8,7 @@ package org.microg.gms.phenotype
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -61,7 +62,7 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
 
     companion object {
         private const val DATABASE_NAME = "phenotype.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val SYNC_QUERY_BATCH_SIZE = 400
         private val syncRegistrationsByDatabase = mutableMapOf<String, SyncRegistrations>()
         private const val ALL_USERS = "ALL_USERS"
@@ -79,6 +80,9 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
         const val TABLE_WEAK_EXPERIMENT_IDS = "WeakExperimentIds"
         const val TABLE_REQUEST_TAGS = "RequestTags"
         const val TABLE_STORAGE_INFOS = "StorageInfos"
+        private const val TABLE_PENDING_UPDATES = "PendingUpdates"
+        private const val UPDATE_URGENT = 1
+        private const val UPDATE_NOTIFY_CONTENT = 2
         const val TABLE_CHANGE_COUNTS = "ChangeCounts"
         private const val TABLE_APP_WIDE_PROPERTIES = "AppWideProperties"
         private const val TABLE_EXTERNAL_EXPERIMENTS = "ExternalExperiments"
@@ -178,6 +182,19 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
     }
 
     override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_PENDING_UPDATES (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COL_PACKAGE_NAME TEXT NOT NULL,
+                $COL_USER TEXT NOT NULL,
+                reason INTEGER NOT NULL,
+                urgent INTEGER NOT NULL,
+                $COL_SERVER_TIMESTAMP INTEGER NOT NULL,
+                UNIQUE ($COL_PACKAGE_NAME, $COL_USER, reason, urgent)
+            )
+            """.trimIndent()
+        )
         db.execSQL("CREATE TABLE IF NOT EXISTS $TABLE_DOGFOODS_TOKEN (\"key\" INTEGER NOT NULL PRIMARY KEY, token BLOB)")
         db.execSQL(
             """CREATE TABLE IF NOT EXISTS $TABLE_EXPERIMENT_STATES (
@@ -996,15 +1013,17 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
         }
 
     fun getAndroidPackageNames(packageNames: Collection<String>): Map<String, String> {
-        val names = packageNames.distinct()
-        if (names.isEmpty()) return emptyMap()
-        val placeholders = names.joinToString(",") { "?" }
-        return readableDatabase.query(
-            TABLE_PACKAGES,
-            arrayOf(COL_PACKAGE_NAME, COL_ANDROID_PACKAGE_NAME),
-            "$COL_PACKAGE_NAME IN ($placeholders)", names.toTypedArray(), null, null, null
-        ).use { cursor ->
-            buildMap { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1)) }
+        return buildMap {
+            for (names in packageNames.distinct().chunked(SYNC_QUERY_BATCH_SIZE)) {
+                val placeholders = names.joinToString(",") { "?" }
+                readableDatabase.query(
+                    TABLE_PACKAGES,
+                    arrayOf(COL_PACKAGE_NAME, COL_ANDROID_PACKAGE_NAME),
+                    "$COL_PACKAGE_NAME IN ($placeholders)", names.toTypedArray(), null, null, null
+                ).use { cursor ->
+                    while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1))
+                }
+            }
         }
     }
 
@@ -1048,6 +1067,7 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
     private fun deletePackageRows(db: SQLiteDatabase, packageName: String): Int {
         invalidateSyncRegistration(packageName)
         val args = arrayOf(packageName)
+        db.delete(TABLE_PENDING_UPDATES, "$COL_PACKAGE_NAME = ?", args)
         val deleted = db.delete(
             TABLE_CROSS_TOKENS, "fromPackageName = ? OR toPackageName = ?",
             arrayOf(packageName, packageName)
@@ -1686,8 +1706,8 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
             )
         }
 
-    private fun recordOverrideStates(db: SQLiteDatabase, packageName: String, user: String) {
-        if (!packageExists(packageName)) return
+    private fun recordOverrideStates(db: SQLiteDatabase, packageName: String, user: String): Set<String> {
+        if (!packageExists(packageName)) return emptySet()
         val users = if (user != PHENOTYPE_WILDCARD_USER) setOf(user) else buildSet {
             add("")
             add(PHENOTYPE_WILDCARD_USER)
@@ -1701,11 +1721,19 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
                         .takeUnless { it == ALL_USERS }?.let(::add)
                 }
             }
+            // Shared snapshots can outlive their accounts' request tags.
+            db.query(
+                true, TABLE_EXPERIMENT_STATES, arrayOf(COL_USER), "$COL_PACKAGE_NAME = ? AND $COL_USER != ?",
+                arrayOf(packageName, ALL_USERS), null, null, null, null
+            ).use { cursor ->
+                while (cursor.moveToNext()) add(cursor.getString(0))
+            }
         }
         for (account in users) {
             val (version, token) = pendingVersionAndToken(packageName, account)
             recordExperimentState(db, packageName, account, version, token?.configHash.orEmpty())
         }
+        return users
     }
 
     fun markPackageSyncedDirect(db: SQLiteDatabase, packageName: String, version: Long) {
@@ -1775,7 +1803,7 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
         }
     }
 
-    fun setFlagOverrides(packageName: String, user: String, flags: List<Flag>): Boolean {
+    fun setFlagOverrides(packageName: String, user: String, flags: List<Flag>, reason: FetchReason) {
         require(packageName.isNotEmpty()) { "No package name" }
         require(flags.none { it.flagType == -1000 } || user == PHENOTYPE_WILDCARD_USER) {
             "Flag commit requires user *"
@@ -1795,10 +1823,8 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
                     committed = true
                 }
             }
-            incrementChangeCount(db, packageName)
-            recordOverrideStates(db, packageName, user)
+            recordOverrideChanges(db, setOf(packageName to user), reason, notifyContentObservers = committed)
             db.setTransactionSuccessful()
-            return committed
         } finally {
             db.endTransaction()
         }
@@ -1831,7 +1857,7 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
         }
     }
 
-    fun deleteFlagOverrides(packageName: String?, user: String?, name: String?): List<FlagOverride> {
+    fun deleteFlagOverrides(packageName: String?, user: String?, name: String?, reason: FetchReason): List<FlagOverride> {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -1843,15 +1869,30 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
                     arrayOf(entry.packageName, entry.user, entry.flag.name)
                 )
             }
-            for (changed in deleted.map { it.packageName }.distinct()) incrementChangeCount(db, changed)
-            for ((changedPackage, changedUser) in deleted.map { it.packageName to it.user }.distinct()) {
-                recordOverrideStates(db, changedPackage, changedUser)
-            }
+            recordOverrideChanges(db, deleted.map { it.packageName to it.user }.toSet(), reason)
             db.setTransactionSuccessful()
             return deleted
         } finally {
             db.endTransaction()
         }
+    }
+
+    private fun recordOverrideChanges(
+        db: SQLiteDatabase,
+        changes: Set<Pair<String, String>>,
+        reason: FetchReason,
+        notifyContentObservers: Boolean = false
+    ) {
+        if (changes.isEmpty()) return
+        val packages = changes.map { it.first }.toSet()
+        val configurations = sharedConfigurationsForKnownUsers(db, packages, changes.map { it.second }).toMutableSet()
+        for (packageName in packages) incrementChangeCount(db, packageName)
+        for ((packageName, user) in changes) {
+            for (account in recordOverrideStates(db, packageName, user)) {
+                if (account != PHENOTYPE_WILDCARD_USER) configurations.add(packageName to account)
+            }
+        }
+        enqueueUpdates(db, configurations, 0L, reason, urgent = true, notifyContentObservers = notifyContentObservers)
     }
 
     private fun pendingVersionAndToken(packageName: String, user: String): Pair<Long, TokenInfo?> =
@@ -2218,6 +2259,34 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
         }
     }
 
+    fun sendUpdateBroadcasts(context: Context, configPackages: Set<String>, reason: FetchReason, urgent: Boolean = false): Set<String> {
+        val permission = "com.google.android.gms.permission.PHENOTYPE_UPDATE_BROADCAST"
+        if (configPackages.isEmpty() ||
+            context.packageManager.checkPermission(permission, context.packageName) != PackageManager.PERMISSION_GRANTED
+        ) return emptySet()
+
+        val failures = mutableSetOf<String>()
+        for ((configPackage, androidPackage) in getAndroidPackageNames(configPackages)) {
+            val namespace = configPackage.substringBefore('#')
+            val subpackage = configPackage.substringAfter('#', "").takeIf {
+                it.isNotEmpty() && configurationMetadata(namespace)?.subpackage != null
+            }
+            val intent = Intent("$PHENOTYPE_CONTENT_AUTHORITY.UPDATE")
+                .setPackage(androidPackage)
+                .putExtra("$PHENOTYPE_CONTENT_AUTHORITY.PACKAGE_NAME", if (subpackage == null) configPackage else namespace)
+                .putExtra("$PHENOTYPE_CONTENT_AUTHORITY.UPDATE_REASON", reason.value)
+            if (subpackage != null) intent.putExtra("$PHENOTYPE_CONTENT_AUTHORITY.SUBPACKAGE_NAME", subpackage)
+            if (urgent) intent.putExtra("$PHENOTYPE_CONTENT_AUTHORITY.URGENT", true)
+            try {
+                context.sendBroadcast(intent)
+            } catch (_: SecurityException) {
+                failures.add(configPackage)
+                Log.w(PHENOTYPE_LOG_TAG, "Could not send configuration update")
+            }
+        }
+        return failures
+    }
+
     fun publishCommittedConfiguration(context: Context, packageName: String) {
         copyCommittedPackageToDeviceStorage(context, packageName)
         context.contentResolver.notifyChange(
@@ -2309,31 +2378,122 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
         return secret
     }
 
-    fun publishSharedConfigurations(
-        context: Context,
+    fun enqueueUpdates(
+        db: SQLiteDatabase,
         configurations: Collection<Pair<String, String>>,
-        serverTimestamp: Long
-    ): List<File> = synchronized(sharedPublicationLock) {
-        val requested = configurations.distinct()
-        if (requested.isEmpty()) return emptyList()
+        serverTimestamp: Long,
+        reason: FetchReason,
+        urgent: Boolean = false,
+        notifyContentObservers: Boolean = false
+    ) {
+        check(db.inTransaction())
+        // Keep the committed-override notification in the existing v2 column.
+        val notificationFlags = (if (urgent) UPDATE_URGENT else 0) or
+            (if (notifyContentObservers) UPDATE_NOTIFY_CONTENT else 0)
+        for ((packageName, user) in configurations.distinct()) {
+            val values = ContentValues().apply {
+                put(COL_PACKAGE_NAME, packageName)
+                put(COL_USER, user)
+                put("reason", reason.value)
+                put("urgent", notificationFlags)
+                put(COL_SERVER_TIMESTAMP, serverTimestamp)
+            }
+            check(db.replaceOrThrow(TABLE_PENDING_UPDATES, null, values) != -1L)
+        }
+    }
+
+    private data class PendingUpdate(
+        val id: Long,
+        val configuration: Pair<String, String>,
+        val reason: FetchReason,
+        val urgent: Boolean,
+        val notifyContentObservers: Boolean,
+        val serverTimestamp: Long
+    )
+
+    /** Publishes shared snapshots and returns true if no broadcast in the batch needs a dispatch retry. */
+    fun publishPendingUpdates(
+        context: Context,
+        configurations: Collection<Pair<String, String>> = emptyList(),
+        serverTimestamp: Long = 0L,
+        packageNames: Set<String>? = null
+    ): Boolean = synchronized(sharedPublicationLock) {
+        val db = writableDatabase
+        val pending = db.query(
+            TABLE_PENDING_UPDATES, arrayOf("id", COL_PACKAGE_NAME, COL_USER, "reason", "urgent", COL_SERVER_TIMESTAMP),
+            null, null, null, null, "id"
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val packageName = cursor.getString(1)
+                    if (packageNames == null || packageName in packageNames) {
+                        val notificationFlags = cursor.getInt(4)
+                        add(PendingUpdate(
+                            cursor.getLong(0), packageName to cursor.getString(2),
+                            requireNotNull(FetchReason.fromValue(cursor.getInt(3))),
+                            notificationFlags and UPDATE_URGENT != 0,
+                            notificationFlags and UPDATE_NOTIFY_CONTENT != 0,
+                            cursor.getLong(5)
+                        ))
+                    }
+                }
+            }
+        }
+        val requested = configurations.associateWith { serverTimestamp }.toMutableMap()
+        for (update in pending) {
+            requested[update.configuration] = maxOf(requested[update.configuration] ?: 0L, update.serverTimestamp)
+        }
+        val failures = writeSharedConfigurations(context, requested)
+        val ready = pending.filter { it.configuration.first !in failures }
+        // Rows are ordered by id. A package-level UPDATE uses its latest ordinary reason.
+        val ordinaryReasons = ready.filterNot { it.urgent }.associate { it.configuration.first to it.reason }
+        val deliveries = ready.groupBy {
+            val reason = if (it.urgent) it.reason else ordinaryReasons.getValue(it.configuration.first)
+            reason to it.urgent
+        }
+        var dispatchFailed = false
+        for ((options, updates) in deliveries) {
+            val (reason, urgent) = options
+            val readyPackages = updates.map { it.configuration.first }.toSet()
+            updates.filter { it.notifyContentObservers }.map { it.configuration.first }.distinct()
+                .forEach(context::notifyPhenotypeChange)
+            if (urgent) PhenotypeListeners.notifyChanges(context, readyPackages, this)
+            val undelivered = sendUpdateBroadcasts(context, readyPackages, reason, urgent)
+            dispatchFailed = dispatchFailed || undelivered.isNotEmpty()
+            // A concurrent change gets a new id, even when it replaces the same scope.
+            val sentIds = updates.filter { it.configuration.first !in undelivered }.map { it.id.toString() }
+            for (ids in sentIds.chunked(SYNC_QUERY_BATCH_SIZE)) {
+                db.delete(TABLE_PENDING_UPDATES, "id IN (${ids.joinToString(",") { "?" }})", ids.toTypedArray())
+            }
+        }
+        throwOnPublicationFailure(failures)
+        !dispatchFailed
+    }
+
+    private fun writeSharedConfigurations(
+        context: Context,
+        configurations: Map<Pair<String, String>, Long>
+    ): Map<String, Exception> {
+        if (configurations.isEmpty()) return emptyMap()
         val storageInfos = sharedStorageInfos()
-        val published = mutableListOf<File>()
-        var failureCount = 0
-        var firstFailure: Exception? = null
-        for ((packageName, user) in requested) {
+        val failures = mutableMapOf<String, Exception>()
+        for ((configuration, serverTimestamp) in configurations) {
+            val (packageName, user) = configuration
             val storageInfo = storageInfos[packageName] ?: continue
             try {
-                published.add(publishSharedConfiguration(context, packageName, user, serverTimestamp, storageInfo))
+                publishSharedConfiguration(context, packageName, user, serverTimestamp, storageInfo)
             } catch (e: Exception) {
-                failureCount++
-                if (firstFailure == null) firstFailure = e
+                if (packageName !in failures) failures[packageName] = e
                 Log.w(PHENOTYPE_LOG_TAG, "Failed to publish shared configuration for $packageName (${e.javaClass.simpleName})")
             }
         }
-        if (failureCount > 0) {
-            throw IllegalStateException("Failed to publish $failureCount shared configuration(s)", firstFailure)
+        return failures
+    }
+
+    private fun throwOnPublicationFailure(failures: Map<String, Exception>) {
+        if (failures.isNotEmpty()) {
+            throw IllegalStateException("Failed to publish shared configurations for ${failures.size} package(s)", failures.values.first())
         }
-        published
     }
 
     fun publishSharedConfigurationsForKnownUsers(
@@ -2341,9 +2501,18 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
         packageNames: Collection<String>,
         serverTimestamp: Long = 0L,
         additionalUsers: Collection<String> = emptyList()
-    ): List<File> {
+    ) = synchronized(sharedPublicationLock) {
+        val configurations = sharedConfigurationsForKnownUsers(readableDatabase, packageNames, additionalUsers)
+        throwOnPublicationFailure(writeSharedConfigurations(context, configurations.associateWith { serverTimestamp }))
+    }
+
+    private fun sharedConfigurationsForKnownUsers(
+        db: SQLiteDatabase,
+        packageNames: Collection<String>,
+        additionalUsers: Collection<String>
+    ): List<Pair<String, String>> {
         val users = linkedSetOf<String>()
-        readableDatabase.query(
+        db.query(
             TABLE_REQUEST_TAGS, arrayOf(COL_USER), "$COL_USER != ?",
             arrayOf(ALL_USERS), null, null, COL_USER
         ).use { cursor ->
@@ -2351,10 +2520,7 @@ internal class PhenotypeDatabase(private val storageContext: Context) : SQLiteOp
         }
         users.addAll(additionalUsers.filter { it != PHENOTYPE_WILDCARD_USER })
         if (users.isEmpty()) users.add("")
-        return publishSharedConfigurations(
-            context,
-            packageNames.distinct().flatMap { packageName -> users.map { packageName to it } }, serverTimestamp
-        )
+        return packageNames.distinct().flatMap { packageName -> users.map { packageName to it } }
     }
 
     fun republishSharedConfigurations(context: Context) {

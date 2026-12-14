@@ -193,15 +193,27 @@ internal fun Context.setPhenotypeFlagOverrides(
         val account = validatePhenotypeUser(user, allowWildcard = true)
         val values = flags.map { requireNotNull(it) { "Null flag" } }
         validatePhenotypeOverrideFlags(account, values)
-        val committed = database.setFlagOverrides(resolved, account, values)
-        database.publishSharedConfigurationsForKnownUsers(this, listOf(resolved), additionalUsers = listOf(account))
-        if (committed) notifyPhenotypeChange(resolved)
-        PhenotypeListeners.notifyChanges(this, setOf(resolved))
+        database.setFlagOverrides(resolved, account, values, flagOverrideUpdateReason(callingPackage))
+        publishPhenotypeOverrideUpdates(database, setOf(resolved))
     } catch (e: IllegalArgumentException) {
         throw PhenotypeException(PhenotypeStatusCode.INVALID_ARGUMENT, e.message ?: "Invalid flag value", e)
     }
     return Status.SUCCESS
 }
+
+internal fun Context.publishPhenotypeOverrideUpdates(database: PhenotypeDatabase, packageNames: Set<String>) {
+    if (packageNames.isEmpty()) return
+    val broadcastsDispatched = try {
+        database.publishPendingUpdates(this, packageNames = packageNames)
+    } catch (e: Exception) {
+        PhenotypePackageWorker.enqueuePendingUpdates(this)
+        throw e
+    }
+    if (!broadcastsDispatched) PhenotypePackageWorker.enqueuePendingUpdates(this)
+}
+
+internal fun flagOverrideUpdateReason(callingPackage: String?): FetchReason =
+    if (callingPackage == "com.google.android.apps.mobileutilities") FetchReason.MOBILE_UTILITIES else FetchReason.FLAG_OVERRIDE
 
 internal fun Context.getPhenotypeStorageInfo(
     database: PhenotypeDatabase,

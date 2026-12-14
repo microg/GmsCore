@@ -329,11 +329,9 @@ internal class PhenotypeServiceImpl(
     ) {
         assertFirstParty()
         runOperation(callbacks::onFlagOverrides) {
-            val deleted = database.deleteFlagOverrides(packageName?.let { resolvePackageName(it, callingPackage.orEmpty()) }, user, flagName)
-            database.publishSharedConfigurationsForKnownUsers(
-                context, deleted.map { it.packageName },
-                additionalUsers = deleted.map { it.user })
-            PhenotypeListeners.notifyChanges(context, deleted.map { it.packageName }.toSet())
+            val resolved = packageName?.let { resolvePackageName(it, callingPackage.orEmpty()) }
+            val deleted = database.deleteFlagOverrides(resolved, user, flagName, flagOverrideUpdateReason(callingPackage))
+            context.publishPhenotypeOverrideUpdates(database, deleted.map { it.packageName }.toSet())
             FlagOverrides(deleted)
         }
     }

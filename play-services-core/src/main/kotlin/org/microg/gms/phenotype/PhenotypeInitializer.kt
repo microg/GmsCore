@@ -41,6 +41,7 @@ class PhenotypeInitializer : Initializer<Unit> {
             IntentFilter(AccountManager.LOGIN_ACCOUNTS_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED
         )
         PhenotypePackageWorker.enqueue(app)
+        PhenotypePackageWorker.enqueuePendingUpdates(app)
         PhenotypeSyncDebouncer.schedulePeriodic(app)
     }
 
@@ -80,6 +81,7 @@ class PhenotypePackageWorker(context: Context, parameters: WorkerParameters) : C
     companion object {
         private const val ACTION = "action"
         private const val PACKAGE = "package"
+        private const val PUBLISH_PENDING_UPDATES = "publishPendingUpdates"
 
         fun enqueue(context: Context, action: String? = null, packageName: String? = null) {
             val request = OneTimeWorkRequestBuilder<PhenotypePackageWorker>()
@@ -87,12 +89,25 @@ class PhenotypePackageWorker(context: Context, parameters: WorkerParameters) : C
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork("PhenotypePackages", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
+
+        internal fun enqueuePendingUpdates(context: Context) {
+            val request = OneTimeWorkRequestBuilder<PhenotypePackageWorker>()
+                .setInputData(Data.Builder().putString(ACTION, PUBLISH_PENDING_UPDATES).build())
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork("PhenotypePendingUpdates", ExistingWorkPolicy.REPLACE, request)
+        }
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
             val packageName = inputData.getString(PACKAGE)
             when (inputData.getString(ACTION)) {
+                PUBLISH_PENDING_UPDATES -> {
+                    val broadcastsDispatched = PhenotypeDatabase.getInstance(applicationContext)
+                        .publishPendingUpdates(applicationContext)
+                    return@withContext if (broadcastsDispatched) Result.success() else Result.retry()
+                }
+
                 null, Intent.ACTION_BOOT_COMPLETED -> PhenotypeRegistrar.registerAll(applicationContext)
                 Intent.ACTION_MY_PACKAGE_REPLACED -> {
                     PhenotypeRegistrar.registerAll(applicationContext)

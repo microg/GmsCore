@@ -222,6 +222,11 @@ internal class HeterodyneSyncer(private val context: Context) {
         val returned = mutableSetOf<Triple<String?, Long?, Int>>()
         val failedAccounts = response.failedAccounts.toSet()
         require(failedAccounts.all { index -> requested.keys.any { it.third == index } }) { "Unrequested failed account" }
+        val syncedConfigurations = requested.values.filter { identity(it).third !in failedAccounts }
+            .map { version -> requireNotNull(version.packageName) to userFor(version) }
+        val syncedPackages = syncedConfigurations.map { it.first }.toSet()
+        val serverTimestamp = response.serverTimestamp ?: 0L
+        val pendingUpdates: Set<String>
 
         try {
             db.beginTransaction()
@@ -261,6 +266,11 @@ internal class HeterodyneSyncer(private val context: Context) {
             }, SQLiteDatabase.CONFLICT_REPLACE)
 
             database.pruneHistory(db)
+            pendingUpdates = changedPackages + database.getPendingUpdatePackages()
+            database.enqueueUpdates(
+                db, syncedConfigurations.filter { it.first in pendingUpdates },
+                serverTimestamp, request.fetchReason ?: FetchReason.UNSPECIFIED
+            )
             db.setTransactionSuccessful()
         } catch (e: Exception) {
             status.packagesSynced = 0
@@ -271,14 +281,14 @@ internal class HeterodyneSyncer(private val context: Context) {
         } finally {
             db.endTransaction()
         }
-        val pendingUpdates = changedPackages + database.getPendingUpdatePackages()
         try {
-            database.publishSharedConfigurations(
-                context,
-                requested.values.filter { identity(it).third !in failedAccounts }
-                    .map { version -> requireNotNull(version.packageName) to userFor(version) },
-                response.serverTimestamp ?: 0L
-            )
+            val broadcastsDispatched = try {
+                database.publishPendingUpdates(context, syncedConfigurations, serverTimestamp, syncedPackages)
+            } catch (e: Exception) {
+                PhenotypePackageWorker.enqueuePendingUpdates(context)
+                throw e
+            }
+            if (!broadcastsDispatched) PhenotypePackageWorker.enqueuePendingUpdates(context)
         } finally {
             PhenotypeListeners.notifyChanges(context, pendingUpdates)
         }
