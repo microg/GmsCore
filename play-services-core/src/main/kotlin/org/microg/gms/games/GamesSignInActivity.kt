@@ -10,9 +10,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.gms.R
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.auth.api.signin.internal.SignInConfiguration
@@ -20,6 +22,9 @@ import com.google.android.gms.common.api.Scope
 import com.google.android.gms.common.api.Status
 import org.microg.gms.auth.AuthConstants
 import org.microg.gms.auth.signin.AuthSignInActivity
+import org.microg.gms.utils.getApplicationLabel
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 
 private const val TAG = "GamesSignIn"
 
@@ -57,16 +62,38 @@ class GamesSignInActivity : AppCompatActivity() {
 
     private suspend fun signIn(account: Account) {
         Log.d(TAG, "Sign in as ${account.name}")
-        if (performGamesSignIn(this, gamePackageName!!, account, permitted = true, scopes = scopes)) {
-            if (GameProfileSettings.getAllowUploadGamePlayed(this)) {
-                runCatching { notifyGamePlayed(this, gamePackageName!!, account) }
-            }
-            GamesConfigurationService.setDefaultAccount(this, gamePackageName, account)
+        val signedIn = try {
+            performGamesSignIn(this, gamePackageName!!, account, permitted = true, scopes = scopes)
+        } catch (e: PlayerNotFoundException) {
+            Log.d(TAG, "No Play Games profile for ${account.name}, asking to create one")
+            confirmCreatePlayer(account) &&
+                    performGamesSignIn(this, gamePackageName!!, account, permitted = true, scopes = scopes, allowCreatePlayer = true)
         }
+        if (!signedIn) {
+            // Reporting success here would make the game retry the sign-in immediately.
+            Log.d(TAG, "Sign in as ${account.name} failed")
+            finish()
+            return
+        }
+        if (GameProfileSettings.getAllowUploadGamePlayed(this)) {
+            runCatching { notifyGamePlayed(this, gamePackageName!!, account) }
+        }
+        GamesConfigurationService.setDefaultAccount(this, gamePackageName, account)
         setResult(RESULT_OK, Intent().apply {
             putExtra(EXTRA_ACCOUNT, account)
         })
         finish()
+    }
+
+    private suspend fun confirmCreatePlayer(account: Account): Boolean = suspendCoroutine { continuation ->
+        val gameName = packageManager.getApplicationLabel(gamePackageName!!)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.games_create_player_title)
+            .setMessage(getString(R.string.games_create_player_message, gameName, account.name))
+            .setPositiveButton(R.string.games_create_player_confirm) { _, _ -> continuation.resume(true) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> continuation.resume(false) }
+            .setOnCancelListener { continuation.resume(false) }
+            .show()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
