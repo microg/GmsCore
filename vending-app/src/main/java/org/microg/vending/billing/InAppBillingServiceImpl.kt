@@ -232,11 +232,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         skusBundle: Bundle?
     ): Bundle {
         Log.d(TAG, "getSkuDetails(apiVersion=$apiVersion, packageName=$packageName, type=$type, skusBundle=$skusBundle)")
-        return runCatching { getSkuDetailsExtraParams(apiVersion, packageName, type, skusBundle, null) }
-            .getOrElse {
-                Log.w(TAG, "getSkuDetails failed", it)
-                resultBundle(BillingResponseCode.ERROR, it.message)
-            }
+        return getSkuDetailsExtraParams(apiVersion, packageName, type, skusBundle, null)
     }
 
     override fun getBuyIntent(
@@ -258,11 +254,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         continuationToken: String?
     ): Bundle {
         if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "getPurchases(apiVersion=$apiVersion, packageName=$packageName, type=$type, continuationToken=$continuationToken)")
-        return runCatching { getPurchasesExtraParams(apiVersion, packageName, type, continuationToken, null) }
-            .getOrElse {
-                Log.w(TAG, "getPurchases failed", it)
-                resultBundle(BillingResponseCode.ERROR, it.message)
-            }
+        return getPurchasesExtraParams(apiVersion, packageName, type, continuationToken, null)
     }
 
     override fun consumePurchase(
