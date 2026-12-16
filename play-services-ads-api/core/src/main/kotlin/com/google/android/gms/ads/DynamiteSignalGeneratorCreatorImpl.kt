@@ -20,10 +20,10 @@ private const val TAG = "AdsSignalCreator"
 
 @Keep
 class DynamiteSignalGeneratorCreatorImpl : ISignalGeneratorCreator.Stub() {
-    override fun newSignalGenerator(context: IObjectWrapper?, adapterCreator: IAdapterCreator?, clientVersion: Int): ISignalGenerator {
-        require(ObjectWrapper.unwrap(context) is Context) { "Invalid signal generator context" }
-        Log.d(TAG, "create: clientVersion=$clientVersion adapterCreator=${adapterCreator != null}")
-        return SignalGeneratorImpl().also { Log.d(TAG, "create_result: generator=ready") }
+    override fun newSignalGenerator(contextWrapper: IObjectWrapper?, adapterCreator: IAdapterCreator?, clientVersion: Int): ISignalGenerator {
+        val context = ObjectWrapper.unwrap(contextWrapper) as Context?
+        Log.d(TAG, "create: context=${context != null} adapterCreator=${adapterCreator != null} clientVersion=$clientVersion")
+        return SignalGeneratorImpl()
     }
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean =
