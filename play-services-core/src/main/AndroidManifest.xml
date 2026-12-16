@@ -528,6 +528,25 @@
             </intent-filter>
         </activity>
 
+        <!-- Device Phone Verification deep link (accounts.google.com) -->
+        <activity
+            android:name="com.google.android.gms.auth.aang.impl.deeplink.DeepLinkActivity"
+            android:process=":ui"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.App.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="https" />
+                <data android:host="accounts.google.com" />
+                <data android:pathPrefix="/devicephoneverification/begin" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name="org.microg.gms.auth.AskPermissionActivity"
             android:excludeFromRecents="true"
