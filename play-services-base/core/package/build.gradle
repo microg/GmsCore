@@ -10,6 +10,8 @@ apply plugin: 'kotlin-android'
 dependencies {
     implementation project(':play-services-base')
     implementation project(':play-services-base-core')
+
+    testImplementation 'junit:junit:4.13.2'
 }
 
 android {

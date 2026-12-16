@@ -16,8 +16,10 @@ import com.google.android.gms.common.internal.GetServiceRequest
 import com.google.android.gms.common.internal.IGmsCallbacks
 import com.google.android.gms.common.moduleinstall.ModuleAvailabilityResponse
 import com.google.android.gms.common.moduleinstall.ModuleAvailabilityResponse.AvailabilityStatus.STATUS_ALREADY_AVAILABLE
+import com.google.android.gms.common.moduleinstall.ModuleAvailabilityResponse.AvailabilityStatus.STATUS_UNKNOWN_MODULE
 import com.google.android.gms.common.moduleinstall.ModuleInstallIntentResponse
 import com.google.android.gms.common.moduleinstall.ModuleInstallResponse
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusCodes
 import com.google.android.gms.common.moduleinstall.internal.ApiFeatureRequest
 import com.google.android.gms.common.moduleinstall.internal.IModuleInstallCallbacks
 import com.google.android.gms.common.moduleinstall.internal.IModuleInstallService
@@ -38,18 +40,20 @@ class ModuleInstallService : BaseService(TAG, GmsService.MODULE_INSTALL) {
 
 class ModuleInstallServiceImpl : IModuleInstallService.Stub() {
     override fun areModulesAvailable(callbacks: IModuleInstallCallbacks?, request: ApiFeatureRequest?) {
-        Log.d(TAG, "Not yet implemented: areModulesAvailable $request")
-        runCatching { callbacks?.onModuleAvailabilityResponse(Status.SUCCESS, ModuleAvailabilityResponse(true, STATUS_ALREADY_AVAILABLE)) }
+        Log.d(TAG, "areModulesAvailable $request")
+        runCatching { callbacks?.onModuleAvailabilityResponse(Status.SUCCESS, moduleAvailability(request)) }
     }
 
     override fun installModules(callbacks: IModuleInstallCallbacks?, request: ApiFeatureRequest?, listener: IModuleInstallStatusListener?) {
-        Log.d(TAG, "Not yet implemented: installModules $request")
-        runCatching { callbacks?.onModuleInstallResponse(Status.SUCCESS, ModuleInstallResponse(0, true)) }
+        Log.d(TAG, "installModules $request")
+        val response = moduleInstallResponse(request)
+        runCatching { callbacks?.onModuleInstallResponse(response.status, response.response) }
     }
 
     override fun getInstallModulesIntent(callbacks: IModuleInstallCallbacks?, request: ApiFeatureRequest?) {
-        Log.d(TAG, "Not yet implemented: getInstallModulesIntent $request")
-        runCatching { callbacks?.onModuleInstallIntentResponse(Status.CANCELED, ModuleInstallIntentResponse(null)) }
+        Log.d(TAG, "getInstallModulesIntent $request")
+        val status = moduleInstallResponse(request).status
+        runCatching { callbacks?.onModuleInstallIntentResponse(status, ModuleInstallIntentResponse(null)) }
     }
 
     override fun releaseModules(callback: IStatusCallback?, request: ApiFeatureRequest?) {
@@ -61,5 +65,22 @@ class ModuleInstallServiceImpl : IModuleInstallService.Stub() {
         Log.d(TAG, "Not yet implemented: unregisterListener")
         runCatching { callback?.onResult(Status.SUCCESS) }
     }
-
 }
+
+internal fun moduleAvailability(request: ApiFeatureRequest?): ModuleAvailabilityResponse {
+    val available = !hasRequestedModules(request)
+    val availabilityStatus = if (available) STATUS_ALREADY_AVAILABLE else STATUS_UNKNOWN_MODULE
+    return ModuleAvailabilityResponse(available, availabilityStatus)
+}
+
+internal fun moduleInstallResponse(request: ApiFeatureRequest?): ModuleInstallResult {
+    return if (hasRequestedModules(request)) {
+        ModuleInstallResult(Status(ModuleInstallStatusCodes.UNKNOWN_MODULE), null)
+    } else {
+        ModuleInstallResult(Status.SUCCESS, ModuleInstallResponse(0, true))
+    }
+}
+
+private fun hasRequestedModules(request: ApiFeatureRequest?) = !request?.features.isNullOrEmpty()
+
+internal data class ModuleInstallResult(val status: Status, val response: ModuleInstallResponse?)
