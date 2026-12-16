@@ -61,13 +61,12 @@ fun resultBundle(@BillingResponseCode code: Int, msg: String?, data: Bundle = Bu
     return res
 }
 
-fun getGoogleAccount(context: Context, name: String? = null): Account? {
-    var accounts =
-        AccountManager.get(context).getAccountsByType(DEFAULT_ACCOUNT_TYPE).toList()
-    name?.let { accounts = accounts.filter { it.name == name } }
-    if (accounts.isEmpty())
-        return null
-    return accounts[0]
+fun getGoogleAccount(context: Context, name: String? = null, packageName: String? = null): Account? {
+    val accountManager = AccountManager.get(context)
+    val accounts = accountManager.getAccountsByType(DEFAULT_ACCOUNT_TYPE)
+    if (name != null) return accounts.firstOrNull { it.name == name }
+    if (packageName == null || accounts.size <= 1) return accounts.firstOrNull()
+    return BillingAccountResolver.resolve(context, packageName, accountManager, accounts.toSet())
 }
 
 fun createClient(context: Context, pkgName: String): ClientInfo? {
