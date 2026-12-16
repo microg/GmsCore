@@ -298,6 +298,11 @@ public class LoginActivity extends AssistantActivity {
 
     private void start() {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) {
+            Log.w(TAG, "ConnectivityManager is null");
+            showError(R.string.no_network_error_desc);
+            return;
+        }
         NetworkInfo networkInfo = cm.getActiveNetworkInfo();
         if (networkInfo != null && networkInfo.isConnected()) {
             if (LastCheckinInfo.read(this).getAndroidId() == 0) {
@@ -320,6 +325,14 @@ public class LoginActivity extends AssistantActivity {
         setMessage(errorRes);
     }
 
+    private void showAuthError() {
+        runOnUiThread(() -> {
+            showError(R.string.auth_general_error_desc);
+            setNextButtonText(android.R.string.ok);
+        });
+        state = -2;
+    }
+
     private void setMessage(@StringRes int res) {
         setMessage(getText(res));
     }
@@ -338,21 +351,30 @@ public class LoginActivity extends AssistantActivity {
     }
 
     private void closeWeb(boolean programmaticAuth) {
-        setMessage(R.string.auth_finalize);
-        runOnUiThread(() -> webView.setVisibility(INVISIBLE));
+        runOnUiThread(() -> {
+            setMessage(R.string.auth_finalize);
+            webView.setVisibility(INVISIBLE);
+        });
         String cookies = CookieManager.getInstance().getCookie(programmaticAuth ? PROGRAMMATIC_AUTH_URL : EMBEDDED_SETUP_URL);
-        String[] temp = cookies.split(";");
-        for (String ar1 : temp) {
-            if (ar1.trim().startsWith(COOKIE_OAUTH_TOKEN + "=")) {
-                String[] temp1 = ar1.split("=");
-                retrieveRtToken(temp1[1]);
-                return;
+        if (!TextUtils.isEmpty(cookies)) {
+            String cookiePrefix = COOKIE_OAUTH_TOKEN + "=";
+            for (String cookie : cookies.split(";")) {
+                String trimmedCookie = cookie.trim();
+                if (trimmedCookie.startsWith(cookiePrefix)) {
+                    retrieveRtToken(trimmedCookie.substring(cookiePrefix.length()));
+                    return;
+                }
             }
         }
-        showError(R.string.auth_general_error_desc);
+        showAuthError();
     }
 
     private void retrieveRtToken(String oAuthToken) {
+        if (TextUtils.isEmpty(oAuthToken)) {
+            Log.w(TAG, "OAuth token is null or empty");
+            showAuthError();
+            return;
+        }
         new AuthRequest().fromContext(this)
                 .appIsGms()
                 .callerIsGms()
@@ -364,6 +386,11 @@ public class LoginActivity extends AssistantActivity {
                 .getResponseAsync(new HttpFormClient.Callback<AuthResponse>() {
                     @Override
                     public void onResponse(AuthResponse response) {
+                        if (response == null || TextUtils.isEmpty(response.email)) {
+                            Log.w(TAG, "AuthResponse is null or email is empty");
+                            showAuthError();
+                            return;
+                        }
                         Account account = new Account(response.email, accountType);
                         if (isReAuth && reAuthAccount != null && reAuthAccount.name.equals(account.name)) {
                             accountManager.removeAccount(account, future -> saveAccount(account, response), null);
@@ -375,11 +402,7 @@ public class LoginActivity extends AssistantActivity {
                     @Override
                     public void onException(Exception exception) {
                         Log.w(TAG, "onException", exception);
-                        runOnUiThread(() -> {
-                            showError(R.string.auth_general_error_desc);
-                            setNextButtonText(android.R.string.ok);
-                        });
-                        state = -2;
+                        showAuthError();
                     }
                 });
     }
@@ -400,11 +423,7 @@ public class LoginActivity extends AssistantActivity {
             setResult(RESULT_OK);
         } else {
             Log.w(TAG, "Account NOT created!");
-            runOnUiThread(() -> {
-                showError(R.string.auth_general_error_desc);
-                setNextButtonText(android.R.string.ok);
-            });
-            state = -2;
+            showAuthError();
         }
     }
 
@@ -441,6 +460,11 @@ public class LoginActivity extends AssistantActivity {
                 .getResponseAsync(new HttpFormClient.Callback<AuthResponse>() {
                     @Override
                     public void onResponse(AuthResponse response) {
+                        if (response == null) {
+                            Log.w(TAG, "AuthResponse is null");
+                            showAuthError();
+                            return;
+                        }
                         authManager.storeResponse(response);
                         String accountId = PeopleManager.loadUserInfo(LoginActivity.this, account);
                         if (!TextUtils.isEmpty(accountId))
@@ -457,11 +481,7 @@ public class LoginActivity extends AssistantActivity {
                     @Override
                     public void onException(Exception exception) {
                         Log.w(TAG, "onException", exception);
-                        runOnUiThread(() -> {
-                            showError(R.string.auth_general_error_desc);
-                            setNextButtonText(android.R.string.ok);
-                        });
-                        state = -2;
+                        showAuthError();
                     }
                 });
     }
