@@ -10,7 +10,7 @@ import android.view.MotionEvent
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.annotation.Keep
-import com.google.android.gms.ads.internal.signals.SignalRequestParcel
+import com.google.android.gms.ads.internal.signals.SignalConfigurationParcel
 import org.json.JSONException
 import org.json.JSONObject
 import java.lang.ref.WeakReference
@@ -38,7 +38,7 @@ internal class TaggingLibraryJsInterface(view: WebView, private val backend: Sig
             handler.removeCallbacks(timeout)
             val message = JSONObject().put("paw_id", id)
             when (result) {
-                is SignalResult.Success -> message.put("signal", result.signals)
+                is SignalResult.Success -> message.put("signal", result.query)
                 is SignalResult.Failure -> message.put("error", result.reason.message)
             }
             SignalDiagnostics.debug("js_query_result", if (result is SignalResult.Failure) result.reason.name else "success")
@@ -53,7 +53,7 @@ internal class TaggingLibraryJsInterface(view: WebView, private val backend: Sig
         try {
             signalExecutor.execute {
                 val result = try {
-                    backend.query(SignalRequestParcel().apply { adFormat = "BANNER" })
+                    backend.query(SignalConfigurationParcel().apply { adFormat = "BANNER" })
                 } catch (_: RuntimeException) { SignalResult.Failure(SignalFailure.INTERNAL) }
                 complete(result)
             }
@@ -91,7 +91,7 @@ internal class TaggingLibraryJsInterface(view: WebView, private val backend: Sig
                 finally { if (!task.isDone) task.cancel(true) }
             }
             return when (result) {
-                is SignalResult.Success -> result.signals
+                is SignalResult.Success -> result.query
                 is SignalResult.Failure -> {
                     SignalDiagnostics.debug("js_$operation", result.reason.name)
                     ""

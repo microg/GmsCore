@@ -4,15 +4,18 @@
  */
 package org.microg.gms.ads.signals
 
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Parcel
 import android.os.RemoteException
 import android.webkit.WebView
+import com.google.android.gms.ads.internal.query.IUpdateUrlsCallback
 import com.google.android.gms.ads.internal.signals.ISignalCallback
 import com.google.android.gms.ads.internal.signals.ISignalGenerator
-import com.google.android.gms.ads.internal.signals.SignalRequestParcel
+import com.google.android.gms.ads.internal.signals.ReportingInfoParcel
+import com.google.android.gms.ads.internal.signals.SignalConfigurationParcel
 import com.google.android.gms.dynamic.IObjectWrapper
 import com.google.android.gms.dynamic.ObjectWrapper
 import org.microg.gms.utils.warnOnTransactionIssues
@@ -24,20 +27,20 @@ private const val TAG = "AdsSignalGenerator"
 internal class SignalGeneratorImpl(
     private val backend: SignalGenerationBackend = UnsupportedSignalGenerationBackend
 ) : ISignalGenerator.Stub() {
-    override fun generateSignals(context: IObjectWrapper?, request: SignalRequestParcel?, callback: ISignalCallback?) {
-        SignalDiagnostics.debug("generate", if (request == null) "missing_request" else "request_received")
+    override fun generateSignals(context: IObjectWrapper?, configuration: SignalConfigurationParcel?, callback: ISignalCallback?) {
+        SignalDiagnostics.debug("generate", if (configuration == null) "missing_request" else "request_received")
         if (callback == null) {
             SignalDiagnostics.debug("generate", "missing_callback")
             return
         }
         try {
             signalExecutor.execute {
-                val result = try { backend.query(request) } catch (_: RuntimeException) {
+                val result = try { backend.query(configuration) } catch (_: RuntimeException) {
                     SignalResult.Failure(SignalFailure.INTERNAL)
                 }
                 try {
                     when (result) {
-                        is SignalResult.Success -> callback.onSuccess(result.signals, result.data, result.extras)
+                        is SignalResult.Success -> callback.onSuccess(result.query, result.queryInfoJson, result.queryBundle)
                         is SignalResult.Failure -> callback.onFailure(result.reason.message)
                     }
                     SignalDiagnostics.debug("generate_result", if (result is SignalResult.Failure) result.reason.name else "success")
@@ -68,6 +71,43 @@ internal class SignalGeneratorImpl(
         else {
             SignalDiagnostics.debug("register", "posted_to_webview_thread")
             if (!Handler(looper).post { registerOnViewThread(view) }) SignalDiagnostics.debug("register", "looper_unavailable")
+        }
+    }
+
+    override fun reportTouchEvent(motionEvent: IObjectWrapper?) {
+        SignalDiagnostics.debug("touch_event", "ignored")
+    }
+
+    override fun updateClickUrl(urls: List<Uri>?, adView: IObjectWrapper?, callback: IUpdateUrlsCallback?) =
+        returnUrlsUnchanged("update_click_url", urls, callback)
+
+    override fun updateImpressionUrls(urls: List<Uri>?, adView: IObjectWrapper?, callback: IUpdateUrlsCallback?) =
+        returnUrlsUnchanged("update_impression_urls", urls, callback)
+
+    override fun setReportingInfo(reportingInfo: ReportingInfoParcel?) {
+        SignalDiagnostics.debug("reporting_info", "ignored")
+    }
+
+    override fun recordClick(urls: List<Uri>?, adView: IObjectWrapper?, callback: IUpdateUrlsCallback?) =
+        returnUrlsUnchanged("record_click", urls, callback)
+
+    override fun recordImpression(urls: List<Uri>?, adView: IObjectWrapper?, callback: IUpdateUrlsCallback?) =
+        returnUrlsUnchanged("record_impression", urls, callback)
+
+    override fun registerCustomTabsSession(context: IObjectWrapper?, client: IObjectWrapper?, origin: String?, callback: IObjectWrapper?): IObjectWrapper? {
+        SignalDiagnostics.debug("custom_tabs", "unsupported")
+        return null
+    }
+
+    // No signals are added to ad URLs, so they are passed back as they came.
+    private fun returnUrlsUnchanged(event: String, urls: List<Uri>?, callback: IUpdateUrlsCallback?) {
+        try {
+            if (urls == null) callback?.onFailure("Internal error.") else callback?.onSuccess(urls)
+            SignalDiagnostics.debug(event, "unchanged")
+        } catch (_: RemoteException) {
+            SignalDiagnostics.debug(event, "callback_disconnected")
+        } catch (_: RuntimeException) {
+            SignalDiagnostics.debug(event, "callback_rejected")
         }
     }
 

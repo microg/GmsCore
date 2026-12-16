@@ -6,13 +6,13 @@ package org.microg.gms.ads.signals
 
 import android.os.Bundle
 import android.view.MotionEvent
-import com.google.android.gms.ads.internal.signals.SignalRequestParcel
+import com.google.android.gms.ads.internal.signals.SignalConfigurationParcel
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 internal sealed class SignalResult {
-    data class Success(val signals: String, val data: String, val extras: Bundle) : SignalResult()
+    data class Success(val query: String, val queryInfoJson: String, val queryBundle: Bundle) : SignalResult()
     data class Failure(val reason: SignalFailure) : SignalResult()
 }
 
@@ -26,7 +26,7 @@ internal enum class SignalFailure(val message: String) {
 
 /** Explicit capability boundary. Registration works independently of Google signal generation. */
 internal interface SignalGenerationBackend {
-    fun query(request: SignalRequestParcel?): SignalResult
+    fun query(request: SignalConfigurationParcel?): SignalResult
     fun clickSignals(input: String): SignalResult
     fun viewSignals(): SignalResult
     fun recordClick(input: String): SignalResult
@@ -35,7 +35,7 @@ internal interface SignalGenerationBackend {
 
 // No local Google signal engine exists yet. Never manufacture a successful signal or request ID.
 internal object UnsupportedSignalGenerationBackend : SignalGenerationBackend {
-    override fun query(request: SignalRequestParcel?): SignalResult = SignalResult.Failure(
+    override fun query(request: SignalConfigurationParcel?): SignalResult = SignalResult.Failure(
         if (request == null) SignalFailure.INVALID_REQUEST else SignalFailure.UNSUPPORTED
     )
     override fun clickSignals(input: String): SignalResult = SignalResult.Failure(SignalFailure.UNSUPPORTED)

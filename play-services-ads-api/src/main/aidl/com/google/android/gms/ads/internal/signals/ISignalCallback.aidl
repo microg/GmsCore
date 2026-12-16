@@ -5,6 +5,7 @@
 package com.google.android.gms.ads.internal.signals;
 
 interface ISignalCallback {
-    void onFailure(String error) = 1;
-    void onSuccess(String signals, String data, in Bundle extras) = 2;
+    void onFailure(String errorMessage) = 1;
+    // query becomes QueryInfo.getQuery(), queryInfoJson holds request_id for QueryInfo.getRequestId(), queryBundle becomes QueryInfo.getQueryBundle()
+    void onSuccess(String query, String queryInfoJson, in Bundle queryBundle) = 2;
 }

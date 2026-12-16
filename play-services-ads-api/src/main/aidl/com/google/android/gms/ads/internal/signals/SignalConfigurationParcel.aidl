@@ -4,4 +4,4 @@
  */
 package com.google.android.gms.ads.internal.signals;
 
-parcelable SignalRequestParcel;
+parcelable SignalConfigurationParcel;
