@@ -54,21 +54,7 @@ class IAPCore(
         val request = GetBillingConfigRequest.Builder().apply {
             this.apiVersion = apiVersion
             package_ = clientInfo.pkgName
-            this.extraParams = extraParams.map { (key, value) ->
-                MultiOfferSkuDetail.Builder().apply {
-                    this.key = key
-                    when (value) {
-                        is Boolean -> bv = value
-                        is Long -> iv = value
-                        is Int -> iv = value.toLong()
-                        is List<*> -> skuSerializedDocIds = SkuSerializedDocIds.Builder().apply {
-                            docIds = value.map { it.toString() }
-                        }.build()
-
-                        else -> sv = value.toString()
-                    }
-                }.build()
-            }
+            this.extraParams = extraParams.toExtraParamList()
         }.build()
         val response = HttpClient().post(
             GooglePlayApi.URL_BILLING_CONFIG,

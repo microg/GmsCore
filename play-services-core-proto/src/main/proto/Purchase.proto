@@ -1468,7 +1468,7 @@ enum SessionRestoreOption {
 message GetBillingConfigRequest {
   optional int32 apiVersion = 1;
   optional string package = 3;
-  repeated MultiOfferSkuDetail extraParams = 4;
+  repeated ExtraParam extraParams = 4;
 }
 
 message GetBillingConfigResponse {
