@@ -197,23 +197,50 @@ class FaceDetectorHelper(context: Context) {
     }
 
     private fun yuv420ToBitmap(image: Image): Bitmap? {
-        val width = image.width
-        val height = image.height
-
-        val yBuffer = image.planes[0].buffer
-        val uBuffer = image.planes[1].buffer
-        val vBuffer = image.planes[2].buffer
-
-        val ySize = yBuffer.remaining()
-        val uSize = uBuffer.remaining()
-        val vSize = vBuffer.remaining()
-
-        val nv21 = ByteArray(ySize + uSize + vSize)
-        yBuffer.get(nv21, 0, ySize)
-        vBuffer.get(nv21, ySize, vSize)
-        uBuffer.get(nv21, ySize + vSize, uSize)
-
-        return nv21toBitmap(nv21, width, height)
+        return try {
+            val width = image.width
+            val height = image.height
+            val yPlane = image.planes[0]
+            val uPlane = image.planes[1]
+            val vPlane = image.planes[2]
+            val yBuffer = yPlane.buffer
+            val uBuffer = uPlane.buffer
+            val vBuffer = vPlane.buffer
+            val yRowStride = yPlane.rowStride
+            val uRowStride = uPlane.rowStride
+            val vRowStride = vPlane.rowStride
+            val yPixelStride = yPlane.pixelStride
+            val uPixelStride = uPlane.pixelStride
+            val vPixelStride = vPlane.pixelStride
+            // YUV_420_888 planes may have row padding and interleaved chroma. Copy them
+            // respecting rowStride/pixelStride into a tightly packed NV21 buffer. Absolute
+            // reads leave the caller's plane buffers untouched (the app may read the same
+            // frame again after detection).
+            val nv21 = ByteArray(width * height * 3 / 2)
+            var offset = 0
+            for (row in 0 until height) {
+                val rowStart = row * yRowStride
+                if (yPixelStride == 1) {
+                    for (col in 0 until width) nv21[offset++] = yBuffer.get(rowStart + col)
+                } else {
+                    for (col in 0 until width) nv21[offset++] = yBuffer.get(rowStart + col * yPixelStride)
+                }
+            }
+            val uvHeight = height / 2
+            val uvWidth = width / 2
+            for (row in 0 until uvHeight) {
+                val uRowStart = row * uRowStride
+                val vRowStart = row * vRowStride
+                for (col in 0 until uvWidth) {
+                    nv21[offset++] = vBuffer.get(vRowStart + col * vPixelStride)
+                    nv21[offset++] = uBuffer.get(uRowStart + col * uPixelStride)
+                }
+            }
+            nv21toBitmap(nv21, width, height)
+        } catch (e: Exception) {
+            Log.w(TAG, "yuv420ToBitmap: failed", e)
+            null
+        }
     }
 
     private fun nv21toBitmap(byteArray: ByteArray, width: Int, height: Int): Bitmap? {
