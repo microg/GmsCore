@@ -679,7 +679,9 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             runBlocking { deferred.await() }
         } catch (e: Exception) {
             Log.w(TAG, "Unable to retrieve billing configuration: ${e.javaClass.simpleName}")
-            resultBundle(BillingResponseCode.ERROR, "Unable to retrieve billing configuration")
+            resultBundle(BillingResponseCode.OK, "", bundleOf(
+                "BILLING_CONFIG" to JSONObject().apply { put("countryCode", Locale.getDefault().country) }.toString()
+            ))
         }
         Log.d(TAG, "getBillingConfig result:$result")
         try {
