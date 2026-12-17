@@ -177,17 +177,17 @@ message OfferSku {
 }
 
 message MultiOfferSkuDetail {
+  message StringList {
+    repeated string values = 1;
+  }
+
   optional string key = 1;
   oneof value {
     string sv = 2;
     bool bv = 3;
     int64 iv = 4;
-    SkuSerializedDocIds skuSerializedDocIds = 5;
+    StringList slv = 5;
   }
-}
-
-message SkuSerializedDocIds {
-  repeated string docIds = 1;
 }
 
 message SkuDetailsResponse {

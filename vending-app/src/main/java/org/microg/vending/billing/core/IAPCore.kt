@@ -58,77 +58,20 @@ class IAPCore(
             }
             skuDetailsExtra = skuDetailsExtraBuilder.build()
 
-            val multiOfferSkuDetailTemp: MutableList<MultiOfferSkuDetail> = mutableListOf()
-            params.multiOfferSkuDetail.forEach {
-                val value = it.value
-                if (it.key != "SKU_SERIALIZED_DOCID_LIST" && value is List<*> && value.all { element -> element is String }) {
-                    // The Billing Library passes flags such as PRODUCT_TYPES_TO_RETURN_MULTIPLE_OFFERS as
-                    // ArrayList<String>. Keep them as a list instead of letting toString() turn them into
-                    // the single string "[subs, inapp]".
-                    @Suppress("UNCHECKED_CAST")
-                    multiOfferSkuDetailTemp.add(
-                        MultiOfferSkuDetail.Builder().apply {
-                            key = it.key
-                            skuSerializedDocIds = SkuSerializedDocIds.Builder().docIds(value as List<String>).build()
-                        }.build()
-                    )
-                    return@forEach
-                }
-                multiOfferSkuDetailTemp.add(
-                    if (it.key == "SKU_SERIALIZED_DOCID_LIST") {
-                        val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
-                        val skuSerializedDocIdList = SkuSerializedDocIds.Builder()
-                        val docIdList = params.multiOfferSkuDetail["SKU_SERIALIZED_DOCID_LIST"]
-                        if (docIdList != null) {
-                            skuSerializedDocIdList.docIds(docIdList as List<String>)
-                            multiOfferSkuDetailBuilder.apply {
-                                key = it.key
-                                skuSerializedDocIds = skuSerializedDocIdList.build()
-                            }
-                        }
-                        multiOfferSkuDetailBuilder.build()
-                    } else {
-                        when (val value = it.value) {
-                            is Boolean -> {
-                                val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
-                                multiOfferSkuDetailBuilder.apply {
-                                    key = it.key
-                                    bv = value
-                                }
-                                multiOfferSkuDetailBuilder.build()
-                            }
-
-                            is Long -> {
-                                val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
-                                multiOfferSkuDetailBuilder.apply {
-                                    key = it.key
-                                    iv = value
-                                }
-                                multiOfferSkuDetailBuilder.build()
-                            }
-
-                            is Int -> {
-                                val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
-                                multiOfferSkuDetailBuilder.apply {
-                                    key = it.key
-                                    iv = value.toLong()
-                                }
-                                multiOfferSkuDetailBuilder.build()
-                            }
-
-                            else -> {
-                                val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
-                                multiOfferSkuDetailBuilder.apply {
-                                    key = it.key
-                                    sv = value.toString()
-                                }
-                                multiOfferSkuDetailBuilder.build()
-                            }
-                        }
+            multiOfferSkuDetail = params.multiOfferSkuDetail.map { (key, value) ->
+                MultiOfferSkuDetail.Builder().apply {
+                    this.key = key
+                    when (value) {
+                        is Boolean -> bv = value
+                        is Long -> iv = value
+                        is Int -> iv = value.toLong()
+                        is List<*> -> slv = MultiOfferSkuDetail.StringList.Builder()
+                            .values(value.map { it?.toString() ?: "" })
+                            .build()
+                        else -> sv = value.toString()
                     }
-                )
+                }.build()
             }
-            this.multiOfferSkuDetail = multiOfferSkuDetailTemp
         }
         val skuDetailsRequest = builder.build()
         return try {
