@@ -26,6 +26,21 @@ private fun dumpAcquireBase64(marker: String, bytes: ByteArray) {
     Log.d("IAPCore", "===== $marker END =====")
 }
 
+fun Map<String, Any>.toExtraParamList(): List<ExtraParam> = map { (key, value) ->
+    ExtraParam.Builder().apply {
+        this.key = key
+        when (value) {
+            is Boolean -> bv = value
+            is Long -> iv = value
+            is Int -> iv = value.toLong()
+            is List<*> -> slv = ExtraParam.StringList.Builder()
+                .values(value.map { it?.toString() ?: "" })
+                .build()
+            else -> sv = value.toString()
+        }
+    }.build()
+}
+
 class IAPCore(
     private val context: Context,
     private val deviceInfo: DeviceEnvInfo,
@@ -57,21 +72,7 @@ class IAPCore(
                 version = params.sdkVersion
             }
             skuDetailsExtra = skuDetailsExtraBuilder.build()
-
-            multiOfferSkuDetail = params.multiOfferSkuDetail.map { (key, value) ->
-                MultiOfferSkuDetail.Builder().apply {
-                    this.key = key
-                    when (value) {
-                        is Boolean -> bv = value
-                        is Long -> iv = value
-                        is Int -> iv = value.toLong()
-                        is List<*> -> slv = MultiOfferSkuDetail.StringList.Builder()
-                            .values(value.map { it?.toString() ?: "" })
-                            .build()
-                        else -> sv = value.toString()
-                    }
-                }.build()
-            }
+            extraParams = params.extraParams.toExtraParamList()
         }
         val skuDetailsRequest = builder.build()
         return try {

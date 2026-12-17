@@ -158,7 +158,7 @@ message SkuDetailsRequest {
   optional SkuDetailsExtra skuDetailsExtra = 7;
   optional string skuPackage = 8;
   repeated OfferSku offerSkus = 9;
-  repeated MultiOfferSkuDetail multiOfferSkuDetail = 10;
+  repeated ExtraParam extraParams = 10;
 }
 
 message DynamicSku {
@@ -176,7 +176,7 @@ message OfferSku {
   optional string unknown2 = 2;
 }
 
-message MultiOfferSkuDetail {
+message ExtraParam {
   message StringList {
     repeated string values = 1;
   }
