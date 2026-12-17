@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import org.microg.gms.common.PackageUtils
 import org.microg.gms.utils.toHexString
 import org.microg.gms.utils.warnOnTransactionIssues
 import org.microg.vending.billing.core.*
@@ -212,6 +213,9 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         if (extraParams != null && !extraParams.isEmpty && extraParams.getBoolean("vr") && type == "subs") {
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "subscription is not supported in VR Mode.")
         }
+        if (getGoogleAccount(context, extraParams?.getString("accountName")) == null) {
+            return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "No Google account found.")
+        }
         return resultBundle(BillingResponseCode.OK, "")
     }
 
@@ -228,7 +232,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         skusBundle: Bundle?
     ): Bundle {
         Log.d(TAG, "getSkuDetails(apiVersion=$apiVersion, packageName=$packageName, type=$type, skusBundle=$skusBundle)")
-        return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Not yet implemented")
+        return getSkuDetailsExtraParams(apiVersion, packageName, type, skusBundle, null)
     }
 
     override fun getBuyIntent(
@@ -250,7 +254,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         continuationToken: String?
     ): Bundle {
         if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "getPurchases(apiVersion=$apiVersion, packageName=$packageName, type=$type, continuationToken=$continuationToken)")
-        return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Not yet implemented")
+        return getPurchasesExtraParams(apiVersion, packageName, type, continuationToken, null)
     }
 
     override fun consumePurchase(
@@ -281,7 +285,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
 
     override fun getBuyIntentExtraParams(
         apiVersion: Int,
-        packageName: String,
+        packageName: String?,
         sku: String,
         type: String,
         developerPayload: String?,
@@ -291,6 +295,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             Log.w(TAG, "getBuyIntentExtraParams: Billing is disabled")
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Billing is disabled")
         }
+        val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         extraParams?.size()
         Log.d(TAG, "getBuyIntentExtraParams(apiVersion=$apiVersion, packageName=$packageName, sku=$sku, type=$type, developerPayload=$developerPayload, extraParams=$extraParams)")
 
@@ -373,6 +378,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             Log.w(TAG, "getPurchaseHistory: Billing is disabled")
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Billing is disabled")
         }
+        val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)
         extraParams?.size()
         Log.d(TAG, "getPurchaseHistory(apiVersion=$apiVersion, packageName=$packageName, type=$type, continuationToken=$continuationToken, extraParams=$extraParams)")
         val account = try {
@@ -426,8 +432,9 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         type: String?,
         extraParams: Bundle?
     ): Int {
+        val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         extraParams?.size()
-        val result = isBillingSupported(apiVersion, type, packageName!!, extraParams)
+        val result = isBillingSupported(apiVersion, type, packageName, extraParams)
         Log.d(TAG, "isBillingSupportedExtraParams(apiVersion=$apiVersion, packageName=$packageName, type=$type, extraParams=$extraParams)=$result")
         return result.getInt("RESPONSE_CODE")
     }
@@ -443,6 +450,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             Log.w(TAG, "getPurchasesExtraParams: Billing is disabled")
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Billing is disabled")
         }
+        val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         extraParams?.size()
         Log.d(TAG, "getPurchasesExtraParams(apiVersion=$apiVersion, packageName=$packageName, type=$type, continuationToken=$continuationToken, extraParams=$extraParams)")
         if (apiVersion < 7 && extraParams != null) {
@@ -457,7 +465,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         val itemList = ArrayList<String>()
         val dataList = ArrayList<String>()
         val signatureList = ArrayList<String>()
-        PurchaseManager.queryPurchases(account, packageName!!, type!!).filter {
+        PurchaseManager.queryPurchases(account, packageName, type!!).filter {
             if (it.type == "subs" && it.expireAt < System.currentTimeMillis()) return@filter false
             true
         }.forEach {
@@ -484,6 +492,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             Log.w(TAG, "consumePurchaseExtraParams: Billing is disabled")
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Billing is disabled")
         }
+        val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         extraParams?.size()
         Log.d(TAG, "consumePurchaseExtraParams(apiVersion=$apiVersion, packageName=$packageName, purchaseToken=$purchaseToken, extraParams=$extraParams)")
         val account = try {
@@ -498,7 +507,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         )
         val coreResult = try {
             val deferred = CoroutineScope(Dispatchers.IO).async {
-                val coreResult = createIAPCore(context, account, packageName!!).consumePurchase(params)
+                val coreResult = createIAPCore(context, account, packageName).consumePurchase(params)
                 if (coreResult.getCode() == BillingResponseCode.OK) {
                     PurchaseManager.removePurchase(purchaseToken)
                 }
@@ -538,6 +547,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             Log.w(TAG, "getSkuDetailsExtraParams: Billing is disabled")
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Billing is disabled")
         }
+        val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         extraParams?.size()
         skuBundle?.size()
         Log.d(TAG, "getSkuDetailsExtraParams(apiVersion=$apiVersion, packageName=$packageName, type=$type, skusBundle=$skuBundle, extraParams=$extraParams)")
@@ -568,12 +578,12 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
                 extraParams.remove("SKU_PACKAGE_NAME")
             } ?: "",
             sdkVersion = extraParams?.getString("playBillingLibraryVersion") ?: "",
-            multiOfferSkuDetail = extraParams?.let { bundleToMap(it) } ?: emptyMap()
+            extraParams = extraParams?.let { bundleToMap(it) } ?: emptyMap()
         )
 
         val coreResult = try {
             val deferred = CoroutineScope(Dispatchers.IO).async {
-                createIAPCore(context, account, packageName!!).getSkuDetails(params)
+                createIAPCore(context, account, packageName).getSkuDetails(params)
             }
             runBlocking { deferred.await() }
         } catch (e: RuntimeException) {
@@ -604,6 +614,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             Log.w(TAG, "acknowledgePurchase: Billing is disabled")
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Billing is disabled")
         }
+        val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         extraParams?.size()
         Log.d(TAG, "acknowledgePurchase(apiVersion=$apiVersion, packageName=$packageName, purchaseToken=$purchaseToken, extraParams=$extraParams)")
         val account = try {
@@ -618,7 +629,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         )
         val coreResult = try {
             val deferred = CoroutineScope(Dispatchers.IO).async {
-                val coreResult = createIAPCore(context, account, packageName!!).acknowledgePurchase(params)
+                val coreResult = createIAPCore(context, account, packageName).acknowledgePurchase(params)
                 if (coreResult.getCode() == BillingResponseCode.OK && coreResult.purchaseItem != null) {
                     PurchaseManager.updatePurchase(coreResult.purchaseItem)
                 }
@@ -647,6 +658,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
     }
 
     override fun showInAppMessages(apiVersion: Int, packageName: String?, extraParams: Bundle?, callback: IInAppBillingServiceCallback?) {
+        val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         Log.d(TAG, "showInAppMessages $apiVersion packageName:$packageName bundle:${bundleToMap(extraParams)}")
         try {
             callback?.callback(null)
@@ -656,11 +668,27 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
     }
 
     override fun getBillingConfig(apiVersion: Int, packageName: String?, bundle: Bundle?, callback: IInAppBillingGetBillingConfigCallback) {
+        val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         Log.d(TAG, "getBillingConfig apiVersion:$apiVersion packageName:$packageName bundle:$bundle")
-        val result = resultBundle(BillingResponseCode.OK, "", bundleOf(
-            "BILLING_CONFIG" to JSONObject().apply { put("countryCode", Locale.getDefault().country) }.toString()
-        ))
-        callback.callback(result)
+        val result = try {
+            val deferred = CoroutineScope(Dispatchers.IO).async {
+                val account = getPreferredAccount(bundle)
+                createIAPCore(context, account, packageName)
+                    .getBillingConfig(apiVersion, bundleToMap(bundle)).toBundle()
+            }
+            runBlocking { deferred.await() }
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to retrieve billing configuration: ${e.javaClass.simpleName}")
+            resultBundle(BillingResponseCode.OK, "", bundleOf(
+                "BILLING_CONFIG" to JSONObject().apply { put("countryCode", Locale.getDefault().country) }.toString()
+            ))
+        }
+        Log.d(TAG, "getBillingConfig result:$result")
+        try {
+            callback.callback(result)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to deliver billing configuration callback")
+        }
     }
 
     override fun isAlternativeBillingOnlyAvailable(
