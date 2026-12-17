@@ -98,29 +98,8 @@ private class IntegrityServiceImpl(private val context: Context, override val li
     override fun requestAndShowDialog(bundle: Bundle?, callback: IRequestDialogCallback?) {
         Log.d(TAG, "requestAndShowDialog(bundle=$bundle)")
 
-        if (callback == null) {
-            Log.e(TAG, "requestAndShowDialog: null callback")
-            return
-        }
-
-        if (callback.asBinder()?.isBinderAlive == false) {
-            Log.w(TAG, "requestAndShowDialog: callback binder is dead")
-            return
-        }
-
         try {
-            /*
-             * Play Integrity remediation dialogs are not implemented yet.
-             *
-             * Returning an empty Bundle makes Play Core report
-             * DIALOG_UNAVAILABLE instead of leaving the request pending forever.
-             *
-             * A proper remediation implementation should return a Bundle
-             * containing "dialog.intent".
-             */
-            Log.d(TAG, "requestAndShowDialog: Play Integrity remediation dialogs are not implemented yet")
-
-            callback.onRequestDialog(Bundle())
+            callback?.onRequestDialog(Bundle())
         } catch (e: RemoteException) {
             Log.e(TAG, "requestAndShowDialog: callback failed", e)
         }
