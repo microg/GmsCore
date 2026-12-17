@@ -578,7 +578,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
                 extraParams.remove("SKU_PACKAGE_NAME")
             } ?: "",
             sdkVersion = extraParams?.getString("playBillingLibraryVersion") ?: "",
-            multiOfferSkuDetail = extraParams?.let { bundleToMap(it) } ?: emptyMap()
+            extraParams = extraParams?.let { bundleToMap(it) } ?: emptyMap()
         )
 
         val coreResult = try {
