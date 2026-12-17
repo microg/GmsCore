@@ -158,7 +158,7 @@ message SkuDetailsRequest {
   optional SkuDetailsExtra skuDetailsExtra = 7;
   optional string skuPackage = 8;
   repeated OfferSku offerSkus = 9;
-  repeated MultiOfferSkuDetail multiOfferSkuDetail = 10;
+  repeated ExtraParam extraParams = 10;
 }
 
 message DynamicSku {
@@ -176,18 +176,18 @@ message OfferSku {
   optional string unknown2 = 2;
 }
 
-message MultiOfferSkuDetail {
+message ExtraParam {
+  message StringList {
+    repeated string values = 1;
+  }
+
   optional string key = 1;
   oneof value {
     string sv = 2;
     bool bv = 3;
     int64 iv = 4;
-    SkuSerializedDocIds skuSerializedDocIds = 5;
+    StringList slv = 5;
   }
-}
-
-message SkuSerializedDocIds {
-  repeated string docIds = 1;
 }
 
 message SkuDetailsResponse {
@@ -1463,4 +1463,15 @@ enum SessionRestoreOption {
   SESSION_RESTORE_OPTION_REQUIRE = 2;
   SESSION_RESTORE_OPTION_TRY = 3;
   SESSION_RESTORE_OPTION_STORE = 4;
+}
+
+message GetBillingConfigRequest {
+  optional int32 apiVersion = 1;
+  optional string package = 3;
+  repeated ExtraParam extraParams = 4;
+}
+
+message GetBillingConfigResponse {
+  optional string billingConfig = 1;
+  optional FailedResponse failedResponse = 2;
 }
