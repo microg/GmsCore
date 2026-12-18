@@ -22,7 +22,6 @@ open class AdPreloaderRemoteCreatorImpl : IAdPreloaderCreator.Stub() {
 @Keep
 class ChimeraAdPreloaderCreatorImpl : AdPreloaderRemoteCreatorImpl()
 
-// Keep SDK initialization on the remote path so it can finish without starting WebView.
 private object EmptyAdPreloader : IAdPreloader.Stub(), IAdPreloader by IAdPreloader.Default() {
     override fun asBinder(): IBinder = this
 

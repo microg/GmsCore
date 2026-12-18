@@ -6,11 +6,13 @@
 package com.google.android.gms.ads.internal.client;
 
 import android.os.Bundle;
+import com.google.android.gms.ads.internal.client.IAdPreloadCallback;
+import com.google.android.gms.ads.internal.client.IAdPreloadCallbackV2;
 import com.google.android.gms.ads.internal.client.PreloadConfigurationParcel;
 import com.google.android.gms.ads.internal.mediation.client.IAdapterCreator;
 
 interface IAdPreloader {
-    void startPreloading(in List<PreloadConfigurationParcel> configurations, IBinder callback) = 0;
+    void startPreloading(in List<PreloadConfigurationParcel> configurations, IAdPreloadCallback callback) = 0;
     boolean isRewardedAdAvailable(String adUnitId) = 1;
     IBinder pollRewardedAd(String adUnitId) = 2;
     boolean isAppOpenAdAvailable(String adUnitId) = 3;
@@ -18,7 +20,7 @@ interface IAdPreloader {
     boolean isInterstitialAdAvailable(String adUnitId) = 5;
     IBinder pollInterstitialAd(String adUnitId) = 6;
     void setAdapterCreator(IAdapterCreator adapterCreator) = 7;
-    boolean start(String preloadId, in PreloadConfigurationParcel configuration, IBinder callback) = 8;
+    boolean start(String preloadId, in PreloadConfigurationParcel configuration, IAdPreloadCallbackV2 callback) = 8;
     boolean isAdAvailable(int adFormat, String preloadId) = 9;
     IBinder pollInterstitialAdById(String preloadId) = 10;
     IBinder pollAppOpenAdById(String preloadId) = 11;

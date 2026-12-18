@@ -7,7 +7,8 @@ package com.google.android.gms.ads.internal.appopen.client;
 
 import com.google.android.gms.ads.internal.AdErrorParcel;
 
-/** Callback registered on IAdManager transaction 40 by recent Google Mobile Ads SDKs. */
 interface IAppOpenAdLoadCallback {
-    void onAdFailedToLoad(in AdErrorParcel error) = 2;
+    void onAdLoaded(IBinder appOpenAd) = 0;
+    void onAdFailedToLoad(int errorCode) = 1;
+    void onAdFailedToLoadWithAdError(in AdErrorParcel error) = 2;
 }

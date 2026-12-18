@@ -39,7 +39,10 @@ internal class LegacyAdManager(private val context: Context?) : IAdManager.Stub(
     override fun destroy() = Unit
     override fun loadAd(request: AdRequestParcel?): Boolean {
         Log.d(TAG, "loadAd")
-        postNoFill(TAG) { appOpenAdLoadCallback?.onAdFailedToLoad(it) }
+        postNoFill(TAG) {
+            appOpenAdLoadCallback?.onAdFailedToLoadWithAdError(it)
+            appOpenAdLoadCallback?.onAdFailedToLoad(it.code)
+        }
         postNoFill(TAG) { adListener?.onAdFailedToLoadWithAdError(it) }
         return false
     }
