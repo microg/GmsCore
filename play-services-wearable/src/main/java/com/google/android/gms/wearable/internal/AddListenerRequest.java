@@ -30,17 +30,25 @@ public class AddListenerRequest extends AutoSafeParcelable {
     public final IntentFilter[] intentFilters;
     @SafeParceled(4)
     public final String channelTokenString;
+    @SafeParceled(5)
+    public final String capability;
 
     private AddListenerRequest() {
         listener = null;
         intentFilters = null;
         channelTokenString = null;
+        capability = null;
     }
 
     public AddListenerRequest(IWearableListener listener, IntentFilter[] intentFilters, String channelTokenString) {
+        this(listener, intentFilters, channelTokenString, null);
+    }
+
+    public AddListenerRequest(IWearableListener listener, IntentFilter[] intentFilters, String channelTokenString, String capability) {
         this.listener = listener;
         this.intentFilters = intentFilters;
         this.channelTokenString = channelTokenString;
+        this.capability = capability;
     }
 
     public static final Creator<AddListenerRequest> CREATOR = new AutoCreator<AddListenerRequest>(AddListenerRequest.class);

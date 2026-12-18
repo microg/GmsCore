@@ -64,10 +64,7 @@ public class NodeParcelable extends AutoSafeParcelable implements Node {
 
         NodeParcelable that = (NodeParcelable) o;
 
-        if (!nodeId.equals(that.nodeId)) return false;
-        if (!displayName.equals(that.displayName)) return false;
-
-        return true;
+        return nodeId != null ? nodeId.equals(that.nodeId) : that.nodeId == null;
     }
 
     @Override
@@ -87,12 +84,12 @@ public class NodeParcelable extends AutoSafeParcelable implements Node {
 
     @Override
     public int hashCode() {
-        return nodeId.hashCode();
+        return nodeId != null ? nodeId.hashCode() : 0;
     }
 
     @Override
     public String toString() {
-        return "NodeParcelable{" + displayName + ", id=" + displayName + ", hops=" + hops + ", isNearby=" + isNearby + "}";
+        return "NodeParcelable{" + displayName + ", id=" + nodeId + ", hops=" + hops + ", isNearby=" + isNearby + "}";
     }
 
     public static final Creator<NodeParcelable> CREATOR = new AutoCreator<NodeParcelable>(NodeParcelable.class);

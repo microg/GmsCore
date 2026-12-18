@@ -19,15 +19,26 @@ package com.google.android.gms.wearable.internal;
 import org.microg.safeparcel.AutoSafeParcelable;
 import org.microg.safeparcel.SafeParceled;
 
+import java.util.Collections;
 import java.util.List;
 
 public class GetAllCapabilitiesResponse extends AutoSafeParcelable {
-    @Field(1)
+    @SafeParceled(1)
     private int versionCode = 1;
-    @Field(2)
+    @SafeParceled(2)
     public int statusCode;
-    @Field(3)
+    @SafeParceled(value = 3, subClass = CapabilityInfoParcelable.class)
     public List<CapabilityInfoParcelable> capabilities;
 
-    public static final Creator<GetAllCapabilitiesResponse> CREATOR = findCreator(GetAllCapabilitiesResponse.class);
+    public GetAllCapabilitiesResponse() {
+        this.statusCode = 0;
+        this.capabilities = Collections.emptyList();
+    }
+
+    public GetAllCapabilitiesResponse(int statusCode, List<CapabilityInfoParcelable> capabilities) {
+        this.statusCode = statusCode;
+        this.capabilities = capabilities != null ? capabilities : Collections.<CapabilityInfoParcelable>emptyList();
+    }
+
+    public static final Creator<GetAllCapabilitiesResponse> CREATOR = new AutoCreator<GetAllCapabilitiesResponse>(GetAllCapabilitiesResponse.class);
 }

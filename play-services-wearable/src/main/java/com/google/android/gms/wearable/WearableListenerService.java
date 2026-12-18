@@ -31,6 +31,8 @@ import com.google.android.gms.wearable.internal.AmsEntityUpdateParcelable;
 import com.google.android.gms.wearable.internal.AncsNotificationParcelable;
 import com.google.android.gms.wearable.internal.CapabilityInfoParcelable;
 import com.google.android.gms.wearable.internal.ChannelEventParcelable;
+import com.google.android.gms.wearable.internal.ConsentResponse;
+import com.google.android.gms.wearable.internal.IRpcResponseCallback;
 import com.google.android.gms.wearable.internal.IWearableListener;
 import com.google.android.gms.wearable.internal.MessageEventParcelable;
 import com.google.android.gms.wearable.internal.NodeParcelable;
@@ -47,6 +49,12 @@ import static org.microg.gms.common.Constants.GMS_PACKAGE_NAME;
 @PublicApi
 public abstract class WearableListenerService extends Service implements CapabilityApi.CapabilityListener, ChannelApi.ChannelListener, DataApi.DataListener, MessageApi.MessageListener, NodeApi.NodeListener {
     private static final String BIND_LISTENER_INTENT_ACTION = "com.google.android.gms.wearable.BIND_LISTENER";
+    private static final String ACTION_DATA_CHANGED = "com.google.android.gms.wearable.DATA_CHANGED";
+    private static final String ACTION_MESSAGE_RECEIVED = "com.google.android.gms.wearable.MESSAGE_RECEIVED";
+    private static final String ACTION_REQUEST_RECEIVED = "com.google.android.gms.wearable.REQUEST_RECEIVED";
+    private static final String ACTION_CAPABILITY_CHANGED = "com.google.android.gms.wearable.CAPABILITY_CHANGED";
+    private static final String ACTION_CHANNEL_EVENT = "com.google.android.gms.wearable.CHANNEL_EVENT";
+    private static final String ACTION_NODE_CHANGED = "com.google.android.gms.wearable.NODE_CHANGED";
     private static final String TAG = "GmsWearListenerSvc";
 
     private HandlerThread handlerThread;
@@ -57,7 +65,15 @@ public abstract class WearableListenerService extends Service implements Capabil
 
     @Override
     public IBinder onBind(Intent intent) {
-        if (BIND_LISTENER_INTENT_ACTION.equals(intent.getAction())) {
+        if (intent == null) return null;
+        String action = intent.getAction();
+        if (BIND_LISTENER_INTENT_ACTION.equals(action)
+                || ACTION_DATA_CHANGED.equals(action)
+                || ACTION_MESSAGE_RECEIVED.equals(action)
+                || ACTION_REQUEST_RECEIVED.equals(action)
+                || ACTION_CAPABILITY_CHANGED.equals(action)
+                || ACTION_CHANNEL_EVENT.equals(action)
+                || ACTION_NODE_CHANGED.equals(action)) {
             return listener.asBinder();
         }
         return null;
@@ -112,6 +128,10 @@ public abstract class WearableListenerService extends Service implements Capabil
 
     @Override
     public void onMessageReceived(MessageEvent messageEvent) {
+    }
+
+    public byte[] onRequest(String nodeId, String path, byte[] data) {
+        return null;
     }
 
     @PublicApi(exclude = true)
@@ -258,6 +278,38 @@ public abstract class WearableListenerService extends Service implements Capabil
                     }
                 }
             });
+        }
+
+        @Override
+        public void onRequestReceived(final MessageEventParcelable messageEvent, final IRpcResponseCallback callback) throws RemoteException {
+            post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        byte[] response = WearableListenerService.this.onRequest(
+                                messageEvent.getSourceNodeId(),
+                                messageEvent.getPath(),
+                                messageEvent.getData()
+                        );
+                        if (callback != null) {
+                            callback.onResponse(response != null, response);
+                        }
+                    } catch (Exception e) {
+                        Log.w(TAG, "Failed handling RPC request", e);
+                        if (callback != null) {
+                            try {
+                                callback.onResponse(false, null);
+                            } catch (RemoteException ignored) {
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        @Override
+        public void onConsentChanged(final ConsentResponse consent) throws RemoteException {
+            // Handled by companion listeners when overridden
         }
     }
 
