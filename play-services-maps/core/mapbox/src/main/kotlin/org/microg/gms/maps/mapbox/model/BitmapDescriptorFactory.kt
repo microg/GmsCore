@@ -168,7 +168,7 @@ object BitmapDescriptorFactoryImpl : IBitmapDescriptorFactoryDelegate.Stub() {
     }
 
     override fun fromAsset(assetName: String): IObjectWrapper = registerBitmap("asset-$assetName") {
-        resources?.assets?.open(assetName)?.let { BitmapFactory.decodeStream(it) }
+        resources?.assets?.open(assetName)?.use { BitmapFactory.decodeStream(it) }
     }
 
     override fun fromFile(fileName: String): IObjectWrapper = registerBitmap("file-$fileName") {
