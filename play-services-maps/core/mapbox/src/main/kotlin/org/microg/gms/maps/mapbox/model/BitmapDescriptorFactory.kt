@@ -106,7 +106,16 @@ object BitmapDescriptorFactoryImpl : IBitmapDescriptorFactoryDelegate.Stub() {
         refCount.remove(id)
     }
 
-    private fun registerBitmap(id: String, descriptorCreator: (id: String, size: FloatArray) -> BitmapDescriptorImpl = { id, size -> BitmapDescriptorImpl(id, size) }, bitmapCreator: () -> Bitmap?): IObjectWrapper {
+    private fun registerBitmap(
+        id: String,
+        descriptorCreator: (id: String, size: FloatArray) -> BitmapDescriptorImpl = ::BitmapDescriptorImpl,
+        bitmapCreator: () -> Bitmap?
+    ): IObjectWrapper {
+        registerImage(id, bitmapCreator)
+        return ObjectWrapper.wrap(descriptorCreator(id, bitmapSize(id)))
+    }
+
+    private fun registerImage(id: String, bitmapCreator: () -> Bitmap?) {
         val bitmap: Bitmap? = synchronized(bitmaps) {
             if (bitmaps.contains(id)) return@synchronized null
             val bitmap = bitmapCreator()?.ensureMapboxDensity(id)
@@ -131,8 +140,6 @@ object BitmapDescriptorFactoryImpl : IBitmapDescriptorFactoryDelegate.Stub() {
         synchronized(refCount) {
             refCount[id] = (refCount[id] ?: 0) + 1
         }
-
-        return ObjectWrapper.wrap(descriptorCreator(id, bitmapSize(id)))
     }
 
     private fun Bitmap.ensureMapboxDensity(id: String): Bitmap {
