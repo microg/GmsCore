@@ -27,12 +27,15 @@ import android.util.Log;
 
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.wearable.Asset;
+import com.google.android.gms.wearable.CapabilityApi;
 import com.google.android.gms.wearable.ConnectionConfiguration;
 import com.google.android.gms.wearable.internal.*;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class WearableServiceImpl extends IWearableService.Stub {
@@ -281,41 +284,221 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public void getConnectedCapability(IWearableCallbacks callbacks, String capability, int nodeFilter) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getConnectedCapability " + capability + ", " + nodeFilter);
-        postMain(callbacks, () -> {
-            List<NodeParcelable> nodes = new ArrayList<>();
-            for (String host : capabilities.getNodesForCapability(capability)) {
-                nodes.add(new NodeParcelable(host, host));
+        Log.d(TAG, "getConnectedCapability " + capability + ", " + nodeFilter);
+        Handler networkHandler = this.wearable.networkHandler;
+        if (networkHandler == null) {
+            Log.w(TAG, "networkHandler not ready");
+            GetCapabilityResponse response = new GetCapabilityResponse(8, null);
+            mainHandler.post(() -> {
+                try {
+                    callbacks.onGetCapabilityResponse(response);
+                } catch (RemoteException e) {
+                    Log.w(TAG, e);
+                }
+            });
+            return;
+        }
+        networkHandler.post(new CallbackRunnable(callbacks) {
+            @Override
+            public void run(IWearableCallbacks callbacks) throws RemoteException {
+                if (nodeFilter != CapabilityApi.FILTER_ALL && nodeFilter != CapabilityApi.FILTER_REACHABLE) {
+                    Log.w(TAG, "invalid nodeFilter: " + nodeFilter);
+                    GetCapabilityResponse response = new GetCapabilityResponse(8, null);
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetCapabilityResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                    return;
+                }
+                if (capability == null || capability.isEmpty()) {
+                    Log.w(TAG, "invalid capability");
+                    GetCapabilityResponse response = new GetCapabilityResponse(8, null);
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetCapabilityResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                    return;
+                }
+                try {
+                    Set<String> reachable = null;
+                    if (nodeFilter == CapabilityApi.FILTER_REACHABLE) {
+                        reachable = new HashSet<>();
+                        for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
+                            reachable.add(n.getId());
+                        }
+                    }
+                    List<NodeParcelable> nodes = new ArrayList<>();
+                    for (String host : capabilities.getNodesForCapability(capability)) {
+                        if (reachable != null && !reachable.contains(host)) continue;
+                        nodes.add(new NodeParcelable(host, host));
+                    }
+                    CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
+                    GetCapabilityResponse response = new GetCapabilityResponse(0, capabilityInfo);
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetCapabilityResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                } catch (Exception e) {
+                    Log.w(TAG, e);
+                    GetCapabilityResponse response = new GetCapabilityResponse(8, null);
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetCapabilityResponse(response);
+                        } catch (RemoteException e2) {
+                            Log.w(TAG, e2);
+                        }
+                    });
+                }
             }
-            CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
-            callbacks.onGetCapabilityResponse(new GetCapabilityResponse(0, capabilityInfo));
         });
     }
 
     @Override
     public void getAllCapabilities(IWearableCallbacks callbacks, int nodeFilter) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getConnectedCapaibilties: " + nodeFilter);
-        callbacks.onGetAllCapabilitiesResponse(new GetAllCapabilitiesResponse());
+        Log.d(TAG, "getAllCapabilities: " + nodeFilter);
+        Handler networkHandler = this.wearable.networkHandler;
+        if (networkHandler == null) {
+            Log.w(TAG, "networkHandler not ready");
+            GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+            response.statusCode = 8;
+            response.capabilities = new ArrayList<>();
+            mainHandler.post(() -> {
+                try {
+                    callbacks.onGetAllCapabilitiesResponse(response);
+                } catch (RemoteException e) {
+                    Log.w(TAG, e);
+                }
+            });
+            return;
+        }
+        networkHandler.post(new CallbackRunnable(callbacks) {
+            @Override
+            public void run(IWearableCallbacks callbacks) throws RemoteException {
+                if (nodeFilter != CapabilityApi.FILTER_ALL && nodeFilter != CapabilityApi.FILTER_REACHABLE) {
+                    Log.w(TAG, "invalid nodeFilter: " + nodeFilter);
+                    GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+                    response.statusCode = 8;
+                    response.capabilities = new ArrayList<>();
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetAllCapabilitiesResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                    return;
+                }
+                try {
+                    Set<String> reachable = null;
+                    if (nodeFilter == CapabilityApi.FILTER_REACHABLE) {
+                        reachable = new HashSet<>();
+                        for (NodeParcelable n : wearable.getConnectedNodesParcelableList()) {
+                            reachable.add(n.getId());
+                        }
+                    }
+                    List<CapabilityInfoParcelable> all = new ArrayList<>();
+                    Map<String, Set<String>> grouped = capabilities.getNodesByCapability();
+                    if (grouped == null) throw new IllegalStateException("capability enumeration failed");
+                    for (Map.Entry<String, Set<String>> entry : grouped.entrySet()) {
+                        List<NodeParcelable> nodes = new ArrayList<>();
+                        for (String host : entry.getValue()) {
+                            if (reachable != null && !reachable.contains(host)) continue;
+                            nodes.add(new NodeParcelable(host, host));
+                        }
+                        all.add(new CapabilityInfoParcelable(entry.getKey(), nodes));
+                    }
+                    GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+                    response.statusCode = 0;
+                    response.capabilities = all;
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetAllCapabilitiesResponse(response);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, e);
+                        }
+                    });
+                } catch (Exception e) {
+                    Log.w(TAG, e);
+                    GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+                    response.statusCode = 8;
+                    response.capabilities = new ArrayList<>();
+                    mainHandler.post(() -> {
+                        try {
+                            callbacks.onGetAllCapabilitiesResponse(response);
+                        } catch (RemoteException e2) {
+                            Log.w(TAG, e2);
+                        }
+                    });
+                }
+            }
+        });
     }
 
     @Override
     public void addLocalCapability(IWearableCallbacks callbacks, String capability) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: addLocalCapability: " + capability);
-        this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
+        Log.d(TAG, "addLocalCapability: " + capability);
+        Handler networkHandler = this.wearable.networkHandler;
+        if (networkHandler == null) {
+            Log.w(TAG, "networkHandler not ready");
+            try {
+                callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(8));
+            } catch (RemoteException e) {
+                Log.w(TAG, e);
+            }
+            return;
+        }
+        networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
-                callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(capabilities.add(capability)));
+                if (capability == null || capability.isEmpty()) {
+                    callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(8));
+                    return;
+                }
+                try {
+                    callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(capabilities.add(capability)));
+                } catch (Exception e) {
+                    Log.w(TAG, e);
+                    callbacks.onAddLocalCapabilityResponse(new AddLocalCapabilityResponse(8));
+                }
             }
         });
     }
 
     @Override
     public void removeLocalCapability(IWearableCallbacks callbacks, String capability) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: removeLocalCapability: " + capability);
-        this.wearable.networkHandler.post(new CallbackRunnable(callbacks) {
+        Log.d(TAG, "removeLocalCapability: " + capability);
+        Handler networkHandler = this.wearable.networkHandler;
+        if (networkHandler == null) {
+            Log.w(TAG, "networkHandler not ready");
+            try {
+                callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(8));
+            } catch (RemoteException e) {
+                Log.w(TAG, e);
+            }
+            return;
+        }
+        networkHandler.post(new CallbackRunnable(callbacks) {
             @Override
             public void run(IWearableCallbacks callbacks) throws RemoteException {
-                callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(capabilities.remove(capability)));
+                if (capability == null || capability.isEmpty()) {
+                    callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(8));
+                    return;
+                }
+                try {
+                    callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(capabilities.remove(capability)));
+                } catch (Exception e) {
+                    Log.w(TAG, e);
+                    callbacks.onRemoveLocalCapabilityResponse(new RemoveLocalCapabilityResponse(8));
+                }
             }
         });
     }
