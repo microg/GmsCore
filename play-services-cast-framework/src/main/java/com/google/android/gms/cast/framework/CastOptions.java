@@ -16,6 +16,7 @@ import com.google.android.gms.cast.framework.media.CastMediaOptions;
 import com.google.android.gms.cast.LaunchOptions;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -106,7 +107,12 @@ public class CastOptions extends AutoSafeParcelable {
      */
     @NonNull
     public List<String> getSupportedNamespaces() {
-        return supportedNamespaces;
+        return supportedNamespaces != null ? Collections.unmodifiableList(supportedNamespaces) : Collections.emptyList();
+    }
+
+    @NonNull
+    public List<String> getRouteDiscoveryReceiverApplicationIds() {
+        return routeDiscoveryReceiverApplicationIds != null ? Collections.unmodifiableList(routeDiscoveryReceiverApplicationIds) : Collections.emptyList();
     }
 
     /**

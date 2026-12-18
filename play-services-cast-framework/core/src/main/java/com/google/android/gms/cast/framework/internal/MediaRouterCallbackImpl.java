@@ -16,53 +16,99 @@
 
 package com.google.android.gms.cast.framework.internal;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.util.Log;
 
 import com.google.android.gms.cast.CastDevice;
-import com.google.android.gms.cast.framework.ISession;
-import com.google.android.gms.dynamic.IObjectWrapper;
-import com.google.android.gms.dynamic.ObjectWrapper;
+
+import java.util.HashSet;
+import java.util.Set;
 
 public class MediaRouterCallbackImpl extends IMediaRouterCallback.Stub {
     private static final String TAG = MediaRouterCallbackImpl.class.getSimpleName();
+    private static final int CALLBACK_VERSION = CastDynamiteModuleImpl.MODULE_VERSION;
 
-    private CastContextImpl castContext;
+    private final CastContextImpl castContext;
+    private final Set<String> discoveredRouteIds = new HashSet<String>();
 
     public MediaRouterCallbackImpl(CastContextImpl castContext) {
         this.castContext = castContext;
     }
 
+    void clearDiscoveredRoutes() {
+        this.discoveredRouteIds.clear();
+        this.castContext.updateDeviceAvailability(false);
+    }
+
     @Override
     public void onRouteAdded(String routeId, Bundle extras) {
-        Log.d(TAG, "unimplemented Method: onRouteAdded");
+        if (routeId != null) {
+            this.discoveredRouteIds.add(routeId);
+        }
+        this.castContext.updateDeviceAvailability(!this.discoveredRouteIds.isEmpty());
     }
+
     @Override
     public void onRouteChanged(String routeId, Bundle extras) {
-        Log.d(TAG, "unimplemented Method: onRouteChanged");
+        if (routeId != null) {
+            this.discoveredRouteIds.add(routeId);
+        }
+        this.castContext.updateDeviceAvailability(!this.discoveredRouteIds.isEmpty());
     }
+
     @Override
     public void onRouteRemoved(String routeId, Bundle extras) {
-        Log.d(TAG, "unimplemented Method: onRouteRemoved");
+        if (routeId != null) {
+            this.discoveredRouteIds.remove(routeId);
+        }
+        this.castContext.updateDeviceAvailability(!this.discoveredRouteIds.isEmpty());
     }
+
     @Override
     public void onRouteSelected(String routeId, Bundle extras) throws RemoteException {
-        CastDevice castDevice = CastDevice.getFromBundle(extras);
-
-        SessionImpl session = (SessionImpl) ObjectWrapper.unwrap(this.castContext.defaultSessionProvider.getSession(null));
-        Bundle routeInfoExtras = this.castContext.getRouter().getRouteInfoExtrasById(routeId);
-        if (routeInfoExtras != null) {
-            session.start(this.castContext, castDevice, routeId, routeInfoExtras);
-        }
+        handleRouteSelected(routeId, extras);
     }
+
+    @Override
+    public void onRouteSelectedWithId(String routeId, String originalRouteId, Bundle extras) throws RemoteException {
+        handleRouteSelected(routeId != null ? routeId : originalRouteId, extras);
+    }
+
+    private void handleRouteSelected(String routeId, Bundle extras) throws RemoteException {
+        if (routeId != null) {
+            this.discoveredRouteIds.add(routeId);
+            this.castContext.updateDeviceAvailability(true);
+        }
+
+        Bundle routeInfoExtras = extras;
+        if (routeInfoExtras == null && this.castContext.getRouter() != null && routeId != null) {
+            try {
+                routeInfoExtras = this.castContext.getRouter().getRouteInfoExtrasById(routeId);
+            } catch (RemoteException ex) {
+                Log.w(TAG, "Failed to fetch route info extras for " + routeId + ": " + ex.getMessage());
+            }
+        }
+        if (routeInfoExtras == null) {
+            routeInfoExtras = new Bundle();
+        }
+
+        CastDevice castDevice = CastDevice.getFromBundle(routeInfoExtras);
+        this.castContext.getSessionManagerImpl().startSessionForRoute(routeId, castDevice, routeInfoExtras);
+    }
+
     @Override
     public void unknown(String routeId, Bundle extras) {
-        Log.d(TAG, "unimplemented Method: unknown");
+        Log.d(TAG, "Ignoring unknown MediaRouterCallback event for route " + routeId);
     }
+
     @Override
     public void onRouteUnselected(String routeId, Bundle extras, int reason) {
-        Log.d(TAG, "unimplemented Method: onRouteUnselected");
+        this.castContext.getSessionManagerImpl().onRouteUnselected(routeId, reason);
+    }
+
+    @Override
+    public int getVersion() {
+        return CALLBACK_VERSION;
     }
 }

@@ -16,4 +16,6 @@ interface IMediaRouter {
     String getSelectedRouteId() = 8; // Maybe?
     int getSupportedVersion() = 9;
     void clearCallbacks() = 10;
+    boolean isBluetoothRouteSelected() = 11;
+    void unselect(int reason) = 12;
 }

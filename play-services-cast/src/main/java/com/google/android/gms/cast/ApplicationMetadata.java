@@ -60,8 +60,12 @@ public class ApplicationMetadata extends AutoSafeParcelable {
         return senderAppIdentifier;
     }
 
+    public List<String> getSupportedNamespaces() {
+        return namespaces;
+    }
+
     public boolean isNamespaceSupported(String namespace) {
-        return namespaces.contains(namespace);
+        return namespaces != null && namespaces.contains(namespace);
     }
 
     @Override
@@ -69,7 +73,9 @@ public class ApplicationMetadata extends AutoSafeParcelable {
         final StringBuilder sb = new StringBuilder("ApplicationMetadata{");
         sb.append("applicationId='").append(applicationId).append("'");
         sb.append(", name='").append(name).append("'");
-        sb.append(", images=").append(images.toString());
+        if (images != null) {
+            sb.append(", images=").append(images.toString());
+        }
         if (namespaces != null) {
             sb.append(", namespaces=").append(namespaces.toString());
         }

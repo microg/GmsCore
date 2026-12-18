@@ -25,11 +25,16 @@ public class CastDeviceStatus extends AutoSafeParcelable {
     }
 
     public CastDeviceStatus(double volume, boolean mute, int activeInputState, ApplicationMetadata applicationMetadata, int standbyState) {
+        this(volume, mute, activeInputState, applicationMetadata, standbyState, Double.NaN);
+    }
+
+    public CastDeviceStatus(double volume, boolean mute, int activeInputState, ApplicationMetadata applicationMetadata, int standbyState, double stepInterval) {
         this.volume = volume;
         this.mute = mute;
         this.activeInputState = activeInputState;
         this.applicationMetadata = applicationMetadata;
         this.standbyState = standbyState;
+        this.stepInterval = stepInterval;
     }
 
     @SafeParceled(1)
@@ -44,6 +49,32 @@ public class CastDeviceStatus extends AutoSafeParcelable {
     private ApplicationMetadata applicationMetadata;
     @SafeParceled(6)
     private int standbyState;
+    @SafeParceled(8)
+    private double stepInterval = Double.NaN;
+
+    public double getVolume() {
+        return volume;
+    }
+
+    public boolean getMuteState() {
+        return mute;
+    }
+
+    public int getActiveInputState() {
+        return activeInputState;
+    }
+
+    public ApplicationMetadata getApplicationMetadata() {
+        return applicationMetadata;
+    }
+
+    public int getStandbyState() {
+        return standbyState;
+    }
+
+    public double getStepInterval() {
+        return stepInterval;
+    }
 
     public static final Creator<CastDeviceStatus> CREATOR = new AutoCreator<CastDeviceStatus>(CastDeviceStatus.class);
 }
