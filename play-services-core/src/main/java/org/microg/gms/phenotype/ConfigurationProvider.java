@@ -21,25 +21,58 @@ import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.util.Base64;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.google.android.gms.phenotype.Flag;
+
 public class ConfigurationProvider extends ContentProvider {
     private static final String TAG = "GmsPhenotypeCfgProvider";
+
     @Override
     public boolean onCreate() {
-        Log.d(TAG, "unimplemented Method: onCreate");
-        return false;
+        return true;
     }
 
     @Nullable
     @Override
     public Cursor query(@NonNull Uri uri, @Nullable String[] projection, @Nullable String selection, @Nullable String[] selectionArgs, @Nullable String sortOrder) {
-        selection = Uri.decode(uri.getLastPathSegment());
-        if (selection == null) return null;
-        return new MatrixCursor(new String[]{"key", "value"});
+        String configPackage = Uri.decode(uri.getLastPathSegment());
+        if (configPackage == null) return null;
+        MatrixCursor cursor = new MatrixCursor(new String[]{"key", "value"});
+        Flag[] flags = PhenotypeServiceKt.getConfiguredFlags(configPackage);
+        if (flags != null) {
+            for (Flag flag : flags) {
+                String value = formatFlagValue(flag);
+                if (flag.name != null && value != null) {
+                    cursor.addRow(new Object[]{flag.name, value});
+                }
+            }
+            Log.d(TAG, "Served " + flags.length + " flags for " + configPackage);
+        }
+        return cursor;
+    }
+
+    @Nullable
+    private static String formatFlagValue(@NonNull Flag flag) {
+        switch (flag.dataType) {
+            case Flag.DATA_TYPE_LONG:
+                return Long.toString(flag.getLong());
+            case Flag.DATA_TYPE_BOOL:
+                return Boolean.toString(flag.getBool());
+            case Flag.DATA_TYPE_DOUBLE:
+                return Double.toString(flag.getDouble());
+            case Flag.DATA_TYPE_STRING:
+                return flag.getString();
+            case Flag.DATA_TYPE_BYTES:
+                byte[] bytes = flag.getBytes();
+                return bytes != null ? Base64.encodeToString(bytes, Base64.NO_WRAP) : null;
+            default:
+                return null;
+        }
     }
 
     @Nullable

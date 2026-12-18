@@ -33,7 +33,7 @@ public class GuardCallback {
     }
 
     public final String a(final byte[] array) {
-        Log.d(TAG, "a[?](" + array + ")");
+        Log.d(TAG, "a[?](bytes=" + (array != null ? array.length : 0) + ")");
         return new String(FallbackCreator.create(new HashMap<>(), array, "", context, null));
     }
 
@@ -41,13 +41,13 @@ public class GuardCallback {
     public final String b() {
         try {
             long androidId = SettingsContract.INSTANCE.getSettings(context, SettingsContract.CheckIn.INSTANCE.getContentUri(context), new String[]{SettingsContract.CheckIn.ANDROID_ID}, cursor -> cursor.getLong(0));
-            Log.d(TAG, "b[getAndroidId]() = " + androidId);
+            Log.d(TAG, "b[getAndroidId]() = <redacted>");
             return String.valueOf(androidId);
         } catch (Throwable e) {
             Log.w(TAG, "Failed to get Android ID, fallback to random", e);
         }
         long androidId = (long) (Math.random() * Long.MAX_VALUE);
-        Log.d(TAG, "b[getAndroidId]() = " + androidId + " (random)");
+        Log.d(TAG, "b[getAndroidId]() = <random>");
         return String.valueOf(androidId);
     }
 
@@ -59,7 +59,7 @@ public class GuardCallback {
 
     // closeMediaDrmSession
     public final void d(final Object mediaDrm, final byte[] sessionId) {
-        Log.d(TAG, "d[closeMediaDrmSession](" + mediaDrm + ", " + sessionId + ")");
+        Log.d(TAG, "d[closeMediaDrmSession](sessionBytes=" + (sessionId != null ? sessionId.length : 0) + ")");
         synchronized (MediaDrmLock.LOCK) {
             if (SDK_INT >= 18) {
                 ((MediaDrm) mediaDrm).closeSession(sessionId);

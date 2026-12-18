@@ -326,6 +326,18 @@ object SettingsContract {
         )
     }
 
+    object PhoneNumberVerification {
+        const val ID = "phone-number-verification"
+        fun getContentUri(context: Context) = Uri.withAppendedPath(getAuthorityUri(context), ID)
+        fun getContentType(context: Context) = "vnd.android.cursor.item/vnd.${getAuthority(context)}.$ID"
+
+        const val ENABLED = "phone_number_verification_enabled"
+
+        val PROJECTION = arrayOf(
+            ENABLED
+        )
+    }
+
     private fun <T> withoutCallingIdentity(f: () -> T): T {
         val identity = Binder.clearCallingIdentity()
         try {
