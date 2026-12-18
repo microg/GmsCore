@@ -29,9 +29,20 @@ import com.mapbox.mapboxsdk.maps.Style
 import org.microg.gms.maps.mapbox.R
 import org.microg.gms.maps.mapbox.runOnMainLooper
 import org.microg.gms.utils.toHexString
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
+private class DeferredBitmapDescriptor(create: () -> BitmapDescriptorImpl?) {
+    val descriptor by lazy(create)
+}
+
+internal fun IObjectWrapper?.unwrapBitmapDescriptor(): BitmapDescriptorImpl? =
+    when (val value = ObjectWrapper.unwrap(this)) {
+        is BitmapDescriptorImpl -> value
+        is DeferredBitmapDescriptor -> value.descriptor
+        else -> null
+    }
 
 object BitmapDescriptorFactoryImpl : IBitmapDescriptorFactoryDelegate.Stub() {
     private val TAG = "GmsMapBitmap"
@@ -43,7 +54,7 @@ object BitmapDescriptorFactoryImpl : IBitmapDescriptorFactoryDelegate.Stub() {
 
     fun initialize(mapResources: Resources?, resources: Resources?) {
         BitmapDescriptorFactoryImpl.mapResources = mapResources ?: resources
-        BitmapDescriptorFactoryImpl.resources = resources ?: mapResources
+        if (resources != null) BitmapDescriptorFactoryImpl.resources = resources
     }
 
     fun registerMap(map: MapboxMap) {
@@ -109,10 +120,29 @@ object BitmapDescriptorFactoryImpl : IBitmapDescriptorFactoryDelegate.Stub() {
     private fun registerBitmap(
         id: String,
         descriptorCreator: (id: String, size: FloatArray) -> BitmapDescriptorImpl = ::BitmapDescriptorImpl,
+        needsAppResources: Boolean = false,
         bitmapCreator: () -> Bitmap?
     ): IObjectWrapper {
-        registerImage(id, bitmapCreator)
-        return ObjectWrapper.wrap(descriptorCreator(id, bitmapSize(id)))
+        fun createDescriptor(): BitmapDescriptorImpl {
+            registerImage(id, bitmapCreator)
+            return descriptorCreator(id, bitmapSize(id))
+        }
+
+        if (!needsAppResources || resources != null) return ObjectWrapper.wrap(createDescriptor())
+
+        // Defer loading until the map provides the app's resources
+        return ObjectWrapper.wrap(DeferredBitmapDescriptor {
+            try {
+                createDescriptor()
+            } catch (e: IOException) {
+                logBitmapFailure(id, e)
+                null
+            }
+        })
+    }
+
+    private fun logBitmapFailure(id: String, cause: IOException? = null) {
+        Log.w(TAG, "Failed to register bitmap $id", cause)
     }
 
     private fun registerImage(id: String, bitmapCreator: () -> Bitmap?) {
@@ -120,7 +150,7 @@ object BitmapDescriptorFactoryImpl : IBitmapDescriptorFactoryDelegate.Stub() {
             if (bitmaps.contains(id)) return@synchronized null
             val bitmap = bitmapCreator()?.ensureMapboxDensity(id)
             if (bitmap == null) {
-                Log.w(TAG, "Failed to register bitmap $id, creator returned null")
+                logBitmapFailure(id)
                 return@synchronized null
             }
             bitmaps[id] = bitmap
@@ -162,7 +192,7 @@ object BitmapDescriptorFactoryImpl : IBitmapDescriptorFactoryDelegate.Stub() {
         }
     }
 
-    override fun fromResource(resourceId: Int): IObjectWrapper = registerBitmap("resource-$resourceId") {
+    override fun fromResource(resourceId: Int): IObjectWrapper = registerBitmap("resource-$resourceId", needsAppResources = true) {
         val bitmap = BitmapFactory.decodeResource(resources, resourceId)
         if (bitmap == null) {
             try {
@@ -174,7 +204,7 @@ object BitmapDescriptorFactoryImpl : IBitmapDescriptorFactoryDelegate.Stub() {
         bitmap
     }
 
-    override fun fromAsset(assetName: String): IObjectWrapper = registerBitmap("asset-$assetName") {
+    override fun fromAsset(assetName: String): IObjectWrapper = registerBitmap("asset-$assetName", needsAppResources = true) {
         resources?.assets?.open(assetName)?.use { BitmapFactory.decodeStream(it) }
     }
 
