@@ -222,6 +222,8 @@ Please set up a password, PIN, or pattern lock screen."</string>
 
     <string name="pref_push_app_allow_register_title">Allow registration</string>
     <string name="pref_push_app_allow_register_summary">Allow the app to register for push notifications.</string>
+    <string name="pref_push_app_relay_messages_title">Relay push messages</string>
+    <string name="pref_push_app_relay_messages_summary">Deliver incoming push messages to the app. When turned off, they are discarded, but the app stays registered.</string>
     <string name="pref_push_app_wake_for_delivery_title">Start app on push message</string>
     <string name="pref_push_app_wake_for_delivery_summary">Start the app while in background to receive the incoming push messages.</string>
     <string name="prefcat_push_apps_title">Apps using push notifications</string>

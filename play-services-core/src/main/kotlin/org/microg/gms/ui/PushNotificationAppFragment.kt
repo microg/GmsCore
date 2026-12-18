@@ -22,6 +22,7 @@ import org.microg.gms.gcm.PushRegisterManager
 
 class PushNotificationAppFragment : PreferenceFragmentCompat() {
     private lateinit var appHeadingPreference: AppHeadingPreference
+    private lateinit var relayMessages: TwoStatePreference
     private lateinit var wakeForDelivery: TwoStatePreference
     private lateinit var allowRegister: TwoStatePreference
     private lateinit var status: Preference
@@ -44,11 +45,17 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
     @SuppressLint("RestrictedApi")
     override fun onBindPreferences() {
         appHeadingPreference = preferenceScreen.findPreference("pref_push_app_heading") ?: appHeadingPreference
+        relayMessages = preferenceScreen.findPreference("pref_push_app_relay_messages") ?: relayMessages
         wakeForDelivery = preferenceScreen.findPreference("pref_push_app_wake_for_delivery") ?: wakeForDelivery
         allowRegister = preferenceScreen.findPreference("pref_push_app_allow_register") ?: allowRegister
         unregister = preferenceScreen.findPreference("pref_push_app_unregister") ?: unregister
         unregisterCat = preferenceScreen.findPreference("prefcat_push_app_unregister") ?: unregisterCat
         status = preferenceScreen.findPreference("pref_push_app_status") ?: status
+        relayMessages.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValue ->
+            database.setAppRelayMessages(packageName, newValue as Boolean)
+            database.close()
+            true
+        }
         wakeForDelivery.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValue ->
             database.setAppWakeForDelivery(packageName, newValue as Boolean)
             database.close()
@@ -105,6 +112,7 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
         lifecycleScope.launchWhenResumed {
             appHeadingPreference.packageName = packageName
             val app = packageName?.let { database.getApp(it) }
+            relayMessages.isChecked = app?.relayMessages ?: true
             wakeForDelivery.isChecked = app?.wakeForDelivery ?: true
             allowRegister.isChecked = app?.allowRegister ?: true
             val registrations = packageName?.let { database.getRegistrationsByApp(it) } ?: emptyList()
