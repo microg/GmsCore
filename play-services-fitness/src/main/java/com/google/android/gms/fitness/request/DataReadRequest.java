@@ -48,6 +48,10 @@ public class DataReadRequest extends AbstractSafeParcelable {
     public boolean areServerQueriesEnabled;
     @Field(14)
     public IDataReadCallback callback;
+    @Field(18)
+    public List<Long> intervalStartTimesNanos;
+    @Field(19)
+    public List<Long> intervalEndTimesNanos;
 
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {

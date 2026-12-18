@@ -7,5 +7,5 @@ package com.google.android.gms.fitness.internal;
 import com.google.android.gms.fitness.result.SessionStopResult;
 
 interface ISessionStopCallback {
-    void onResult(in SessionStopResult sessionStopReult) = 0;
+    void onResult(in SessionStopResult sessionStopResult) = 0;
 }

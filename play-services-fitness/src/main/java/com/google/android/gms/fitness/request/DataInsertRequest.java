@@ -22,7 +22,7 @@ public class DataInsertRequest extends AbstractSafeParcelable {
     @Field(2)
     public IStatusCallback callback;
     @Field(4)
-    public boolean isPrimary;
+    public boolean shouldSkipSync;
 
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
