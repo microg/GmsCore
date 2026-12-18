@@ -426,4 +426,20 @@ Isso pode demorar alguns minutos."</string>
     <string name="in_app_reach_storage_usage">%1$d%% usados de %2$s</string>
     <string name="in_app_reach_get_storage">Obter armazenamento</string>
     <string name="in_app_reach_clean_up_storage">Limpar armazenamento</string>
+    <string name="pref_account_details_title">Detalhes da conta</string>
+    <string name="pref_account_type_google">Conta do Google</string>
+    <string name="prefcat_account_timeline_title">Tempo de linha do Google Maps</string>
+    <string name="pref_account_timeline_title">Ativar histórico de localização</string>
+    <string name="pref_account_timeline_summary">Grave o histórico de localização desta conta periodicamente para que a Linha de Tempo do Google Maps funcione.</string>
+    <string name="pref_account_timeline_upload_title">Permitir sincronização com servidor</string>
+    <string name="pref_account_timeline_upload_summary">Permita que este dispositivo envie o histórico de localização desta conta aos servidores do Google periodicamente.</string>
+    <string name="pref_account_timeline_cloud_notice">O histórico de localização é sincronizado com esta conta do Google. A permissão de envio se aplica apenas neste dispositivo.</string>
+    <string name="prefcat_account_settings_title">Configurações</string>
+    <string name="pref_account_system_sync_title">Configurações de sincronização da conta do sistema</string>
+    <string name="pref_account_timeline_loading">Carregando configurações da conta…</string>
+    <string name="pref_account_timeline_unavailable">As configurações da conta estão indisponíveis no momento.</string>
+    <string name="pref_account_timeline_restricted">Esta configuração é restrita para esta conta.</string>
+    <string name="pref_account_timeline_upload_disabled_on_device">A sincronização com servidores do Google está desativada para este dispositivo nas configurações de localização. A configuração de envio acima não terá efeito neste dispositivo até que seja ativada.</string>
+    <string name="pref_account_timeline_disabled_on_device">A linha do tempo está desativada para este dispositivo nas configurações de localização. As configurações acima não terão efeito neste dispositivo até que seja ativada.</string>
+    <string name="pref_account_timeline_update_failed">A preferência local de envio foi salva, mas a configuração da conta não pôde ser confirmada. Recarregue e tente novamente.</string>
 </resources>

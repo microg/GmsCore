@@ -8,5 +8,5 @@ package com.google.android.gms.fitness.internal;
 import com.google.android.gms.fitness.result.DataStatsResult;
 
 interface IReadStatsCallback {
-    void onResult(in DataStatsResult result) = 1;
+    void onResult(in DataStatsResult result) = 0;
 }

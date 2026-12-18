@@ -1,3 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="prefcat_droidguard_mode">מצב הפעלה של DroidGuard</string>
+    <string name="pref_droidguard_mode_embedded_title">מובנה</string>
+    <string name="pref_droidguard_mode_embedded_summary">שימוש בסביבת הריצה המקומית של DroidGuard</string>
+    <string name="pref_droidguard_mode_network_title">מרוחק</string>
+    <string name="pref_droidguard_mode_network_summary">התחברות לסביבת הריצה של DroidGuard דרך הרשת</string>
+    <string name="pref_droidguard_block_hw_attestation_title">חסימת אימות חומרה</string>
+    <string name="pref_droidguard_block_hw_attestation_summary">בעת שימוש ב-DroidGuard מובנה, משבית את הגישה לאימות חומרה. עשוי לעזור לעבור בדיקות תקינות במכשירים מסוימים.</string>
 </resources>
