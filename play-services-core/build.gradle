@@ -108,6 +108,7 @@ dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlinVersion"
 
     implementation "androidx.credentials:credentials:$credentialsVersion"
+    implementation "androidx.security:security-crypto:1.1.0-alpha06"
     implementation "androidx.work:work-runtime-ktx:$workVersion"
 
     implementation "com.google.guava:guava:$guavaVersion"
