@@ -4,13 +4,9 @@
  */
 package com.google.android.gms.ads
 
-import android.os.Handler
-import android.os.Looper
-import android.os.RemoteException
 import android.util.Log
 import com.google.android.gms.ads.formats.AdManagerAdViewOptions
 import com.google.android.gms.ads.formats.PublisherAdViewOptions
-import com.google.android.gms.ads.internal.AdErrorParcel
 import com.google.android.gms.ads.internal.AdRequestParcel
 import com.google.android.gms.ads.internal.client.AdSizeParcel
 import com.google.android.gms.ads.internal.client.IAdListener
@@ -28,12 +24,6 @@ import com.google.android.gms.ads.internal.instream.InstreamAdConfigurationParce
 import com.google.android.gms.ads.internal.instream.client.IInstreamAdLoadCallback
 
 private const val TAG = "LegacyAdLoader"
-
-private fun createLoaderNoFillError() = AdErrorParcel().apply {
-    code = 3
-    message = "No fill"
-    domain = "com.google.android.gms.ads"
-}
 
 internal class LegacyAdLoaderBuilder : IAdLoaderBuilder.Stub() {
     private var adListener: IAdListener? = null
@@ -56,26 +46,15 @@ internal class LegacyAdLoaderBuilder : IAdLoaderBuilder.Stub() {
 }
 
 private class LegacyAdLoader(private val adListener: IAdListener?) : IAdLoader.Stub() {
-    private fun reportNoFill() {
-        val listener = adListener ?: return
-        Handler(Looper.getMainLooper()).post {
-            try {
-                listener.onAdFailedToLoadWithAdError(createLoaderNoFillError())
-            } catch (e: RemoteException) {
-                Log.w(TAG, "Failed to report no-fill", e)
-            }
-        }
-    }
-
     override fun load(request: AdRequestParcel?) {
-        Log.w(TAG, "load")
-        reportNoFill()
+        Log.d(TAG, "load")
+        postNoFill(TAG) { adListener?.onAdFailedToLoadWithAdError(it) }
     }
     override fun getMediationAdapterClassName(): String? = null
     override fun isLoading(): Boolean = false
     override fun getAdManagerAdapterClassName(): String? = null
     override fun loadAds(request: AdRequestParcel?, count: Int) {
-        Log.w(TAG, "loadAds")
-        reportNoFill()
+        Log.d(TAG, "loadAds")
+        postNoFill(TAG) { adListener?.onAdFailedToLoadWithAdError(it) }
     }
 }
