@@ -80,7 +80,7 @@ class CtapHidConnection(
                 (if (response.options?.clientPin == true) CAPABILITY_CLIENT_PIN else 0) or
                 (if (response.options?.userVerification == true) CAPABILITY_USER_VERIFICATION else 0) or
                 (if (response.options?.residentKey == true) CAPABILITY_RESIDENT_KEY else 0)
-        if (response.transports != null) transports = response.transports
+        if (!response.transports.isNullOrEmpty()) transports = response.transports
     }
 
     suspend fun sendRequest(request: CtapHidRequest) {
