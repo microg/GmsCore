@@ -6,6 +6,6 @@ open class IAPResult(val resultMap: Map<String, Any>) {
     }
 
     fun getMessage(): String {
-        return resultMap["RESPONSE_MESSAGE"] as String
+        return resultMap["DEBUG_MESSAGE"] as? String ?: ""
     }
 }
