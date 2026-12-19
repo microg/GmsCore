@@ -133,7 +133,7 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
 
     init {
         BitmapDescriptorFactoryImpl.initialize(mapContext.resources, context.resources)
-        LibraryLoader.setLibraryLoader(MultiArchLoader(mapContext, context))
+        LibraryLoader.setLibraryLoader(MultiArchLoader(mapContext.applicationContext, context.applicationContext ?: context))
         runOnMainLooper {
             Mapbox.getInstance(mapContext, BuildConfig.MAPBOX_KEY, WellKnownTileServer.Mapbox)
         }

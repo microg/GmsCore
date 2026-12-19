@@ -42,7 +42,7 @@ abstract class AbstractMarker(
     internal var anchor: FloatArray = floatArrayOf(options.anchorU, options.anchorV)
     internal var infoWindowAnchor: FloatArray = floatArrayOf(0.5f, 1f)
     internal var icon: BitmapDescriptorImpl =
-        options.icon?.remoteObject.unwrap() ?:
+        options.icon?.remoteObject.unwrapBitmapDescriptor() ?:
         BitmapDescriptorFactoryImpl.defaultMarker().unwrap<BitmapDescriptorImpl>()!!
     internal var alpha: Float = options.alpha
     internal var title: String? = options.title
@@ -76,7 +76,7 @@ abstract class AbstractMarker(
     override fun getPosition(): LatLng = position
 
     override fun setIcon(obj: IObjectWrapper?) {
-        this.icon = obj?.unwrap<BitmapDescriptorImpl>() ?: BitmapDescriptorFactoryImpl.defaultMarker().unwrap()!!
+        this.icon = obj.unwrapBitmapDescriptor() ?: BitmapDescriptorFactoryImpl.defaultMarker().unwrap()!!
         update()
     }
 

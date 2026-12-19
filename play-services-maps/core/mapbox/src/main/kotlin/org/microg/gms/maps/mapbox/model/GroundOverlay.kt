@@ -20,7 +20,7 @@ import kotlin.math.cos
 import kotlin.math.min
 
 class GroundOverlayImpl(private val map: GoogleMapImpl, private val id: String, options: GroundOverlayOptions) : IGroundOverlayDelegate.Stub() {
-    private val image: BitmapDescriptorImpl? = options.image?.remoteObject?.unwrap()
+    private val image: BitmapDescriptorImpl? = options.image?.remoteObject.unwrapBitmapDescriptor()
     private var location: LatLng? = options.location
     private var width: Float = options.width
     private var height: Float = options.height
