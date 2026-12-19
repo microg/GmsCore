@@ -479,7 +479,7 @@ private suspend fun regenerateToken(
         }.build()
     } catch (e: Exception) {
         Log.d(TAG, "regenerateToken: error ", e)
-        return AuthTokenWrapper()
+        throw StandardIntegrityException("Failed to regenerate device integrity token.").initCause(e)
     }
 }
 
