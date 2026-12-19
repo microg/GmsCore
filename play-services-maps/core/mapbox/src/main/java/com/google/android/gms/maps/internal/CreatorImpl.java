@@ -26,6 +26,7 @@ import android.util.Log;
 
 import com.google.android.gms.dynamic.IObjectWrapper;
 import com.google.android.gms.dynamic.ObjectWrapper;
+import com.google.android.gms.dynamite.descriptors.com.google.android.gms.maps_dynamite.ModuleDescriptor;
 import com.google.android.gms.maps.GoogleMapOptions;
 import com.google.android.gms.maps.StreetViewPanoramaOptions;
 import com.google.android.gms.maps.model.internal.IBitmapDescriptorFactoryDelegate;
@@ -68,8 +69,11 @@ public class CreatorImpl extends ICreator.Stub {
 
     @Override
     public void initV2(IObjectWrapper resources, int flags) {
-        BitmapDescriptorFactoryImpl.INSTANCE.initialize(ObjectWrapper.unwrapTyped(resources, Resources.class), null);
-        //ResourcesContainer.set((Resources) ObjectWrapper.unwrap(resources));
+        Resources suppliedResources = ObjectWrapper.unwrapTyped(resources, Resources.class);
+        if (ModuleDescriptor.moduleResources == null) {
+            ModuleDescriptor.moduleResources = suppliedResources;
+        }
+        BitmapDescriptorFactoryImpl.INSTANCE.initialize(ModuleDescriptor.moduleResources, suppliedResources);
         Log.d(TAG, "initV2 " + flags);
     }
 
