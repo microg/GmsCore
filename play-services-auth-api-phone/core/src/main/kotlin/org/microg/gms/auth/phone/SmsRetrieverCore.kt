@@ -57,6 +57,9 @@ private const val MESSAGE_MAX_LEN = 140
 
 class SmsRetrieverCore(private val context: Context, override val lifecycle: Lifecycle) : LifecycleOwner, DefaultLifecycleObserver {
     private val requests: HashMap<Int, SmsRetrieverRequest> = hashMapOf()
+    private val consents = SmsConsentStore()
+    private val consentExpiry = Handler(Looper.getMainLooper())
+    private val consentMessenger = Messenger(SmsConsentHandler(::handleConsentMessage))
     private val requestIdCounter = AtomicInteger(0)
     private lateinit var timeoutBroadcastReceiver: BroadcastReceiver
     private lateinit var smsBroadcastReceiver: BroadcastReceiver
@@ -139,24 +142,43 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
     }
 
     private fun sendUserConsentBroadcast(request: SmsRetrieverRequest, messageBody: String) {
+        val token = consents.newToken(request.senderPhoneNumber)
+        val packageName = request.packageName
+        consents.register(token, packageName, request.id, messageBody)
+        consentExpiry.postDelayed({ consents.claim(token, packageName) }, TIMEOUT.toLong())
+
         val userConsentIntent = Intent(context, UserConsentPromptActivity::class.java)
         userConsentIntent.setPackage(Constants.GMS_PACKAGE_NAME)
-        userConsentIntent.putExtra(EXTRA_MESSENGER, Messenger(object : Handler(Looper.getMainLooper()) {
-            override fun handleMessage(msg: Message) {
-                if (Binder.getCallingUid() == Process.myUid()) {
-                    if (msg.what == MSG_REQUEST_MESSAGE_BODY) {
-                        msg.replyTo?.send(Message.obtain().apply {
-                            what = 1
-                            data = bundleOf("message" to messageBody)
-                        })
-                    } else if (msg.what == MSG_CONSUME_MESSAGE) {
-                        finishRequest(request)
-                    }
-                }
-            }
-        }))
+        userConsentIntent.putExtra(EXTRA_VERIFICATION_TOKEN, token.toBundle())
+        userConsentIntent.putExtra(EXTRA_MESSENGER, consentMessenger)
 
         sendReply(request, Status.SUCCESS, bundleOf(SmsRetriever.EXTRA_CONSENT_INTENT to userConsentIntent), false)
+    }
+
+    private fun handleConsentMessage(msg: Message) {
+        val packageName = msg.data.getString(EXTRA_CALLING_PACKAGE) ?: return
+        when (msg.what) {
+            MSG_REQUEST_MESSAGE_BODY -> {
+                val recipient = msg.replyTo ?: return
+                val token = VerificationToken.fromBundle(msg.data.getBundle(EXTRA_VERIFICATION_TOKEN))
+                val consent = token?.let { consents.claim(it, packageName) }
+                try {
+                    recipient.send(Message.obtain().apply {
+                        what = MSG_REQUEST_MESSAGE_BODY
+                        if (consent != null) {
+                            arg1 = consent.requestId
+                            data = bundleOf(EXTRA_MESSAGE_BODY to consent.messageBody)
+                        }
+                    })
+                } catch (e: RemoteException) {
+                    Log.w(TAG, "Consent activity unavailable", e)
+                }
+            }
+            MSG_CONSUME_MESSAGE -> {
+                val request = requests[msg.arg1] ?: return
+                if (request.type == USER_CONSENT && request.packageName == packageName) finishRequest(request)
+            }
+        }
     }
 
     private fun getTimeoutPendingIntent(context: Context, packageName: String): PendingIntent {
@@ -226,6 +248,7 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
     fun finishRequest(request: SmsRetrieverRequest) {
         alarmManager.cancel(request.timeoutPendingIntent)
         requests.remove(request.id)
+        if (request.type == USER_CONSENT) consents.discard(request.id)
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
@@ -239,6 +262,8 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
         }
 
         requests.clear()
+        consentExpiry.removeCallbacksAndMessages(null)
+        consents.clear()
     }
 
     @TargetApi(19)
