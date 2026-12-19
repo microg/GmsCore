@@ -197,22 +197,13 @@ class FaceDetectorHelper(context: Context) {
     }
 
     private fun yuv420ToBitmap(image: Image): Bitmap? {
-        val width = image.width
-        val height = image.height
-
-        val yBuffer = image.planes[0].buffer
-        val uBuffer = image.planes[1].buffer
-        val vBuffer = image.planes[2].buffer
-
-        val ySize = yBuffer.remaining()
-        val uSize = uBuffer.remaining()
-        val vSize = vBuffer.remaining()
-
-        val nv21 = ByteArray(ySize + uSize + vSize)
-        yBuffer.get(nv21, 0, ySize)
-        vBuffer.get(nv21, ySize, vSize)
-        uBuffer.get(nv21, ySize + vSize, uSize)
-
+        // NV21 JPEG encoding uses an even-sized rectangle at the original frame origin.
+        val width = image.width and -2
+        val height = image.height and -2
+        val planes = image.planes
+        if (planes.size != 3) return null
+        val (y, u, v) = planes.map { Yuv420Plane(it.buffer, it.rowStride, it.pixelStride) }
+        val nv21 = packYuv420ToNv21(width, height, y, u, v) ?: return null
         return nv21toBitmap(nv21, width, height)
     }
 
