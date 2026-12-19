@@ -29,8 +29,12 @@ class MapContext(private val context: Context) : ContextWrapper(context.createPa
     private val appContext: Context
         get() = context.applicationContext ?: context
 
+    private val mapApplicationContext by lazy {
+        if (appContext === context) this else MapContext(appContext)
+    }
+
     override fun getApplicationContext(): Context {
-        return this
+        return mapApplicationContext
     }
 
     override fun getCacheDir(): File {
