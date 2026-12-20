@@ -204,7 +204,8 @@ private class FolsomJsBridge(
 
     @JavascriptInterface
     fun setVaultSharedKeys(accountId: String, keysJson: String) {
-        Log.d("FolsomJsBridge", "setVaultSharedKeys called: accountId=$accountId, keysJson=${keysJson.take(200)}")
+        // Never log the payload, it contains the raw key material.
+        Log.d("FolsomJsBridge", "setVaultSharedKeys called: payload size=${keysJson.length}")
         runCatching {
             JSONObject(keysJson).let { json ->
                 json.keys().forEach { domain ->
