@@ -209,6 +209,11 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
                 }
                 return null
             }
+
+            // Tell parents such as ViewPager that horizontal drags on the map pan the map,
+            // so they do not take them for a page swipe.
+            override fun canScrollHorizontally(direction: Int): Boolean =
+                map?.uiSettings?.isScrollGesturesEnabled ?: true
         }
     }
 
