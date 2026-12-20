@@ -45,14 +45,14 @@ import java.util.Arrays;
 public class MessageHandler extends ServerMessageListener {
     private static final String TAG = "GmsWearMsgHandler";
     private final WearableImpl wearable;
-    private final String oldConfigNodeId;
+    private final String configName;
     private String peerNodeId;
 
     public MessageHandler(Context context, WearableImpl wearable, ConnectionConfiguration config) {
-        this(wearable, config, Build.MODEL, config.nodeId, SettingsContract.getSettings(context, SettingsContract.CheckIn.INSTANCE.getContentUri(context), new String[]{SettingsContract.CheckIn.ANDROID_ID}, cursor -> cursor.getLong(0)));
+        this(wearable, config, Build.MODEL, wearable.getLocalNodeId(), SettingsContract.getSettings(context, SettingsContract.CheckIn.INSTANCE.getContentUri(context), new String[]{SettingsContract.CheckIn.ANDROID_ID}, cursor -> cursor.getLong(0)));
     }
 
-    private MessageHandler(WearableImpl wearable, ConnectionConfiguration config, String name, String networkId, long androidId) {
+    MessageHandler(WearableImpl wearable, ConnectionConfiguration config, String name, String networkId, long androidId) {
         super(new Connect.Builder()
                 .name(name)
                 .id(wearable.getLocalNodeId())
@@ -62,14 +62,14 @@ public class MessageHandler extends ServerMessageListener {
                 .peerVersion(1)
                 .build());
         this.wearable = wearable;
-        this.oldConfigNodeId = config.nodeId;
+        this.configName = config.name;
     }
 
     @Override
     public void onConnect(Connect connect) {
         super.onConnect(connect);
         peerNodeId = connect.id;
-        wearable.onConnectReceived(getConnection(), oldConfigNodeId, connect);
+        wearable.onConnectReceived(getConnection(), configName, connect);
         try {
             getConnection().writeMessage(new RootMessage.Builder().syncStart(new SyncStart.Builder()
                     .receivedSeqId(-1L)
@@ -87,9 +87,7 @@ public class MessageHandler extends ServerMessageListener {
     @Override
     public void onDisconnected() {
         Connect connect = getRemoteConnect();
-        if (connect == null)
-            connect = new Connect.Builder().id(oldConfigNodeId).name("Wear device").build();
-        wearable.onDisconnectReceived(getConnection(), connect);
+        if (connect != null) wearable.onDisconnectReceived(getConnection(), connect);
         super.onDisconnected();
     }
 
@@ -140,8 +138,29 @@ public class MessageHandler extends ServerMessageListener {
     }
 
     @Override
+    public void onMessage(org.microg.wearable.WearableConnection connection, RootMessage message) {
+        if (message.rpcResponse != null) {
+            receiveRpcResponse(connection, message.rpcResponse);
+        } else {
+            super.onMessage(connection, message);
+        }
+    }
+
+    private void receiveRpcResponse(org.microg.wearable.WearableConnection connection, Request request) {
+        if (request.senderRequestId != null) {
+            wearable.receiveRpcResponse(connection, peerNodeId, request);
+        } else {
+            Log.w(TAG, "Incoming RPC request is not supported: " + request.path);
+        }
+    }
+
+    @Override
     public void onRpcRequest(Request rpcRequest) {
         Log.d(TAG, "onRpcRequest: " + rpcRequest);
+        if (rpcRequest.senderRequestId != null || Boolean.TRUE.equals(rpcRequest.expectsResponse)) {
+            receiveRpcResponse(getConnection(), rpcRequest);
+            return;
+        }
         if (TextUtils.isEmpty(rpcRequest.targetNodeId) || rpcRequest.targetNodeId.equals(wearable.getLocalNodeId())) {
             MessageEventParcelable messageEvent = new MessageEventParcelable();
             messageEvent.data = rpcRequest.rawData != null ? rpcRequest.rawData.toByteArray() : null;
@@ -175,6 +194,6 @@ public class MessageHandler extends ServerMessageListener {
 
     @Override
     public void onChannelRequest(Request channelRequest) {
-        Log.d(TAG, "onChannelRequest:" + channelRequest);
+        wearable.receiveChannel(getConnection(), peerNodeId, channelRequest);
     }
 }

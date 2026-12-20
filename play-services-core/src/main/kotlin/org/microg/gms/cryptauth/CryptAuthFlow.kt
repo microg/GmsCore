@@ -8,31 +8,21 @@ import android.util.Base64
 import android.util.Log
 import com.google.android.gms.BuildConfig
 import com.google.android.gms.common.Scopes
-import cryptauthv2.ApplicationSpecificMetadata
-import cryptauthv2.ClientAppMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import okio.ByteString.Companion.toByteString
-import org.json.JSONArray
-import org.json.JSONObject
 import org.microg.gms.auth.AuthConstants
 import org.microg.gms.auth.AuthManager
 import org.microg.gms.checkin.LastCheckinInfo
 import org.microg.gms.common.Constants
-import org.microg.gms.common.DeviceConfiguration
-import org.microg.gms.common.Utils
+import org.microg.gms.common.PackageUtils
 import org.microg.gms.gcm.GcmConstants
 import org.microg.gms.gcm.GcmDatabase
 import org.microg.gms.gcm.RegisterRequest
 import org.microg.gms.gcm.completeRegisterRequest
-import org.microg.gms.profile.Build
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
-import kotlin.math.roundToInt
 
 private const val TAG = "CryptAuthFlow"
 
@@ -47,53 +37,42 @@ private const val RSA_KEY_SIZE = 2048
 
 private const val AFTER_REQUEST_DELAY = 5000L
 
-suspend fun Context.sendDeviceScreenlockState(account: Account): Boolean = sendDeviceScreenlockState(account.name)
-
-suspend fun Context.sendDeviceScreenlockState(accountName: String): Boolean {
-
+suspend fun Context.sendDeviceScreenlockState(account: Account): Boolean = withContext(Dispatchers.IO) {
     // Ensure that device is checked in
-    val checkinInfo = LastCheckinInfo.read(this)
+    val checkinInfo = LastCheckinInfo.read(this@sendDeviceScreenlockState)
     if (checkinInfo.androidId == 0L) {
         Log.w(TAG, "Device is not checked in, as it doesn't have an Android ID. Cannot perform cryptauth flow.")
-        return false
+        return@withContext false
     }
 
     // Instance ID token for use in CryptAuth query
-    val instanceId = generateAppId()
+    val instanceId = EnrollmentStore(this@sendDeviceScreenlockState).use { store ->
+        store.instanceId ?: store.getOrCreateInstanceId(generateAppId())
+    }
     val instanceToken = registerForCryptAuth(checkinInfo, instanceId).getString(GcmConstants.EXTRA_REGISTRATION_ID)
     if (instanceToken == null) {
         Log.w(TAG, "No instance ID was gathered. Is GCM enabled, has there been a checkin?")
-        return false
+        return@withContext false
     }
 
-    // Auth token for use in CryptAuth query
-    val authToken = authenticateForCryptAuth(accountName)
-    if (authToken == null) {
-        Log.w(TAG, "Authentication failed. Cannot perform cryptauth flow.")
-        return false
-    }
-
-    val cryptAuthSyncKeysResult = cryptAuthSyncKeys(authToken, instanceId, instanceToken, checkinInfo.androidId)
-    if (cryptAuthSyncKeysResult == null
-        || !cryptAuthSyncKeysResult.has(CRYPTAUTH_FIELD_SESSION_ID)
-        || cryptAuthSyncKeysResult.get(CRYPTAUTH_FIELD_SESSION_ID) !is String
-    ) {
-        Log.w(TAG, "CryptAuth syncKeys failed. Cannot complete flow.")
-        return false
-    }
-
-    val session: String = cryptAuthSyncKeysResult.get(CRYPTAUTH_FIELD_SESSION_ID) as String
-    val cryptAuthEnrollKeysResult = cryptAuthEnrollKeys(authToken, session)
-
-    return if (cryptAuthEnrollKeysResult != null) {
-        /* Give Google server some time to process the new information.
-         * This leads to higher success rate compared to sending
-         * the next query immediately after this one. Tests show that it
-         * makes sense to wait multiple seconds.
-         */
+    try {
+        // Auth token for use in CryptAuth query
+        val authToken = authenticateForCryptAuth(account)
+        if (authToken == null) {
+            Log.w(TAG, "Authentication failed. Cannot perform cryptauth flow.")
+            return@withContext false
+        }
+        enrollCryptAuthKeys(authToken, account, instanceId, instanceToken, checkinInfo.androidId)
         delay(AFTER_REQUEST_DELAY)
         true
-    } else {
+    } catch (e: IOException) {
+        Log.w(TAG, "CryptAuth enrollment failed (${e.javaClass.simpleName})")
+        false
+    } catch (e: java.security.GeneralSecurityException) {
+        Log.w(TAG, "CryptAuth key operation failed (${e.javaClass.simpleName})")
+        false
+    } catch (e: org.json.JSONException) {
+        Log.w(TAG, "Unexpected CryptAuth response format")
         false
     }
 }
@@ -103,7 +82,7 @@ private suspend fun Context.registerForCryptAuth(checkinInfo: LastCheckinInfo, i
     database = GcmDatabase(this),
     request = RegisterRequest().build(this)
         .checkin(checkinInfo)
-        .app("com.google.android.gms", CERTIFICATE.lowercase(), BuildConfig.VERSION_CODE)
+        .app("com.google.android.gms", (PackageUtils.firstSignatureDigest(this, packageName) ?: throw IOException("Package signature is unavailable")).lowercase(), BuildConfig.VERSION_CODE)
         .sender(GCM_REGISTER_SENDER)
         .extraParam("subscription", GCM_REGISTER_SUBSCRIPTION)
         .extraParam("X-subscription", GCM_REGISTER_SUBSCRIPTION)
@@ -121,9 +100,10 @@ private suspend fun Context.registerForCryptAuth(checkinInfo: LastCheckinInfo, i
         .info(GCM_REGISTER_INFO)
 )
 
-private suspend fun Context.authenticateForCryptAuth(accountName: String): String? {
+private suspend fun Context.authenticateForCryptAuth(account: Account): String? {
     val cryptAuthServiceOauth2 = AuthConstants.SCOPE_OAUTH2 + Scopes.CRYPTAUTH
-    val authManager = AuthManager(this, accountName, Constants.GMS_PACKAGE_NAME, cryptAuthServiceOauth2)
+    val authManager = AuthManager(this, account.name, Constants.GMS_PACKAGE_NAME, cryptAuthServiceOauth2)
+    authManager.accountType = account.type
     return withContext(Dispatchers.IO) { authManager.requestAuth(false).auth }
 }
 

@@ -1,0 +1,14 @@
+/* SPDX-FileCopyrightText: 2026 microG Project Team
+ * SPDX-License-Identifier: Apache-2.0 */
+
+// Runtime authority: stock GmsCore 26.49.62 audp.java and ahrj.java.
+syntax = "proto3";
+
+package google.cryptauth.enrollment.v1;
+
+import "cryptauth/cryptauth_enrollment.proto";
+
+service Enrollment {
+  rpc SyncKeys(cryptauthv2.SyncKeysRequest) returns (cryptauthv2.SyncKeysResponse);
+  rpc EnrollKeys(cryptauthv2.EnrollKeysRequest) returns (cryptauthv2.EnrollKeysResponse);
+}

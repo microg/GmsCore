@@ -200,6 +200,7 @@
         android:allowBackup="true"
         android:forceQueryable="true"
         android:fullBackupOnly="true"
+        android:fullBackupContent="@xml/cryptauth_backup_rules"
         android:icon="@mipmap/ic_app"
         android:roundIcon="@mipmap/ic_app"
         android:label="${appLabel}"
@@ -452,23 +453,27 @@
 
         <!-- Wearable -->
 
+        <activity
+            android:name="com.google.android.gms.wearable.consent.TermsOfServiceActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <service android:name="org.microg.gms.wearable.WearableService">
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.BIND" />
             </intent-filter>
         </service>
 
-        <activity
-            android:name="com.google.android.gms.wearable.consent.TermsOfServiceActivity"
-            android:process=":ui"
-            android:configChanges="screenSize|orientation|keyboardHidden">
-            <intent-filter>
-                <action android:name="com.google.android.gms.wearable.TOS"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-            </intent-filter>
-        </activity>
-
         <!-- Auth -->
+
+        <receiver
+            android:name="org.microg.gms.cryptauth.EnrollmentAccountReceiver"
+            android:exported="false"
+            android:permission="android.permission.ACCOUNT_MANAGER">
+            <intent-filter>
+                <action android:name="android.accounts.action.ACCOUNT_REMOVED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name="org.microg.gms.auth.loginservice.GoogleLoginService"
@@ -1517,9 +1522,7 @@
                 <action android:name="com.google.android.gms.testsupport.service.START" />
                 <action android:name="com.google.android.gms.scheduler.ACTION_PROXY_SCHEDULE" />
                 <action android:name="com.google.android.gms.setup.auth.SecondDeviceAuth.START" />
-                <action android:name="com.google.android.gms.smartdevice.d2d.SourceDeviceService.START" />
                 <action android:name="com.google.android.gms.smartdevice.d2d.TargetDeviceService.START" />
-                <action android:name="com.google.android.gms.smartdevice.directtransfer.SourceDirectTransferService.START" />
                 <action android:name="com.google.android.gms.smartdevice.directtransfer.TargetDirectTransferService.START" />
                 <action android:name="com.google.android.gms.smartdevice.postsetup.PostSetupService.START" />
                 <action android:name="com.google.android.gms.smartdevice.setup.accounts.AccountsService.START" />
@@ -1563,6 +1566,16 @@
                     tools:ignore="WearableBindListener" />
             </intent-filter>
         </service>
+        <service android:name="org.microg.gms.smartdevice.SourceDeviceService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.smartdevice.d2d.SourceDeviceService.START" />
+                <action android:name="com.google.android.gms.smartdevice.directtransfer.SourceDirectTransferService.START" />
+            </intent-filter>
+        </service>
+        <activity android:name="org.microg.gms.smartdevice.SourceTransferActivity"
+            android:process=":wear_transfer" android:exported="false" />
+        <!-- Companion SDKs start this by explicit component and wait for its result during watch setup. -->
+        <activity android:name="com.google.android.gms.wearable.playsetup.ui.AppInstallActivity" android:exported="true" />
     </application>
 
 </manifest>

@@ -22,5 +22,16 @@ import org.microg.safeparcel.SafeParceled;
 public class GetCloudSyncOptInOutDoneResponse extends AutoSafeParcelable {
     @SafeParceled(1)
     private int versionCode = 1;
+    @SafeParceled(2)
+    public int statusCode;
+    @SafeParceled(3)
+    public boolean optInOrOutDone;
+
+    private GetCloudSyncOptInOutDoneResponse() {}
+
+    public GetCloudSyncOptInOutDoneResponse(int statusCode, boolean optInOrOutDone) {
+        this.statusCode = statusCode;
+        this.optInOrOutDone = optInOrOutDone;
+    }
     public static final Creator<GetCloudSyncOptInOutDoneResponse> CREATOR = new AutoCreator<GetCloudSyncOptInOutDoneResponse>(GetCloudSyncOptInOutDoneResponse.class);
 }

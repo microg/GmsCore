@@ -137,6 +137,8 @@ message SyncKeysResponse {
     // The newly created key should require user verification when using the
     // key.
     bool user_verification_required = 8;
+    // Stock ivno.j -> ahrd.a: KeyGenParameterSpec authentication validity seconds.
+    int32 user_authentication_validity_duration_seconds = 9;
   }
   // Per key sync response.
   repeated SyncSingleKeyResponse sync_single_key_responses = 3;
