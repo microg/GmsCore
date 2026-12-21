@@ -48,10 +48,12 @@ private val SENSITIVE_DOMAINS = setOf(
     "users/me/securitydomains/passwords",
     "users/me/securitydomains/gpm_passkeys",
     "users/me/securitydomains/chrome_signin",
+    "users/me/securitydomains/finder_hw",
     "on_device_location_history",
     "passwords",
     "gpm_passkeys",
-    "chrome_signin"
+    "chrome_signin",
+    "finder_hw"
 )
 
 private object StoredStatus {

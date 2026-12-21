@@ -1,0 +1,34 @@
+/*
+ * SPDX-FileCopyrightText: 2026 microG Project Team
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+syntax = "proto2";
+
+package google.internal.spot.v1;
+
+option java_package = "org.microg.gms.findmydevice.spot.api";
+
+// Wire format observed on the Find Hub (Spot) backend. Field numbers and types are
+// only declared where we rely on them; everything else is kept as unknown fields.
+// None of this is documented by Google, verify against real responses before relying on it.
+
+message GetEidInfoForE2eeDevicesRequest {
+  // -1 requests the latest owner key version.
+  optional int32 ownerKeyVersion = 1;
+  optional bool hasOwnerKeyVersion = 2;
+}
+
+message EncryptedOwnerKeyAndMetadata {
+  // AES-GCM encrypted with the "finder_hw" security domain shared key, 12 byte IV prefix.
+  optional bytes encryptedOwnerKey = 1;
+  optional int32 ownerKeyVersion = 2;
+}
+
+message GetEidInfoForE2eeDevicesResponse {
+  optional EncryptedOwnerKeyAndMetadata encryptedOwnerKeyAndMetadata = 4;
+}
+
+service SpotService {
+  rpc GetEidInfoForE2eeDevices(GetEidInfoForE2eeDevicesRequest) returns (GetEidInfoForE2eeDevicesResponse);
+}

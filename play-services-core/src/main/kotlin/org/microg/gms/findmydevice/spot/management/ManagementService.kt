@@ -10,6 +10,8 @@ import android.os.Parcel
 import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
 import com.google.android.gms.common.internal.ConnectionInfo
 import com.google.android.gms.common.internal.GetServiceRequest
@@ -22,17 +24,22 @@ import com.google.android.gms.findmydevice.spot.GetFindMyDeviceSettingsRequest
 import com.google.android.gms.findmydevice.spot.GetFindMyDeviceSettingsResponse
 import com.google.android.gms.findmydevice.spot.GetKeychainLockScreenKnowledgeFactorSupportRequest
 import com.google.android.gms.findmydevice.spot.GetOwnerKeyRequest
+import com.google.android.gms.findmydevice.spot.GetOwnerKeyResponse
 import com.google.android.gms.findmydevice.spot.ImportGivenOwnerKeyRequest
 import com.google.android.gms.findmydevice.spot.ImportRequiredOwnerKeysRequest
 import com.google.android.gms.findmydevice.spot.SetOwnerKeyRequest
 import com.google.android.gms.findmydevice.spot.SyncOwnerKeyRequest
 import com.google.android.gms.findmydevice.spot.internal.ISpotManagementCallbacks
 import com.google.android.gms.findmydevice.spot.internal.ISpotManagementService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.microg.gms.BaseService
 import org.microg.gms.auth.AuthPrefs
 import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
 import org.microg.gms.findmydevice.FEATURES
+import org.microg.gms.findmydevice.spot.OwnerKeyRepository
+import org.microg.gms.findmydevice.spot.OwnerKeyResult
 import org.microg.gms.utils.warnOnTransactionIssues
 
 private const val TAG = "ManagementService"
@@ -51,7 +58,32 @@ class ManagementService : BaseService(TAG, GmsService.FIND_MY_DEVICE_SPOT) {
 class SpotManagementServiceImpl(val packageName: String, val context: Context, override val lifecycle: Lifecycle) : ISpotManagementService.Stub(), LifecycleOwner {
 
     override fun getOwnerKey(callbacks: ISpotManagementCallbacks?, request: GetOwnerKeyRequest?) {
-        Log.d(TAG, "Unimplement getOwnerKey: $request")
+        Log.d(TAG, "getOwnerKey: $request")
+        if (callbacks == null) return
+        val accountName = request?.account?.name
+        if (accountName.isNullOrEmpty()) {
+            callbacks.onGetOwnerKey(Status(CommonStatusCodes.DEVELOPER_ERROR), GetOwnerKeyResponse())
+            return
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = try {
+                OwnerKeyRepository.getInstance(context).getOwnerKey(accountName)
+            } catch (e: Exception) {
+                Log.w(TAG, "getOwnerKey failed", e)
+                OwnerKeyResult.Failure(e.javaClass.simpleName)
+            }
+            runCatching {
+                when (result) {
+                    // keyType carries the owner key version, the meaning of this field is not confirmed yet.
+                    is OwnerKeyResult.Success -> callbacks.onGetOwnerKey(Status.SUCCESS, GetOwnerKeyResponse(result.keyVersion, result.key))
+                    is OwnerKeyResult.NeedsUserAction -> callbacks.onGetOwnerKey(result.status, GetOwnerKeyResponse())
+                    is OwnerKeyResult.Failure -> {
+                        Log.w(TAG, "getOwnerKey: ${result.reason}")
+                        callbacks.onGetOwnerKey(Status(CommonStatusCodes.INTERNAL_ERROR, result.reason), GetOwnerKeyResponse())
+                    }
+                }
+            }.onFailure { Log.w(TAG, "getOwnerKey: callback failed", it) }
+        }
     }
 
     override fun setOwnerKey(callbacks: ISpotManagementCallbacks?, request: SetOwnerKeyRequest?) {
@@ -84,6 +116,8 @@ class SpotManagementServiceImpl(val packageName: String, val context: Context, o
         callbacks?.onGetFindMyDeviceSettings(Status.SUCCESS, GetFindMyDeviceSettingsResponse().apply {
             isFmdEnable = AuthPrefs.allowedFindDevices(context)
             deviceStatus = 1
+            // Only reflects a key already fetched by getOwnerKey, the request has no account to look up.
+            hasOwnerKey = OwnerKeyRepository.getInstance(context).hasCachedOwnerKey()
         })
     }
 
