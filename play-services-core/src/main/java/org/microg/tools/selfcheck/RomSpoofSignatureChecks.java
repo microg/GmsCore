@@ -22,12 +22,15 @@ import android.content.pm.PackageManager;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.gms.BuildConfig;
 import com.google.android.gms.R;
 
 import org.microg.gms.common.Constants;
 import org.microg.gms.common.PackageUtils;
+import org.microg.signature.fake.SystemQueryLog;
 
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
+import static android.os.Build.VERSION.SDK_INT;
 import static org.microg.gms.common.Constants.GMS_PACKAGE_SIGNATURE_SHA1;
 import static org.microg.tools.selfcheck.SelfCheckGroup.Result.Negative;
 import static org.microg.tools.selfcheck.SelfCheckGroup.Result.Positive;
@@ -44,7 +47,26 @@ public class RomSpoofSignatureChecks implements SelfCheckGroup {
 
     @Override
     public void doChecks(Context context, ResultCollector collector) {
-        addSystemSpoofsSignature(context, collector);
+        boolean spoofsSignature = addSystemSpoofsSignature(context, collector);
+        addSystemQueriesHuaweiSignatureService(context, collector, spoofsSignature);
+    }
+
+    private void addSystemQueriesHuaweiSignatureService(Context context, ResultCollector collector, boolean spoofsSignature) {
+        if (SDK_INT < 24 || !"huawei".equals(BuildConfig.FLAVOR_target)) return;
+        boolean queried = SystemQueryLog.wasQueriedSinceBoot(context);
+        if (!queried && spoofsSignature) {
+            collector.addResult(
+                    context.getString(R.string.self_check_name_huawei_signature_service),
+                    Unknown,
+                    context.getString(R.string.self_check_resolution_huawei_signature_service_not_recorded)
+            );
+            return;
+        }
+        collector.addResult(
+                context.getString(R.string.self_check_name_huawei_signature_service),
+                queried ? Positive : Negative,
+                context.getString(R.string.self_check_resolution_huawei_signature_service)
+        );
     }
 
     private boolean addSystemSpoofsSignature(Context context, ResultCollector collector) {
