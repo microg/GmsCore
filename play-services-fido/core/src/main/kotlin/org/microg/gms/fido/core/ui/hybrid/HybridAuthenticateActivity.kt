@@ -226,12 +226,14 @@ class HybridAuthenticateActivity : AppCompatActivity() {
         return AuthenticatorGetInfoResponse(
             versions = arrayListOf("FIDO_2_0", "FIDO_2_1"),
             aaguid = ByteArray(16),
+            extensions = listOf("prf"),
             options = AuthenticatorGetInfoResponse.Companion.Options(
                 residentKey = true,
                 userPresence = true,
                 userVerification = true,
-                platformDevice = true
-            )
+                platformDevice = false
+            ),
+            transports = HybridAuthenticatorController.getSupportedTransports(this)
         )
     }
 

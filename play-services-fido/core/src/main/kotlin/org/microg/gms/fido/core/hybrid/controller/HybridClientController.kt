@@ -13,6 +13,8 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import com.google.android.gms.fido.fido2.api.common.ErrorCode
+import com.upokecenter.cbor.CBORObject
+import com.upokecenter.cbor.CBORType
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.microg.gms.fido.core.RequestHandlingException
 import org.microg.gms.fido.core.hybrid.HandshakePhase
@@ -27,6 +29,7 @@ import org.microg.gms.fido.core.hybrid.tunnel.TunnelWebsocket
 import org.microg.gms.fido.core.hybrid.utils.CryptoHelper
 import org.microg.gms.fido.core.hybrid.utils.NoiseCrypter
 import org.microg.gms.fido.core.hybrid.utils.NoiseHandshakeState
+import org.microg.gms.fido.core.protocol.msgs.AuthenticatorGetInfoResponse
 import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
 import java.util.concurrent.atomic.AtomicBoolean
@@ -48,6 +51,10 @@ class HybridClientController(context: Context, val staticKey: Pair<ECPublicKey, 
     private var postHandshakeDone = false
     private val firstSend = AtomicBoolean(false)
 
+    @Volatile
+    var authenticatorInfo: AuthenticatorGetInfoResponse? = null
+        private set
+
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     fun release() {
         runCatching { scan?.stopScanning() }.onFailure {
@@ -65,6 +72,7 @@ class HybridClientController(context: Context, val staticKey: Pair<ECPublicKey, 
     suspend fun startClientTunnel(
         eid: ByteArray, seed: ByteArray, frameBuilder: () -> ByteArray?
     ) = suspendCancellableCoroutine { cont ->
+        authenticatorInfo = null
         transport = ClientTunnelTransport(eid, seed, object : TunnelCallback {
             override fun onSocketConnect(websocket: TunnelWebsocket?, bytes: ByteArray) {
                 runCatching { sendNoiseHello(websocket, bytes) }.onFailure { if (!cont.isCompleted) cont.tryResumeWithError(it) }
@@ -148,7 +156,7 @@ class HybridClientController(context: Context, val staticKey: Pair<ECPublicKey, 
 
         return when (type) {
             0x01 -> handleSuccessFrame(payload)
-            in 0xA0..0xBF -> handlePostHandshakeFrame(ws, plainFrame)
+            in 0xA0..0xBF -> handlePostHandshakeFrame(ws, plain, plainFrame)
             else -> error("Unexpected frame: 0x${type.toString(16)}")
         }
     }
@@ -158,9 +166,17 @@ class HybridClientController(context: Context, val staticKey: Pair<ECPublicKey, 
         return if (first in listOf(0x01, 0x02)) b.drop(1).toByteArray() else b
     }
 
-    private fun handlePostHandshakeFrame(ws: TunnelWebsocket?, frame: ByteArray?): ByteArray? {
+    private fun handlePostHandshakeFrame(ws: TunnelWebsocket?, postHandshakePayload: ByteArray, frame: ByteArray?): ByteArray? {
         if (!postHandshakeDone) {
             postHandshakeDone = true
+            runCatching {
+                parsePostHandshakeGetInfo(postHandshakePayload)
+            }.onSuccess { info ->
+                authenticatorInfo = info
+                Log.d(TAG, "Parsed post-handshake getInfo: $info")
+            }.onFailure {
+                Log.w(TAG, "Failed to parse post-handshake getInfo", it)
+            }
             trySendEncrypted(ws, frame ?: error("Frame null"))
         }
         return null
@@ -179,5 +195,27 @@ class HybridClientController(context: Context, val staticKey: Pair<ECPublicKey, 
         }, onScanFailed = { cont.tryResumeWithError(it) })
         scan!!.startScanning()
         cont.invokeOnCancellation { runCatching { scan?.stopScanning() } }
+    }
+
+    companion object {
+        internal fun parsePostHandshakeGetInfo(data: ByteArray): AuthenticatorGetInfoResponse? {
+            if (data.isEmpty()) return null
+            val postHandshake = CBORObject.DecodeFromBytes(data)
+            if (postHandshake.type != CBORType.Map) return null
+            val getInfoEntry = postHandshake[1] ?: return null
+            val getInfoCbor = when (getInfoEntry.type) {
+                CBORType.ByteString -> {
+                    val bytes = getInfoEntry.GetByteString()
+                    if (bytes.isEmpty()) return null
+                    val payload = if (bytes[0] == 0x00.toByte()) bytes.copyOfRange(1, bytes.size) else bytes
+                    if (payload.isEmpty()) return null
+                    CBORObject.DecodeFromBytes(payload)
+                }
+                CBORType.Map -> getInfoEntry
+                else -> return null
+            }
+            if (getInfoCbor.type != CBORType.Map) return null
+            return AuthenticatorGetInfoResponse.decodeFromCbor(getInfoCbor)
+        }
     }
 }

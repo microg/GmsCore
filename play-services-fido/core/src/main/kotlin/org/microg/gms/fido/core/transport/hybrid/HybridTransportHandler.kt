@@ -93,7 +93,7 @@ class HybridTransportHandler(private val context: Context, callback: TransportHa
                 request.let { byteArrayOf(0x01, it.commandByte) + it.encodeParameters() }
             }
 
-            return parseResponse(options, tunnelResp, clientData)
+            return parseResponse(options, tunnelResp, clientData, hybridClientController.authenticatorInfo?.transports)
         } catch (e: Throwable) {
             Log.w(TAG, "startHybrid error", e)
             throw e
@@ -102,7 +102,12 @@ class HybridTransportHandler(private val context: Context, callback: TransportHa
         }
     }
 
-    private fun parseResponse(options: RequestOptions, data: ByteArray, clientData: ByteArray): AuthenticatorResponseWithUser<*> {
+    private fun parseResponse(
+        options: RequestOptions,
+        data: ByteArray,
+        clientData: ByteArray,
+        remoteTransports: List<String>? = null
+    ): AuthenticatorResponseWithUser<*> {
         if (data.isEmpty()) error("Empty CTAP data")
 
         val status = data[0].toInt() and 0xFF
@@ -119,7 +124,7 @@ class HybridTransportHandler(private val context: Context, callback: TransportHa
                         credentialId ?: ByteArray(0),
                         clientData,
                         AnyAttestationObject(result.authData, result.fmt, result.attStmt).encode(),
-                        arrayOf("cable", "internal")
+                        resolveTransports(remoteTransports)
                     ),
                     options.registerOptions.user
                 )
@@ -137,6 +142,18 @@ class HybridTransportHandler(private val context: Context, callback: TransportHa
                     result.user
                 )
             }
+        }
+    }
+
+    companion object {
+        internal fun resolveTransports(remoteTransports: List<String>?): Array<String> {
+            val resolved = remoteTransports
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.map { if (it == "cable") "hybrid" else it }
+                ?.distinct()
+                .orEmpty()
+            return if (resolved.isNotEmpty()) resolved.toTypedArray() else arrayOf("hybrid")
         }
     }
 }
