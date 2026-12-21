@@ -16,7 +16,13 @@
 
 package org.microg.gms.wearable;
 
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.IntentFilter;
 import android.os.RemoteException;
+import android.util.Log;
+
+import androidx.core.content.ContextCompat;
 
 import com.google.android.gms.common.Feature;
 import com.google.android.gms.common.api.CommonStatusCodes;
@@ -66,10 +72,16 @@ public class WearableService extends BaseService {
             new Feature("wear_notify_channel_flushed", 1L)
     };
 
+    private static volatile WearableImpl activeInstance;
     private WearableImpl wearable;
+    private WearableBluetoothReceiver bluetoothReceiver;
 
     public WearableService() {
         super("GmsWearSvc", GmsService.WEAR);
+    }
+
+    public static WearableImpl getActiveWearable() {
+        return activeInstance;
     }
 
     @Override
@@ -78,19 +90,49 @@ public class WearableService extends BaseService {
         ConfigurationDatabaseHelper configurationDatabaseHelper = new ConfigurationDatabaseHelper(getApplicationContext());
         NodeDatabaseHelper nodeDatabaseHelper = new NodeDatabaseHelper(getApplicationContext());
         wearable = new WearableImpl(getApplicationContext(), nodeDatabaseHelper, configurationDatabaseHelper);
+        activeInstance = wearable;
+        bluetoothReceiver = new WearableBluetoothReceiver();
+        IntentFilter btFilter = new IntentFilter();
+        btFilter.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+        btFilter.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+        ContextCompat.registerReceiver(this, bluetoothReceiver, btFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
+        wearable.startSavedConnections();
     }
 
     @Override
     public void onDestroy() {
+        if (bluetoothReceiver != null) {
+            try {
+                unregisterReceiver(bluetoothReceiver);
+            } catch (IllegalArgumentException e) {
+                Log.w("GmsWearSvc", "Bluetooth receiver was not registered", e);
+            }
+            bluetoothReceiver = null;
+        }
+        if (activeInstance == wearable) {
+            activeInstance = null;
+        }
+        if (wearable != null) {
+            wearable.stop();
+        }
         super.onDestroy();
-        wearable.stop();
     }
 
     @Override
     public void handleServiceRequest(IGmsCallbacks callback, GetServiceRequest request, GmsService service) throws RemoteException {
-        PackageUtils.getAndCheckCallingPackage(this, request.packageName);
+        String callingPackage = PackageUtils.getAndCheckCallingPackage(this, request != null ? request.packageName : null);
+        if (callingPackage == null && request != null) {
+            callingPackage = request.packageName;
+        }
+        if (callingPackage == null) {
+            callingPackage = getPackageName();
+        }
         ConnectionInfo connectionInfo = new ConnectionInfo();
         connectionInfo.features = FEATURES;
-        callback.onPostInitCompleteWithConnectionInfo(CommonStatusCodes.SUCCESS, new WearableServiceImpl(this, wearable, request.packageName), connectionInfo);
+        callback.onPostInitCompleteWithConnectionInfo(
+                CommonStatusCodes.SUCCESS,
+                new WearableServiceImpl(this, wearable, callingPackage),
+                connectionInfo
+        );
     }
 }

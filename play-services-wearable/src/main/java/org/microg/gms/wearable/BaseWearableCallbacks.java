@@ -25,6 +25,7 @@ import com.google.android.gms.wearable.internal.AddLocalCapabilityResponse;
 import com.google.android.gms.wearable.internal.ChannelReceiveFileResponse;
 import com.google.android.gms.wearable.internal.ChannelSendFileResponse;
 import com.google.android.gms.wearable.internal.CloseChannelResponse;
+import com.google.android.gms.wearable.internal.ConsentResponse;
 import com.google.android.gms.wearable.internal.DeleteDataItemsResponse;
 import com.google.android.gms.wearable.internal.GetAllCapabilitiesResponse;
 import com.google.android.gms.wearable.internal.GetCapabilityResponse;
@@ -33,16 +34,19 @@ import com.google.android.gms.wearable.internal.GetChannelOutputStreamResponse;
 import com.google.android.gms.wearable.internal.GetCloudSyncOptInOutDoneResponse;
 import com.google.android.gms.wearable.internal.GetCloudSyncOptInStatusResponse;
 import com.google.android.gms.wearable.internal.GetCloudSyncSettingResponse;
+import com.google.android.gms.wearable.internal.GetCompanionPackageForNodeResponse;
 import com.google.android.gms.wearable.internal.GetConfigResponse;
 import com.google.android.gms.wearable.internal.GetConfigsResponse;
 import com.google.android.gms.wearable.internal.GetConnectedNodesResponse;
 import com.google.android.gms.wearable.internal.GetDataItemResponse;
 import com.google.android.gms.wearable.internal.GetFdForAssetResponse;
 import com.google.android.gms.wearable.internal.GetLocalNodeResponse;
+import com.google.android.gms.wearable.internal.GetNodeIdResponse;
 import com.google.android.gms.wearable.internal.IWearableCallbacks;
 import com.google.android.gms.wearable.internal.OpenChannelResponse;
 import com.google.android.gms.wearable.internal.PutDataResponse;
 import com.google.android.gms.wearable.internal.RemoveLocalCapabilityResponse;
+import com.google.android.gms.wearable.internal.RpcResponse;
 import com.google.android.gms.wearable.internal.SendMessageResponse;
 import com.google.android.gms.wearable.internal.StorageInfoResponse;
 
@@ -196,6 +200,25 @@ public class BaseWearableCallbacks extends IWearableCallbacks.Stub {
     @Override
     public void onGetCloudSyncOptInStatusResponse(GetCloudSyncOptInStatusResponse response) throws RemoteException {
         Log.d(TAG, "unimplemented Method: onGetCloudSyncOptInStatusResponse");
+    }
 
+    @Override
+    public void onRpcResponse(RpcResponse response) throws RemoteException {
+        Log.d(TAG, "unimplemented Method: onRpcResponse");
+    }
+
+    @Override
+    public void onGetCompanionPackageForNodeResponse(GetCompanionPackageForNodeResponse response) throws RemoteException {
+        Log.d(TAG, "unimplemented Method: onGetCompanionPackageForNodeResponse");
+    }
+
+    @Override
+    public void onConsentResponse(ConsentResponse response) throws RemoteException {
+        Log.d(TAG, "unimplemented Method: onConsentResponse");
+    }
+
+    @Override
+    public void onGetNodeIdResponse(GetNodeIdResponse response) throws RemoteException {
+        Log.d(TAG, "unimplemented Method: onGetNodeIdResponse");
     }
 }

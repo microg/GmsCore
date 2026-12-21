@@ -142,11 +142,17 @@ public class DataItemRecord {
         if (cursor.getString(11) != null) {
             record.dataItem.addAsset(cursor.getString(11), Asset.createFromRef(cursor.getString(12)));
             while (cursor.moveToNext()) {
-                if (cursor.getLong(5) == record.seqId) {
-                    record.dataItem.addAsset(cursor.getString(11), Asset.createFromRef(cursor.getString(12)));
+                if (cursor.getLong(5) == record.seqId
+                        && record.dataItem.host.equals(cursor.getString(3))
+                        && record.dataItem.path.equals(cursor.getString(4))) {
+                    if (cursor.getString(11) != null) {
+                        record.dataItem.addAsset(cursor.getString(11), Asset.createFromRef(cursor.getString(12)));
+                    }
+                } else {
+                    cursor.moveToPrevious();
+                    break;
                 }
             }
-            cursor.moveToPrevious();
         }
         return record;
     }

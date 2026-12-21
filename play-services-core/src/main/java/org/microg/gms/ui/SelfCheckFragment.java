@@ -47,6 +47,7 @@ import java.util.Objects;
 import static android.Manifest.permission.ACCESS_BACKGROUND_LOCATION;
 import static android.Manifest.permission.ACCESS_COARSE_LOCATION;
 import static android.Manifest.permission.ACCESS_FINE_LOCATION;
+import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.GET_ACCOUNTS;
 import static android.Manifest.permission.POST_NOTIFICATIONS;
 import static android.Manifest.permission.READ_EXTERNAL_STORAGE;
@@ -73,6 +74,9 @@ public class SelfCheckFragment extends AbstractSelfCheckFragment {
             permissions.add(READ_EXTERNAL_STORAGE);
             permissions.add(WRITE_EXTERNAL_STORAGE);
             permissions.add(GET_ACCOUNTS);
+            if (SDK_INT >= 31) {
+                permissions.add(BLUETOOTH_CONNECT);
+            }
             if (SDK_INT >= 33) {
                 permissions.add(POST_NOTIFICATIONS);
             }

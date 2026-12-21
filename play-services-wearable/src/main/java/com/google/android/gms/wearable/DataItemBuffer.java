@@ -16,31 +16,78 @@
 
 package com.google.android.gms.wearable;
 
+import android.net.Uri;
+
 import com.google.android.gms.common.api.Result;
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.common.data.AbstractDataBuffer;
-import com.google.android.gms.common.data.DataBuffer;
 import com.google.android.gms.common.data.DataHolder;
+import com.google.android.gms.wearable.internal.DataItemAssetParcelable;
+import com.google.android.gms.wearable.internal.DataItemParcelable;
 
 import org.microg.gms.common.PublicApi;
 
+import java.util.HashMap;
+import java.util.Map;
+
 @PublicApi
 public class DataItemBuffer extends AbstractDataBuffer<DataItem> implements Result {
-    private Status status;
+    private final Status status;
 
     @PublicApi(exclude = true)
     public DataItemBuffer(DataHolder dataHolder) {
         super(dataHolder);
-        status = new Status(dataHolder.getStatusCode());
+        this.status = new Status(dataHolder != null ? dataHolder.getStatusCode() : 8);
     }
 
     @Override
     public DataItem get(int position) {
-        return null;
+        if (dataHolder == null || position < 0 || position >= dataHolder.getCount()) {
+            return null;
+        }
+        int windowIndex = dataHolder.getWindowIndex(position);
+        String rawPath = dataHolder.getString("path", position, windowIndex);
+        Uri uri;
+        if (rawPath != null && rawPath.startsWith("wear:")) {
+            uri = Uri.parse(rawPath);
+        } else {
+            String host = null;
+            try {
+                host = dataHolder.getString("host", position, windowIndex);
+            } catch (Exception ignored) {
+            }
+            Uri.Builder builder = new Uri.Builder().scheme("wear");
+            if (host != null && !host.isEmpty()) {
+                builder.authority(host);
+            }
+            if (rawPath != null) {
+                builder.path(rawPath);
+            }
+            uri = builder.build();
+        }
+        Map<String, DataItemAssetParcelable> assets = new HashMap<>();
+        try {
+            if (!dataHolder.hasNull("asset_key", position, windowIndex) && !dataHolder.hasNull("asset_id", position, windowIndex)) {
+                String key = dataHolder.getString("asset_key", position, windowIndex);
+                String id = dataHolder.getString("asset_id", position, windowIndex);
+                if (key != null && id != null) {
+                    assets.put(key, new DataItemAssetParcelable(id, key));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        DataItemParcelable parcelable = new DataItemParcelable(uri, assets);
+        try {
+            if (!dataHolder.hasNull("data", position, windowIndex)) {
+                parcelable.data = dataHolder.getByteArray("data", position, windowIndex);
+            }
+        } catch (Exception ignored) {
+        }
+        return parcelable;
     }
 
     @Override
     public Status getStatus() {
-        return null;
+        return status;
     }
 }
