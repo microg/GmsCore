@@ -297,7 +297,7 @@ class MainActivity : AppCompatActivity() {
         addJavascriptInterface(OcPlayProtectBridge(this), OcPlayProtectBridge.NAME)
         addJavascriptInterface(OcTrustAgentBridge(this), OcTrustAgentBridge.NAME)
         addJavascriptInterface(OcPermissionsBridge(this), OcPermissionsBridge.NAME)
-        addJavascriptInterface(OcFido2Bridge(this), OcFido2Bridge.NAME)
+        addJavascriptInterface(OcFido2Bridge(this@MainActivity, this), OcFido2Bridge.NAME)
         addJavascriptInterface(OcClientInfoBridge(), OcClientInfoBridge.NAME)
         addJavascriptInterface(OcTelephonyBridge(), OcTelephonyBridge.NAME)
         addJavascriptInterface(OcUdcBridge(this), OcUdcBridge.NAME)
