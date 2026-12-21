@@ -69,6 +69,10 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
         return getDataItemsForDataHolderByHostAndPath(packageName, signatureDigest, null, null);
     }
 
+    private static String escapeLike(String s) {
+        return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
     public synchronized Cursor getDataItemsForDataHolderByHostAndPath(String packageName, String signatureDigest, String host, String path) {
         String[] params;
         String selection;
@@ -76,19 +80,33 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
             params = new String[]{packageName, signatureDigest};
             selection = "packageName = ? AND signatureDigest = ?";
         } else if (TextUtils.isEmpty(host)) {
-            if (path.endsWith("/")) path = path + "%";
-            path = path.replace("*", "%");
+            boolean prefix = path.endsWith("/");
+            path = escapeLike(path).replace("*", "%");
+            if (prefix) path = path + "%";
             params = new String[]{packageName, signatureDigest, path};
-            selection = "packageName = ? AND signatureDigest = ? AND path LIKE ?";
+            selection = "packageName = ? AND signatureDigest = ? AND path LIKE ? ESCAPE '\\'";
         } else {
-            if (path.endsWith("/")) path = path + "%";
-            path = path.replace("*", "%");
-            host = host.replace("*", "%");
+            boolean prefix = path.endsWith("/");
+            path = escapeLike(path).replace("*", "%");
+            if (prefix) path = path + "%";
+            host = escapeLike(host).replace("*", "%");
             params = new String[]{packageName, signatureDigest, host, path};
-            selection = "packageName = ? AND signatureDigest = ? AND host = ? AND path LIKE ?";
+            selection = "packageName = ? AND signatureDigest = ? AND host = ? AND path LIKE ? ESCAPE '\\'";
         }
         selection += " AND deleted=0 AND assetsPresent !=0";
         return getReadableDatabase().rawQuery("SELECT host AS host,path AS path,data AS data,\'\' AS tags,assetname AS asset_key,assets_digest AS asset_id FROM dataItemsAndAssets WHERE " + selection, params);
+    }
+
+    public synchronized Cursor getCapabilityDataItemsForHolder(String packageName, String signatureDigest, String pathPrefix) {
+        String like = escapeLike(pathPrefix).replace("*", "%");
+        if (pathPrefix.endsWith("/")) like = like + "%";
+        String selection = "packageName = ? AND signatureDigest = ? AND path LIKE ? ESCAPE '\\' AND deleted=0";
+        return getReadableDatabase().rawQuery("SELECT host AS host,path AS path,data AS data,\'\' AS tags,assetname AS asset_key,assets_digest AS asset_id FROM dataItemsAndAssets WHERE " + selection, new String[]{packageName, signatureDigest, like});
+    }
+
+    public synchronized Cursor getCapabilityDataItemForHolder(String packageName, String signatureDigest, String path) {
+        String selection = "packageName = ? AND signatureDigest = ? AND path = ? AND deleted=0";
+        return getReadableDatabase().rawQuery("SELECT host AS host,path AS path,data AS data,\'\' AS tags,assetname AS asset_key,assets_digest AS asset_id FROM dataItemsAndAssets WHERE " + selection, new String[]{packageName, signatureDigest, path});
     }
 
     public synchronized Cursor getDataItemsByHostAndPath(String packageName, String signatureDigest, String host, String path) {
