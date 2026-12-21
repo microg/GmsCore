@@ -102,6 +102,15 @@
         </service>
 
         <service
+            android:name="com.android.vending.licensing.BackgroundLicensingService"
+            android:permission="com.android.vending.CHECK_LICENSE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.android.vending.licensing.IBackgroundLicensingService" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name="com.google.android.finsky.externalreferrer.GetInstallReferrerService"
             android:exported="true">
             <intent-filter>
