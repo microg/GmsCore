@@ -179,12 +179,12 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         }
     }
 
-    private fun getPreferredAccount(extraParams: Bundle?): Account {
+    private fun getPreferredAccount(packageName: String, extraParams: Bundle?): Account {
         val name = extraParams?.getString("accountName")
         name?.let {
             extraParams.remove("accountName")
         }
-        return getGoogleAccount(context, name)
+        return getGoogleAccount(context, name, packageName)
             ?: throw RuntimeException("No Google account found.")
     }
 
@@ -341,7 +341,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         }
 
         val account = try {
-            getPreferredAccount(extraParams)
+            getPreferredAccount(packageName, extraParams)
         } catch (e: RuntimeException) {
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, e.message)
         }
@@ -379,10 +379,11 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Billing is disabled")
         }
         val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)
+            ?: return resultBundle(BillingResponseCode.DEVELOPER_ERROR, "Unable to determine the calling package.")
         extraParams?.size()
         Log.d(TAG, "getPurchaseHistory(apiVersion=$apiVersion, packageName=$packageName, type=$type, continuationToken=$continuationToken, extraParams=$extraParams)")
         val account = try {
-            getPreferredAccount(extraParams)
+            getPreferredAccount(packageName, extraParams)
         } catch (e: RuntimeException) {
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, e.message)
         }
@@ -394,7 +395,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         )
         val coreResult = try {
             val deferred = CoroutineScope(Dispatchers.IO).async {
-                createIAPCore(context, account, packageName!!).getPurchaseHistory(params)
+                createIAPCore(context, account, packageName).getPurchaseHistory(params)
             }
             runBlocking {
                 deferred.await()
@@ -457,7 +458,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             return resultBundle(BillingResponseCode.DEVELOPER_ERROR, "Parameter check error.")
         }
         val account = try {
-            getPreferredAccount(extraParams)
+            getPreferredAccount(packageName, extraParams)
         } catch (e: RuntimeException) {
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, e.message)
         }
@@ -496,7 +497,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         extraParams?.size()
         Log.d(TAG, "consumePurchaseExtraParams(apiVersion=$apiVersion, packageName=$packageName, purchaseToken=$purchaseToken, extraParams=$extraParams)")
         val account = try {
-            getPreferredAccount(extraParams)
+            getPreferredAccount(packageName, extraParams)
         } catch (e: RuntimeException) {
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, e.message)
         }
@@ -552,7 +553,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         skuBundle?.size()
         Log.d(TAG, "getSkuDetailsExtraParams(apiVersion=$apiVersion, packageName=$packageName, type=$type, skusBundle=$skuBundle, extraParams=$extraParams)")
         val account = try {
-            getPreferredAccount(extraParams)
+            getPreferredAccount(packageName, extraParams)
         } catch (e: RuntimeException) {
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, e.message)
         }
@@ -618,7 +619,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         extraParams?.size()
         Log.d(TAG, "acknowledgePurchase(apiVersion=$apiVersion, packageName=$packageName, purchaseToken=$purchaseToken, extraParams=$extraParams)")
         val account = try {
-            getPreferredAccount(extraParams)
+            getPreferredAccount(packageName, extraParams)
         } catch (e: RuntimeException) {
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, e.message)
         }
