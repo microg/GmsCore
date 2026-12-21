@@ -47,6 +47,7 @@ import com.mapbox.mapboxsdk.location.modes.CameraMode
 import com.mapbox.mapboxsdk.location.modes.RenderMode
 import com.mapbox.mapboxsdk.maps.MapView
 import com.mapbox.mapboxsdk.maps.MapboxMap
+import com.mapbox.mapboxsdk.maps.MapboxMapOptions
 import com.mapbox.mapboxsdk.maps.Style
 import com.mapbox.mapboxsdk.plugins.annotation.*
 import com.mapbox.mapboxsdk.plugins.annotation.Annotation
@@ -598,7 +599,9 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
     override fun onCreate(savedInstanceState: Bundle?) {
         if (!created) {
             Log.d(TAG, "create");
-            val mapView = MapView(mapContext).apply { visibility = View.INVISIBLE }
+            // Draw on a TextureView: detaching a GLSurfaceView deadlocks the main thread in nativeReset()
+            val mapViewOptions = MapboxMapOptions.createFromAttributes(mapContext).textureMode(true)
+            val mapView = MapView(mapContext, mapViewOptions).apply { visibility = View.INVISIBLE }
             this.mapView = mapView
             view.addView(mapView)
             mapView.onCreate(savedInstanceState?.toMapbox())
@@ -916,9 +919,9 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
         pendingMarkers.clear()
         markers.clear()
         BitmapDescriptorFactoryImpl.unregisterMap(map)
-        view.removeView(mapView)
-        // TODO can crash?
+        // Release the renderer before detaching the view, not after
         mapView?.onDestroy()
+        view.removeView(mapView)
         mapView = null
 
         map = null
