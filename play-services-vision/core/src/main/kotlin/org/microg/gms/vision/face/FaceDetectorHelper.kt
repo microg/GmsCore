@@ -11,7 +11,6 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
 import android.graphics.PointF
 import android.graphics.Rect
-import android.graphics.YuvImage
 import android.media.Image
 import android.util.Log
 import com.google.mlkit.vision.face.FaceContour
@@ -27,8 +26,8 @@ import org.opencv.core.MatOfByte
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 import org.opencv.objdetect.FaceDetectorYN
-import java.io.ByteArrayOutputStream
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 const val TAG = "FaceDetection"
 
@@ -54,19 +53,31 @@ class FaceDetectorHelper(context: Context) {
     fun detectFaces(bitmap: Bitmap, rotation: Int): List<FaceParcel> {
         Log.d(TAG, "detectFaces: source is bitmap")
         val rootMat = bitmapToMat(bitmap) ?: return emptyList()
-        return processMat(rootMat, rotation)
+        return try {
+            processMat(rootMat, rotation)
+        } finally {
+            rootMat.release()
+        }
     }
 
     fun detectFaces(nv21ByteArray: ByteArray, width: Int, height: Int, rotation: Int): List<FaceParcel> {
         Log.d(TAG, "detectFaces: source is nv21Buffer")
         val rootMat = nv21ToMat(nv21ByteArray, width, height) ?: return emptyList()
-        return processMat(rootMat, rotation)
+        return try {
+            processMat(rootMat, rotation)
+        } finally {
+            rootMat.release()
+        }
     }
 
     fun detectFaces(image: Image, rotation: Int): List<FaceParcel> {
         Log.d(TAG, "detectFaces: source is image")
         val rootMat = imageToMat(image) ?: return emptyList()
-        return processMat(rootMat, rotation)
+        return try {
+            processMat(rootMat, rotation)
+        } finally {
+            rootMat.release()
+        }
     }
 
     fun release() {
@@ -79,26 +90,45 @@ class FaceDetectorHelper(context: Context) {
 
     private fun processMat(mat: Mat, rotation: Int): List<FaceParcel> {
         val faceDetector = faceDetectorYN ?: return emptyList()
+        if (mat.cols() <= 0 || mat.rows() <= 0) return emptyList()
         val facesMat = Mat()
-        val degree = degree(rotation)
-        Log.d(TAG, "processMat: degree: $degree")
-        when (degree) {
-            2 -> Core.rotate(mat, facesMat, Core.ROTATE_90_COUNTERCLOCKWISE)
-            3 -> Core.rotate(mat, facesMat, Core.ROTATE_180)
-            4 -> Core.rotate(mat, facesMat, Core.ROTATE_90_CLOCKWISE)
-            else -> mat.copyTo(facesMat)
-        }
-        val matSize = Size(facesMat.cols().toDouble(), facesMat.rows().toDouble())
-        Log.d(TAG, "processMat: inputSize: $inputSize")
-        if (inputSize != matSize) {
-            inputSize = matSize
-            faceDetector.inputSize = matSize
-        }
-        Log.d(TAG, "processMat: matSize: $matSize")
+        val detectMat = Mat()
         val result = Mat()
-        val status = faceDetectorYN!!.detect(facesMat, result)
-        Log.d(TAG, "processMat: detect: $status facesMat: ${result.size()}")
-        return parseDetections(result)
+        try {
+            val degree = degree(rotation)
+            when (degree) {
+                2 -> Core.rotate(mat, facesMat, Core.ROTATE_90_COUNTERCLOCKWISE)
+                3 -> Core.rotate(mat, facesMat, Core.ROTATE_180)
+                4 -> Core.rotate(mat, facesMat, Core.ROTATE_90_CLOCKWISE)
+                else -> mat.copyTo(facesMat)
+            }
+            val srcW = facesMat.cols()
+            val srcH = facesMat.rows()
+            val maxDim = maxOf(srcW, srcH)
+            val scale = if (maxDim > 640) 640.0 / maxDim else 1.0
+            val targetW = maxOf(32, ((srcW * scale / 32.0).roundToInt()) * 32)
+            val targetH = maxOf(32, ((srcH * scale / 32.0).roundToInt()) * 32)
+            val target = Size(targetW.toDouble(), targetH.toDouble())
+            if (targetW != srcW || targetH != srcH) {
+                Imgproc.resize(facesMat, detectMat, target, 0.0, 0.0, Imgproc.INTER_AREA)
+            } else {
+                facesMat.copyTo(detectMat)
+            }
+            if (inputSize != target) {
+                inputSize = target
+                faceDetector.inputSize = target
+            }
+            val status = faceDetector.detect(detectMat, result)
+            Log.d(TAG, "processMat: detect: $status facesMat: ${result.size()}")
+            return parseDetections(result, detectMat.cols(), detectMat.rows(), srcW, srcH)
+        } catch (e: Exception) {
+            Log.w(TAG, "processMat: failed", e)
+            return emptyList()
+        } finally {
+            facesMat.release()
+            detectMat.release()
+            result.release()
+        }
     }
 
     /**
@@ -112,19 +142,48 @@ class FaceDetectorHelper(context: Context) {
      * 12-13: x, y of left corner of mouth (yellow point in the example image)
      * 14: face score
      */
-    private fun parseDetections(detections: Mat): List<FaceParcel> {
+    private fun parseDetections(
+        detections: Mat,
+        detectWidth: Int,
+        detectHeight: Int,
+        frameWidth: Int = detectWidth,
+        frameHeight: Int = detectHeight,
+    ): List<FaceParcel> {
         val faces = mutableListOf<FaceParcel>()
+        if (detections.rows() <= 0 || detections.cols() < 15) {
+            Log.d(TAG, "parseDetections: faces->0")
+            return faces
+        }
+        val scaleX = frameWidth.toFloat() / detectWidth
+        val scaleY = frameHeight.toFloat() / detectHeight
         val faceData = FloatArray(detections.cols() * detections.channels())
         for (i in 0 until detections.rows()) {
             detections.get(i, 0, faceData)
             val confidence = faceData[14]
-            val boundingBox = Rect(faceData[0].toInt(), faceData[1].toInt(), (faceData[0] + faceData[2]).toInt(), (faceData[1] + faceData[3]).toInt())
+            val boundingBox = Rect(
+                (faceData[0] * scaleX).toInt(),
+                (faceData[1] * scaleY).toInt(),
+                ((faceData[0] + faceData[2]) * scaleX).toInt(),
+                ((faceData[1] + faceData[3]) * scaleY).toInt(),
+            )
+            boundingBox.left = boundingBox.left.coerceIn(0, frameWidth)
+            boundingBox.top = boundingBox.top.coerceIn(0, frameHeight)
+            boundingBox.right = boundingBox.right.coerceIn(boundingBox.left, frameWidth)
+            boundingBox.bottom = boundingBox.bottom.coerceIn(boundingBox.top, frameHeight)
 
-            val leftEyeMark = LandmarkParcel(FaceLandmark.LEFT_EYE, PointF(faceData[4], faceData[5]))
-            val mouthLeftMark = LandmarkParcel(FaceLandmark.MOUTH_LEFT, PointF(faceData[10], faceData[11]))
-            val noseBaseMark = LandmarkParcel(FaceLandmark.NOSE_BASE, PointF(faceData[8], faceData[9]))
-            val rightEyeMark = LandmarkParcel(FaceLandmark.RIGHT_EYE, PointF(faceData[6], faceData[7]))
-            val mouthRightMark = LandmarkParcel(FaceLandmark.MOUTH_RIGHT, PointF(faceData[12], faceData[13]))
+            val rawLeftEye = PointF(faceData[4], faceData[5])
+            val rawRightEye = PointF(faceData[6], faceData[7])
+            val rawMouthLeft = PointF(faceData[10], faceData[11])
+            val rawMouthRight = PointF(faceData[12], faceData[13])
+            val smilingProbability = (distance(rawMouthLeft, rawMouthRight) / 100f).coerceIn(0f, 1f)
+            val leftEyeOpenProbability = (distance(rawRightEye, rawMouthRight) / 50f).coerceIn(0f, 1f)
+            val rightEyeOpenProbability = (distance(rawLeftEye, rawMouthLeft) / 50f).coerceIn(0f, 1f)
+
+            val leftEyeMark = LandmarkParcel(FaceLandmark.LEFT_EYE, PointF(faceData[4] * scaleX, faceData[5] * scaleY))
+            val mouthLeftMark = LandmarkParcel(FaceLandmark.MOUTH_LEFT, PointF(faceData[10] * scaleX, faceData[11] * scaleY))
+            val noseBaseMark = LandmarkParcel(FaceLandmark.NOSE_BASE, PointF(faceData[8] * scaleX, faceData[9] * scaleY))
+            val rightEyeMark = LandmarkParcel(FaceLandmark.RIGHT_EYE, PointF(faceData[6] * scaleX, faceData[7] * scaleY))
+            val mouthRightMark = LandmarkParcel(FaceLandmark.MOUTH_RIGHT, PointF(faceData[12] * scaleX, faceData[13] * scaleY))
 
             // These are calculated for better compatibility, the model doesn't actually provide proper values here
             val mouthBottomMark = LandmarkParcel(FaceLandmark.MOUTH_BOTTOM, calculateMidPoint(mouthLeftMark, mouthRightMark))
@@ -132,10 +191,6 @@ class FaceDetectorHelper(context: Context) {
             val leftEarMark = LandmarkParcel(FaceLandmark.LEFT_EAR, PointF(boundingBox.right.toFloat(), noseBaseMark.position.y))
             val rightCheekMark = LandmarkParcel(FaceLandmark.RIGHT_CHEEK, calculateMidPoint(rightEyeMark, mouthRightMark))
             val rightEarMark = LandmarkParcel(FaceLandmark.RIGHT_EAR, PointF(boundingBox.left.toFloat(), noseBaseMark.position.y))
-
-            val smilingProbability = calculateSmilingProbability(mouthLeftMark, mouthRightMark)
-            val leftEyeOpenProbability = calculateEyeOpenProbability(rightEyeMark, mouthRightMark)
-            val rightEyeOpenProbability = calculateEyeOpenProbability(leftEyeMark, mouthLeftMark)
 
             val faceContour = ContourParcel(FaceContour.FACE, arrayListOf(
                 PointF(boundingBox.left.toFloat(), boundingBox.top.toFloat()),
@@ -170,62 +225,62 @@ class FaceDetectorHelper(context: Context) {
                 confidence,
                 arrayListOf(mouthBottomMark, leftCheekMark, leftEarMark, leftEyeMark, mouthLeftMark, noseBaseMark, rightCheekMark, rightEarMark, rightEyeMark, mouthRightMark),
                 arrayListOf(faceContour, leftEyebrowTopContour, leftEyebrowBottomContour, rightEyebrowTopContour, rightEyebrowBottomContour, leftEyeContour, rightEyeContour, upperLipTopContour, upperLipBottomContour, lowerLipTopContour, lowerLipBottomContour, noseBridgeContour, noseBottomContour, leftCheekContour, rightCheekContour)
-            ).also {
-                Log.d(TAG, "parseDetections: face->$it")
-            })
+            ))
         }
         Log.d(TAG, "parseDetections: faces->${faces.size}")
         return faces
     }
 
-    private fun calculateSmilingProbability(rightMouthCorner: LandmarkParcel, leftMouthCorner: LandmarkParcel): Float {
-        val mouthWidth = hypot(
-            (rightMouthCorner.position.x - leftMouthCorner.position.x).toDouble(), (rightMouthCorner.position.y - leftMouthCorner.position.y).toDouble()
-        ).toFloat()
-        return (mouthWidth / 100).coerceIn(0f, 1f)
-    }
-
-    private fun calculateEyeOpenProbability(eye: LandmarkParcel, mouthCorner: LandmarkParcel): Float {
-        val eyeMouthDistance = hypot(
-            (eye.position.x - mouthCorner.position.x).toDouble(), (eye.position.y - mouthCorner.position.y).toDouble()
-        ).toFloat()
-        return (eyeMouthDistance / 50).coerceIn(0f, 1f)
-    }
+    private fun distance(a: PointF, b: PointF): Float =
+        hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble()).toFloat()
 
     private fun calculateMidPoint(eye: LandmarkParcel, mouth: LandmarkParcel): PointF {
         return PointF((eye.position.x + mouth.position.x) / 2, (eye.position.y + mouth.position.y) / 2)
     }
 
-    private fun yuv420ToBitmap(image: Image): Bitmap? {
-        val width = image.width
-        val height = image.height
-
-        val yBuffer = image.planes[0].buffer
-        val uBuffer = image.planes[1].buffer
-        val vBuffer = image.planes[2].buffer
-
-        val ySize = yBuffer.remaining()
-        val uSize = uBuffer.remaining()
-        val vSize = vBuffer.remaining()
-
-        val nv21 = ByteArray(ySize + uSize + vSize)
-        yBuffer.get(nv21, 0, ySize)
-        vBuffer.get(nv21, ySize, vSize)
-        uBuffer.get(nv21, ySize + vSize, uSize)
-
-        return nv21toBitmap(nv21, width, height)
-    }
-
-    private fun nv21toBitmap(byteArray: ByteArray, width: Int, height: Int): Bitmap? {
-        try {
-            val yuvImage = YuvImage(byteArray, ImageFormat.NV21, width, height, null)
-            val out = ByteArrayOutputStream()
-            yuvImage.compressToJpeg(Rect(0, 0, width, height), 100, out)
-            val jpegBytes = out.toByteArray()
-            return BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
+    private fun yuv420ToMat(image: Image): Mat? {
+        return try {
+            val width = image.width
+            val height = image.height
+            val yPlane = image.planes[0]
+            val uPlane = image.planes[1]
+            val vPlane = image.planes[2]
+            val yBuffer = yPlane.buffer
+            val uBuffer = uPlane.buffer
+            val vBuffer = vPlane.buffer
+            val yRowStride = yPlane.rowStride
+            val uRowStride = uPlane.rowStride
+            val vRowStride = vPlane.rowStride
+            val yPixelStride = yPlane.pixelStride
+            val uPixelStride = uPlane.pixelStride
+            val vPixelStride = vPlane.pixelStride
+            // Build a tightly packed NV21 image respecting rowStride/pixelStride. Absolute
+            // reads leave the caller's plane buffers untouched (the app may read the same
+            // frame again after detection).
+            val nv21 = ByteArray(width * height * 3 / 2)
+            var offset = 0
+            for (row in 0 until height) {
+                val rowStart = row * yRowStride
+                if (yPixelStride == 1) {
+                    for (col in 0 until width) nv21[offset++] = yBuffer.get(rowStart + col)
+                } else {
+                    for (col in 0 until width) nv21[offset++] = yBuffer.get(rowStart + col * yPixelStride)
+                }
+            }
+            val uvHeight = height / 2
+            val uvWidth = width / 2
+            for (row in 0 until uvHeight) {
+                val uRowStart = row * uRowStride
+                val vRowStart = row * vRowStride
+                for (col in 0 until uvWidth) {
+                    nv21[offset++] = vBuffer.get(vRowStart + col * vPixelStride)
+                    nv21[offset++] = uBuffer.get(uRowStart + col * uPixelStride)
+                }
+            }
+            nv21ToMat(nv21, width, height)
         } catch (e: Exception) {
-            Log.w(TAG, "nv21toBitmap: failed ", e)
-            return null
+            Log.w(TAG, "yuv420ToMat: failed", e)
+            null
         }
     }
 
@@ -242,28 +297,39 @@ class FaceDetectorHelper(context: Context) {
     }
 
     private fun imageToMat(image: Image): Mat? {
-        val bitmap = when (image.format) {
+        return when (image.format) {
             ImageFormat.JPEG -> {
                 val buffer = image.planes[0].buffer
+                val position = buffer.position()
                 val bytes = ByteArray(buffer.remaining())
                 buffer.get(bytes)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                buffer.position(position)
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                bitmap?.let { bitmapToMat(it) }
             }
 
             ImageFormat.YUV_420_888 -> {
-                yuv420ToBitmap(image)
+                yuv420ToMat(image)
             }
 
             else -> {
                 null
             }
         }
-        return bitmap?.let { bitmapToMat(it) }
     }
 
     private fun nv21ToMat(nv21ByteArray: ByteArray, width: Int, height: Int): Mat? {
-        val bitmap = nv21toBitmap(nv21ByteArray, width, height)
-        return bitmap?.let { bitmapToMat(it) }
+        return try {
+            val yuv = Mat(height + height / 2, width, CvType.CV_8UC1)
+            yuv.put(0, 0, nv21ByteArray)
+            val bgr = Mat()
+            Imgproc.cvtColor(yuv, bgr, Imgproc.COLOR_YUV2BGR_NV21)
+            yuv.release()
+            bgr
+        } catch (e: Exception) {
+            Log.w(TAG, "nv21ToMat: failed", e)
+            null
+        }
     }
 
     private fun degree(rotation: Int): Int {
