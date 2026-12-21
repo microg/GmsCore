@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2026 microG Project Team
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+<resources>
+    <string name="service_name_phone_number_verification">Phone number verification</string>
+    <string name="pref_pnv_enable_title">Enable phone number verification</string>
+    <string name="pref_pnv_intro">Allow Google services and RCS messaging apps to verify your SIM phone number through carrier entitlement (TS.43) and SMS challenges.</string>
+    <string name="pref_pnv_clear_cache_title">Clear cached verification state</string>
+    <string name="pref_pnv_disclaimer">Enabling this service allows microG to read SIM information and exchange verification tokens with Google\'s phone number verification servers. Grant phone and SMS permissions in Self-Check if carrier verification requires them.</string>
+    <string name="pref_pnv_verified_numbers_none">No cached verified numbers</string>
+    <plurals name="pref_pnv_verified_numbers_summary">
+        <item quantity="one">%d cached verified number</item>
+        <item quantity="other">%d cached verified numbers</item>
+    </plurals>
+</resources>
