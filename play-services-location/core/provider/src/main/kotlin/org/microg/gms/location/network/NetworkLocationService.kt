@@ -373,7 +373,7 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
             try {
                 val ichnaeaCandidate = ichnaea.retrieveMultiWifiLocation(wifis) { wifi, location ->
                     if (settings.wifiCaching) database.putWifiLocation(wifi, location)
-                }!!
+                } ?: return null
                 ichnaeaCandidate.time = System.currentTimeMillis()
                 return ichnaeaCandidate
             } catch (e: Exception) {
