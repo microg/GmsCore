@@ -95,6 +95,7 @@ public class WearableImpl {
     private static final long RPC_TIMEOUT_MILLIS = 60_000;
     private RpcHelper rpcHelper;
     private SocketConnectionThread sct;
+    private String tcpConfigName;
     private ChannelManager channels;
     private BluetoothConnectionManager bluetooth;
     private ConnectionConfiguration[] configurations;
@@ -123,6 +124,7 @@ public class WearableImpl {
             }
             if (startupFailure != null) return;
             bluetooth.refresh();
+            refreshTcpConnection();
             Looper.loop();
         }).start();
         try {
@@ -611,29 +613,19 @@ public class WearableImpl {
     public void enableConnection(String name) {
         configDatabase.setEnabledState(name, true);
         configurationsUpdated = true;
-        networkHandler.post(() -> bluetooth.refresh());
-        if (name.equals("server") && sct == null) {
-            Log.d(TAG, "Starting server on :" + WEAR_TCP_PORT);
-            (sct = SocketConnectionThread.serverListen(WEAR_TCP_PORT, new MessageHandler(context, this, configDatabase.getConfiguration(name)))).start();
-        }
+        refreshConnections();
     }
 
     public void disableConnection(String name) {
         configDatabase.setEnabledState(name, false);
         configurationsUpdated = true;
-        networkHandler.post(() -> bluetooth.refresh());
-        if (name.equals("server") && sct != null) {
-            activeConnections.remove(sct.getWearableConnection());
-            sct.close();
-            sct.interrupt();
-            sct = null;
-        }
+        refreshConnections();
     }
 
     public void deleteConnection(String name) {
         configDatabase.deleteConfiguration(name);
         configurationsUpdated = true;
-        networkHandler.post(() -> bluetooth.refresh());
+        refreshConnections();
     }
 
     public void createConnection(ConnectionConfiguration config) {
@@ -641,7 +633,41 @@ public class WearableImpl {
         Log.d(TAG, "putConfig[nyp]: " + config);
         configDatabase.putConfiguration(config);
         configurationsUpdated = true;
-        networkHandler.post(() -> bluetooth.refresh());
+        refreshConnections();
+    }
+
+    private void refreshConnections() {
+        networkHandler.post(() -> {
+            bluetooth.refresh();
+            refreshTcpConnection();
+        });
+    }
+
+    /** Emulator sockets are loopback-only and share the network handler's lifecycle. */
+    private void refreshTcpConnection() {
+        ConnectionConfiguration desired = null;
+        for (ConnectionConfiguration config : configDatabase.getAllConfigurations()) {
+            if (config.enabled && config.type == 2 && config.role == 2) {
+                if (desired == null) desired = config;
+                if (java.util.Objects.equals(config.name, tcpConfigName)) {
+                    desired = config;
+                    break;
+                }
+            }
+        }
+        if (sct != null && (desired == null || !java.util.Objects.equals(desired.name, tcpConfigName)
+                || !sct.isAlive())) {
+            // The listener's disconnect callback removes only its own live node connection.
+            sct.close();
+            sct = null;
+            tcpConfigName = null;
+        }
+        if (sct == null && desired != null) {
+            Log.d(TAG, "Starting emulator server on :" + WEAR_TCP_PORT);
+            sct = SocketConnectionThread.serverListen(WEAR_TCP_PORT, new MessageHandler(context, this, desired));
+            tcpConfigName = desired.name;
+            sct.start();
+        }
     }
 
     public int deleteDataItems(Uri uri, String packageName) {
