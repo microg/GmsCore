@@ -97,7 +97,7 @@ class AppCertManager(private val context: Context) {
                         versionInfo = DeviceKeyRequest.VersionInfo(Build.VERSION.SDK_INT, BuildConfig.VERSION_CODE),
                         token = token
                 )
-                Log.d(TAG, "Request: ${request.toString().chunked(128).joinToString("\n")}")
+                Log.d(TAG, "Requesting AppCert DeviceKey")
                 val deferredResponse = CompletableDeferred<ByteArray?>()
                 queue.add(object : Request<ByteArray?>(Method.POST, "https://android.googleapis.com/auth/devicekey", null) {
                     override fun getBody(): ByteArray = request.encode()
