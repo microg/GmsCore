@@ -247,6 +247,12 @@ private val KNOWN_GOOGLE_PACKAGES = mapOf(
         setOf(ACCOUNT, AUTH, OWNER)
     ),
 
+    // Google Antigravity
+    Pair(
+        PackageAndCertHash("com.google.android.apps.antigravity", SHA256, "618fbe3ba053b7bc58d8b0e9899af7074af6f8a4005b4980d91d8ea842813215"),
+        setOf(ACCOUNT, AUTH, OWNER)
+    ),
+
 )
 
 fun isGooglePackage(pkg: PackageAndCertHash): Boolean {
