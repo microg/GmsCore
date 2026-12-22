@@ -1,0 +1,15 @@
+cryptography==51.0.1
+protobuf==7.37.1
+winrt-runtime==4.2.1
+winrt-Windows.Devices.Bluetooth==4!10.0.28000.3231
+winrt-Windows.Devices.Bluetooth.Rfcomm==4!10.0.28000.3231
+winrt-Windows.Devices.Enumeration==4!10.0.28000.3231
+winrt-Windows.Foundation==4!10.0.28000.3231
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231
+winrt-Windows.Networking==4!10.0.28000.3231
+winrt-Windows.Networking.Sockets==4!10.0.28000.3231
+winrt-Windows.Storage.Streams==4!10.0.28000.3231
+zeroconf==0.154.1
+ifaddr==0.2.0
+winrt-Windows.Devices.Bluetooth.Advertisement==4!10.0.28000.3231
+grpcio-tools==1.86.1
