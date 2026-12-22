@@ -16,7 +16,6 @@
 
 package com.google.android.gms.cast.framework.internal;
 
-import android.content.Context;
 import android.os.RemoteException;
 import android.util.Log;
 
@@ -28,10 +27,6 @@ import com.google.android.gms.cast.framework.IReconnectionService;
 import com.google.android.gms.cast.framework.ISession;
 import com.google.android.gms.cast.framework.ISessionProxy;
 import com.google.android.gms.cast.framework.media.CastMediaOptions;
-import com.google.android.gms.cast.framework.internal.CastContextImpl;
-import com.google.android.gms.cast.framework.internal.CastSessionImpl;
-import com.google.android.gms.cast.framework.internal.MediaRouterCallbackImpl;
-import com.google.android.gms.cast.framework.internal.SessionImpl;
 import com.google.android.gms.cast.framework.media.IMediaNotificationService;
 import com.google.android.gms.cast.framework.media.internal.IFetchBitmapTask;
 import com.google.android.gms.cast.framework.media.internal.IFetchBitmapTaskProgressPublisher;
@@ -41,8 +36,10 @@ import java.util.Map;
 
 public class CastDynamiteModuleImpl extends ICastDynamiteModule.Stub {
     private static final String TAG = CastDynamiteModuleImpl.class.getSimpleName();
+    public static final int MODULE_VERSION = 224000000;
 
     @Override
+    @SuppressWarnings("unchecked")
     public ICastContext newCastContextImpl(IObjectWrapper context, CastOptions options, IMediaRouter router, Map sessionProviders) throws RemoteException {
         return new CastContextImpl(context, options, router, sessionProviders);
     }
@@ -73,5 +70,15 @@ public class CastDynamiteModuleImpl extends ICastDynamiteModule.Stub {
     public IFetchBitmapTask newFetchBitmapTaskImpl(IObjectWrapper asyncTask, IFetchBitmapTaskProgressPublisher progressPublisher, int i1, int i2, boolean b1, long l1, int i3, int i4, int i5) throws RemoteException {
         Log.d(TAG, "unimplemented Method: newFetchBitmapTaskImpl");
         return null;
+    }
+
+    @Override
+    public IFetchBitmapTask newFetchBitmapTaskImplV2(IObjectWrapper context, IObjectWrapper asyncTask, IFetchBitmapTaskProgressPublisher progressPublisher, int i1, int i2, boolean b1, long l1, int i3, int i4, int i5) throws RemoteException {
+        return newFetchBitmapTaskImpl(asyncTask, progressPublisher, i1, i2, b1, l1, i3, i4, i5);
+    }
+
+    @Override
+    public int getVersion() throws RemoteException {
+        return MODULE_VERSION;
     }
 }

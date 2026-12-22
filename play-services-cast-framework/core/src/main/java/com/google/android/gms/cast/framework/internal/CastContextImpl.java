@@ -22,8 +22,8 @@ import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.Log;
 
-import androidx.mediarouter.media.MediaControlIntent;
 import androidx.mediarouter.media.MediaRouteSelector;
+import androidx.mediarouter.media.MediaRouter;
 
 import com.google.android.gms.cast.CastMediaControlIntent;
 import com.google.android.gms.cast.framework.CastOptions;
@@ -35,100 +35,253 @@ import com.google.android.gms.cast.framework.ISessionProvider;
 import com.google.android.gms.dynamic.IObjectWrapper;
 import com.google.android.gms.dynamic.ObjectWrapper;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
+import java.util.Set;
 
 public class CastContextImpl extends ICastContext.Stub {
     private static final String TAG = CastContextImpl.class.getSimpleName();
 
-    private SessionManagerImpl sessionManager;
-    private DiscoveryManagerImpl discoveryManager;
+    private final SessionManagerImpl sessionManager;
+    private final DiscoveryManagerImpl discoveryManager;
+    private final MediaRouterCallbackImpl mediaRouterCallback;
+    private final Set<IAppVisibilityListener> visibilityListeners = new HashSet<IAppVisibilityListener>();
 
-    private Context context;
-    private CastOptions options;
-    private IMediaRouter router;
-    private Map<String, ISessionProvider> sessionProviders = new HashMap<String, ISessionProvider>();
+    private final Context context;
+    private final CastOptions options;
+    private final IMediaRouter router;
+    private final Map<String, ISessionProvider> sessionProviders = new LinkedHashMap<String, ISessionProvider>();
     public ISessionProvider defaultSessionProvider;
 
+    private String currentReceiverApplicationId;
     private MediaRouteSelector mergedSelector;
+    private boolean applicationVisible = true;
 
     public CastContextImpl(IObjectWrapper context, CastOptions options, IMediaRouter router, Map<String, IBinder> sessionProviders) throws RemoteException {
         this.context = (Context) ObjectWrapper.unwrap(context);
         this.options = options;
         this.router = router;
-        for (Map.Entry<String, IBinder> entry : sessionProviders.entrySet()) {
-            this.sessionProviders.put(entry.getKey(), ISessionProvider.Stub.asInterface(entry.getValue()));
+        this.currentReceiverApplicationId = options != null ? options.getReceiverApplicationId() : null;
+
+        this.sessionManager = new SessionManagerImpl(this);
+        this.discoveryManager = new DiscoveryManagerImpl(this);
+        this.mediaRouterCallback = new MediaRouterCallbackImpl(this);
+
+        updateSessionProviders(this.currentReceiverApplicationId, sessionProviders);
+        registerRouterCallbacks();
+    }
+
+    private void updateSessionProviders(String receiverApplicationId, Map<?, ?> rawProviders) {
+        this.sessionProviders.clear();
+        if (rawProviders != null) {
+            for (Map.Entry<?, ?> entry : rawProviders.entrySet()) {
+                if (entry.getKey() instanceof String) {
+                    Object value = entry.getValue();
+                    ISessionProvider provider = null;
+                    if (value instanceof ISessionProvider) {
+                        provider = (ISessionProvider) value;
+                    } else if (value instanceof IBinder) {
+                        provider = ISessionProvider.Stub.asInterface((IBinder) value);
+                    }
+                    if (provider != null) {
+                        this.sessionProviders.put((String) entry.getKey(), provider);
+                    }
+                }
+            }
         }
 
-        String receiverApplicationId = options.getReceiverApplicationId();
-        String defaultCategory = CastMediaControlIntent.categoryForCast(receiverApplicationId);
+        String defaultCategory = null;
+        if (receiverApplicationId != null && !receiverApplicationId.isEmpty()) {
+            List<String> namespaces = options != null ? options.getSupportedNamespaces() : Collections.<String>emptyList();
+            if (namespaces != null && !namespaces.isEmpty()) {
+                defaultCategory = CastMediaControlIntent.categoryForCast(receiverApplicationId, namespaces);
+            } else {
+                defaultCategory = CastMediaControlIntent.categoryForCast(receiverApplicationId);
+            }
+        }
 
-        this.defaultSessionProvider = this.sessionProviders.get(defaultCategory);
+        this.defaultSessionProvider = defaultCategory != null ? this.sessionProviders.get(defaultCategory) : null;
+        if (this.defaultSessionProvider == null && receiverApplicationId != null && !receiverApplicationId.isEmpty()) {
+            this.defaultSessionProvider = this.sessionProviders.get(CastMediaControlIntent.categoryForCast(receiverApplicationId));
+        }
+        if (this.defaultSessionProvider == null && !this.sessionProviders.isEmpty()) {
+            this.defaultSessionProvider = this.sessionProviders.values().iterator().next();
+        }
 
-        // TODO: This should incorporate passed options
-        this.mergedSelector = new MediaRouteSelector.Builder()
-            .addControlCategory(MediaControlIntent.CATEGORY_LIVE_VIDEO)
-            .addControlCategory(MediaControlIntent.CATEGORY_REMOTE_PLAYBACK)
-            .addControlCategory(defaultCategory)
-            .build();
+        this.mergedSelector = buildMergedSelector(receiverApplicationId);
+    }
+
+    private MediaRouteSelector buildMergedSelector(String receiverApplicationId) {
+        MediaRouteSelector.Builder builder = new MediaRouteSelector.Builder();
+        boolean hasCategory = false;
+
+        for (String category : this.sessionProviders.keySet()) {
+            if (category != null && !category.isEmpty()) {
+                builder.addControlCategory(category);
+                hasCategory = true;
+            }
+        }
+
+        if (receiverApplicationId != null && !receiverApplicationId.isEmpty()) {
+            builder.addControlCategory(CastMediaControlIntent.categoryForCast(receiverApplicationId));
+            hasCategory = true;
+        }
+
+        if (options != null) {
+            for (String extraAppId : options.getRouteDiscoveryReceiverApplicationIds()) {
+                if (extraAppId != null && !extraAppId.isEmpty()) {
+                    builder.addControlCategory(CastMediaControlIntent.categoryForCast(extraAppId));
+                    hasCategory = true;
+                }
+            }
+        }
+
+        if (!hasCategory) {
+            builder.addControlCategory(CastMediaControlIntent.CATEGORY_CAST);
+        }
+
+        return builder.build();
+    }
+
+    private void registerRouterCallbacks() {
+        if (this.router == null || this.mergedSelector == null) {
+            return;
+        }
+        try {
+            Bundle selectorBundle = this.mergedSelector.asBundle();
+            this.router.registerMediaRouterCallbackImpl(selectorBundle, this.mediaRouterCallback);
+            this.router.addCallback(selectorBundle, MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY);
+            boolean available = this.router.isRouteAvailable(selectorBundle, MediaRouter.AVAILABILITY_FLAG_IGNORE_DEFAULT_ROUTE);
+            updateDeviceAvailability(available);
+        } catch (RemoteException ex) {
+            Log.w(TAG, "Failed to register MediaRouter callbacks: " + ex.getMessage());
+        }
+    }
+
+    private void unregisterRouterCallbacks() {
+        if (this.router == null || this.mergedSelector == null) {
+            return;
+        }
+        try {
+            this.router.removeCallback(this.mergedSelector.asBundle());
+        } catch (RemoteException ex) {
+            Log.w(TAG, "Failed to remove MediaRouter callback: " + ex.getMessage());
+        }
+    }
+
+    void updateDeviceAvailability(boolean available) {
+        this.sessionManager.onRouteAvailabilityChanged(available);
+        this.discoveryManager.onDeviceAvailabilityChanged(available);
+    }
+
+    ISessionProvider findSessionProviderForRoute(String routeId, Bundle extras) {
+        if (this.defaultSessionProvider != null) {
+            return this.defaultSessionProvider;
+        }
+        if (!this.sessionProviders.isEmpty()) {
+            return this.sessionProviders.values().iterator().next();
+        }
+        return null;
+    }
+
+    MediaRouterCallbackImpl getMediaRouterCallback() {
+        return this.mediaRouterCallback;
     }
 
     @Override
     public Bundle getMergedSelectorAsBundle() throws RemoteException {
-        return this.mergedSelector.asBundle();
+        return this.mergedSelector != null ? this.mergedSelector.asBundle() : new Bundle();
     }
 
     @Override
     public void addVisibilityChangeListener(IAppVisibilityListener listener) {
-        Log.d(TAG, "unimplemented Method: addVisibilityChangeListener");
+        if (listener != null) {
+            this.visibilityListeners.add(listener);
+        }
     }
 
     @Override
     public void removeVisibilityChangeListener(IAppVisibilityListener listener) {
-        Log.d(TAG, "unimplemented Method: removeVisibilityChangeListener");
+        if (listener != null) {
+            this.visibilityListeners.remove(listener);
+        }
     }
 
     @Override
     public boolean isApplicationVisible() throws RemoteException {
-        Log.d(TAG, "unimplemented Method: isApplicationVisible");
-        return true;
+        return this.applicationVisible;
     }
 
     @Override
     public SessionManagerImpl getSessionManagerImpl() {
-        if (this.sessionManager == null) {
-            this.sessionManager = new SessionManagerImpl(this);
-        }
         return this.sessionManager;
     }
 
     @Override
     public IDiscoveryManager getDiscoveryManagerImpl() throws RemoteException {
-        if (this.discoveryManager == null) {
-            this.discoveryManager = new DiscoveryManagerImpl(this);
-        }
         return this.discoveryManager;
     }
 
     @Override
     public void destroy() throws RemoteException {
-        Log.d(TAG, "unimplemented Method: destroy");
+        this.sessionManager.endCurrentSession(true, false);
+        unregisterRouterCallbacks();
+        if (this.router != null) {
+            try {
+                this.router.clearCallbacks();
+            } catch (RemoteException ex) {
+                Log.w(TAG, "Failed to clear MediaRouter callbacks: " + ex.getMessage());
+            }
+        }
+        this.visibilityListeners.clear();
     }
 
     @Override
     public void onActivityResumed(IObjectWrapper activity) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: onActivityResumed");
-
+        if (!this.applicationVisible) {
+            this.applicationVisible = true;
+            for (IAppVisibilityListener listener : new ArrayList<IAppVisibilityListener>(this.visibilityListeners)) {
+                try {
+                    listener.onAppEnteredForeground();
+                } catch (RemoteException ex) {
+                    Log.w(TAG, "Error notifying onAppEnteredForeground: " + ex.getMessage());
+                }
+            }
+            if (this.router != null && this.mergedSelector != null) {
+                try {
+                    this.router.addCallback(this.mergedSelector.asBundle(), MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY);
+                } catch (RemoteException ex) {
+                    Log.w(TAG, "Failed to refresh MediaRouter discovery callback: " + ex.getMessage());
+                }
+            }
+        }
     }
 
     @Override
     public void onActivityPaused(IObjectWrapper activity) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: onActivityPaused");
+        if (this.applicationVisible) {
+            this.applicationVisible = false;
+            for (IAppVisibilityListener listener : new ArrayList<IAppVisibilityListener>(this.visibilityListeners)) {
+                try {
+                    listener.onAppEnteredBackground();
+                } catch (RemoteException ex) {
+                    Log.w(TAG, "Error notifying onAppEnteredBackground: " + ex.getMessage());
+                }
+            }
+        }
     }
 
     @Override
     public void setReceiverApplicationId(String receiverApplicationId, Map sessionProvidersByCategory) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: setReceiverApplicationId");
+        unregisterRouterCallbacks();
+        this.currentReceiverApplicationId = receiverApplicationId;
+        this.mediaRouterCallback.clearDiscoveredRoutes();
+        updateSessionProviders(receiverApplicationId, sessionProvidersByCategory);
+        registerRouterCallbacks();
     }
 
     public Context getContext() {
@@ -145,6 +298,10 @@ public class CastContextImpl extends ICastContext.Stub {
 
     public CastOptions getOptions() {
         return this.options;
+    }
+
+    public String getCurrentReceiverApplicationId() {
+        return this.currentReceiverApplicationId;
     }
 
     @Override

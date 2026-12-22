@@ -97,7 +97,10 @@ public final class CastMediaControlIntent {
         if (category == null) {
             return false;
         }
-        return category.startsWith(CATEGORY_CAST + "/");
+        return category.equals(CATEGORY_CAST)
+                || category.startsWith(CATEGORY_CAST + "/")
+                || category.equals(CATEGORY_CAST_REMOTE_PLAYBACK)
+                || category.startsWith(CATEGORY_CAST_REMOTE_PLAYBACK + "/");
     }
 
     /**
@@ -105,14 +108,30 @@ public final class CastMediaControlIntent {
      * restrictions. See {@link #categoryForCast(Collection)} and {@link #categoryForCast(String)} for more details.
      */
     public static String categoryForCast(String applicationId, Collection<String> namespaces) {
-        return CATEGORY_CAST + "" + applicationId + "/" + TextUtils.join(",", namespaces);
+        return CATEGORY_CAST + "/" + applicationId + "/" + joinComma(namespaces);
     }
 
     /**
      * Returns a custom control category for discovering Cast devices currently running an application which supports the specified namespaces. Apps supporting additional namespaces beyond those specified here are still considered supported.
      */
     public static String categoryForCast(Collection<String> namespaces) {
-        return CATEGORY_CAST + "//" + TextUtils.join(",", namespaces);
+        return CATEGORY_CAST + "//" + joinComma(namespaces);
+    }
+
+    private static String joinComma(Collection<String> items) {
+        if (items == null || items.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        boolean first = true;
+        for (String item : items) {
+            if (!first) {
+                sb.append(',');
+            }
+            sb.append(item);
+            first = false;
+        }
+        return sb.toString();
     }
 
     /**
