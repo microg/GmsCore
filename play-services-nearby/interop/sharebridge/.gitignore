@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+nearshare/proto/*_pb2.py
+nearby-test.bin
+wifi-test.bin
