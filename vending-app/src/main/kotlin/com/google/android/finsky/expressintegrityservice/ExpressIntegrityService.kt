@@ -159,12 +159,11 @@ private class ExpressIntegrityServiceImpl(private val context: Context, override
                 )
 
                 val deviceIntegrity = deviceIntegrityAndExpiredKey.deviceIntegrity
-                if (deviceIntegrity.deviceIntegrityToken?.size == 0 || deviceIntegrity.clientKey?.keySetHandle?.size == 0) {
-                    throw StandardIntegrityException("DroidGuard token is empty.")
-                }
-
+                val keySetHandle = requireIntegrityKey(
+                    deviceIntegrity.deviceIntegrityToken, deviceIntegrity.clientKey?.keySetHandle
+                )
                 val deviceKeyMd5 = Base64.encodeToString(
-                    deviceIntegrity.clientKey?.keySetHandle?.md5()?.toByteArray(), Base64.NO_PADDING or Base64.NO_WRAP or Base64.URL_SAFE
+                    keySetHandle.md5().toByteArray(), Base64.NO_PADDING or Base64.NO_WRAP or Base64.URL_SAFE
                 )
                 if (deviceKeyMd5.isNullOrEmpty()) {
                     throw StandardIntegrityException("Null deviceKeyMd5.")
