@@ -6,5 +6,5 @@ data class GetSkuDetailsParams(
     val skuIdList: List<String>,
     val skuPkgName: String = "",
     val sdkVersion: String = "",
-    val multiOfferSkuDetail: Map<String, Any> = emptyMap()
+    val extraParams: Map<String, Any> = emptyMap()
 )

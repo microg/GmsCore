@@ -419,4 +419,20 @@
     <string name="in_app_reach_storage_usage">Využito %1$d%% z %2$s</string>
     <string name="in_app_reach_get_storage">Získat úložiště</string>
     <string name="in_app_reach_clean_up_storage">Vyčistit úložiště</string>
+    <string name="pref_account_details_title">Podrobnosti o účtu</string>
+    <string name="pref_account_type_google">Účet Google</string>
+    <string name="prefcat_account_timeline_title">Časová osa Map Google</string>
+    <string name="pref_account_timeline_title">Povolit historii polohy</string>
+    <string name="pref_account_timeline_summary">Pravidelně ukládat historii polohy tohoto účtu, aby mohla fungovat Časová osa Map Google.</string>
+    <string name="pref_account_timeline_upload_title">Povolit synchronizaci se serverem</string>
+    <string name="pref_account_timeline_upload_summary">Povolit tomuto zařízení pravidelně nahrávat historii polohy tohoto účtu na servery společnosti Google.</string>
+    <string name="pref_account_timeline_cloud_notice">Historie polohy je synchronizována s tímto účtem Google. Oprávnění k nahrávání se vztahuje pouze na toto zařízení.</string>
+    <string name="prefcat_account_settings_title">Nastavení</string>
+    <string name="pref_account_system_sync_title">Systémové nastavení synchronizace účtů</string>
+    <string name="pref_account_timeline_loading">Načítání nastavení účtu…</string>
+    <string name="pref_account_timeline_unavailable">Nastavení účtu momentálně nejsou dostupná.</string>
+    <string name="pref_account_timeline_restricted">Toto nastavení je u tohoto účtu omezené.</string>
+    <string name="pref_account_timeline_upload_disabled_on_device">Synchronizace se servery Google je na tomto zařízení vypnutá v nastavení polohy. Nastavení nahrávání výše nemá na tomto zařízení vliv, dokud nebude synchronizace zapnuta.</string>
+    <string name="pref_account_timeline_disabled_on_device">Časová osa je na tomto zařízení vypnutá v nastavení polohy. Nastavení výše nemají žádný vliv na toto zařízení, dokud nebude osa zapnuta.</string>
+    <string name="pref_account_timeline_update_failed">Lokální předvolba nahrávání byla uložena, nepodařilo se ale potvrdit nastavení účtu. Proveďte opětovné načtení a zkuste to znovu.</string>
 </resources>

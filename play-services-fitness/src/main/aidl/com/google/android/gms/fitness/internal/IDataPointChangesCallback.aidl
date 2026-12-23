@@ -5,6 +5,8 @@
 
 package com.google.android.gms.fitness.internal;
 
-interface IDataPointChangesCallback {
+import com.google.android.gms.fitness.result.DataPointChangesResult;
 
+interface IDataPointChangesCallback {
+    void onResult(in DataPointChangesResult result) = 0;
 }

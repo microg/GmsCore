@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="perm_ad_id_notification_label">התראה על מזהה פרסום</string>
+    <string name="perm_ad_id_label">הרשאת מזהה פרסום</string>
+    <string name="perm_ad_id_description">מאפשרת לאפליקציה של בעל תוכן דיגיטלי לגשת למזהה פרסום תקף, במישרין או בעקיפין.</string>
+    <string name="perm_ad_id_notification_description">מאפשרת לאפליקציה לקבל התראה כשמזהה הפרסום של המשתמש או ההעדפה שלו להגבלת מעקב אחר מודעות מתעדכנים.</string>
 </resources>

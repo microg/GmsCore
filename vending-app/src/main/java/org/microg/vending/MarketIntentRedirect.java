@@ -8,6 +8,7 @@ package org.microg.vending;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.widget.Toast;
@@ -40,10 +41,18 @@ public class MarketIntentRedirect extends Activity {
 
     private void processIntent(@NonNull Intent intent) {
         Log.d(TAG, "Received " + intent);
-        Intent newIntent = new Intent(intent);
-        newIntent.setPackage(null);
-        newIntent.setComponent(null);
-        if ("market".equals(newIntent.getScheme())) {
+        Uri uri = intent.getData();
+        if (uri == null && "com.android.finsky.APP_DETAILS_DIALOG".equals(intent.getAction())) {
+            // Handle docId extra
+            String docId = intent.getStringExtra("docid");
+            if (docId != null && docId.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")) {
+                uri = new Uri.Builder().scheme("market").authority("details").appendQueryParameter("id", docId).build();
+            }
+        }
+        if (uri == null) return;
+        Intent newIntent = new Intent(Intent.ACTION_VIEW);
+        newIntent.setData(uri);
+        if ("market".equals(uri.getScheme())) {
             try {
                 if (isNonSelfIntent(newIntent)) {
                     Log.d(TAG, "Redirect to " + newIntent);
@@ -55,29 +64,39 @@ public class MarketIntentRedirect extends Activity {
             }
             // Rewrite to market.android.com as there is no handler for market://
             // This allows to always still open in a web browser
-            newIntent.setData(newIntent.getData().buildUpon()
+            uri = uri.buildUpon()
                     .scheme("https").authority("market.android.com")
-                    .encodedPath(newIntent.getData().getAuthority() + newIntent.getData().getEncodedPath())
-                    .build());
+                    .encodedPath(uri.getAuthority() + uri.getEncodedPath())
+                    .build();
+            newIntent.setData(uri);
             Log.d(TAG, "Rewrote as " + newIntent + " (" + newIntent.getDataString() + ")");
         }
-        if ("market.android.com".equals(newIntent.getData().getAuthority()) && newIntent.getData().getPath().startsWith("/details")) {
+        if ("market.android.com".equals(uri.getAuthority()) && uri.getPath() != null && uri.getPath().startsWith("/details")) {
             // Rewrite to play.google.com for better compatibility
-            newIntent.setData(newIntent.getData().buildUpon()
+            uri = uri.buildUpon()
                     .scheme("https").authority("play.google.com")
-                    .encodedPath("/store/apps" + newIntent.getData().getEncodedPath())
-                    .build());
+                    .encodedPath("/store/apps" + uri.getEncodedPath())
+                    .build();
+            newIntent.setData(uri);
             Log.d(TAG, "Rewrote as " + newIntent + " (" + newIntent.getDataString() + ")");
         }
-        try {
-            if (isNonSelfIntent(newIntent)) {
-                Log.d(TAG, "Redirect to " + newIntent);
-                startActivity(newIntent);
-                return;
+        if ("http".equals(uri.getScheme())) {
+            // Rewrite to https
+            uri = uri.buildUpon().scheme("https").build();
+            newIntent.setData(uri);
+            Log.d(TAG, "Rewrote as " + newIntent + " (" + newIntent.getDataString() + ")");
+        }
+        if ("https".equals(uri.getScheme()) && ("play.google.com".equals(uri.getAuthority()) || "market.android.com".equals(uri.getAuthority()))) {
+            try {
+                if (isNonSelfIntent(newIntent)) {
+                    Log.d(TAG, "Redirect to " + newIntent);
+                    startActivity(newIntent);
+                    return;
+                }
+            } catch (Exception e) {
+                Log.w(TAG, e);
+                Toast.makeText(this, "Unable to open", Toast.LENGTH_SHORT).show();
             }
-        } catch (Exception e) {
-            Log.w(TAG, e);
-            Toast.makeText(this, "Unable to open", Toast.LENGTH_SHORT).show();
         }
         Log.w(TAG, "Not forwarded " + intent);
     }

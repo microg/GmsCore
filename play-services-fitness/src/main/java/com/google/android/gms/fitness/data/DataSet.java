@@ -32,7 +32,7 @@ public class DataSet extends AbstractSafeParcelable {
     @Field(value = 1, getterName = "getDataSource")
     @NonNull
     private final DataSource dataSource;
-    @Field(value = 3, getterName = "getRawDataPoints")
+    @Field(value = 3, getterName = "getRawDataPoints", useValueParcel = true)
     @NonNull
     private final List<DataPoint> rawDataPoints;
     @Field(value = 4, getterName = "getUniqueDataSources")
