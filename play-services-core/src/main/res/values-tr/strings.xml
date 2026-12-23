@@ -71,7 +71,7 @@
     <string name="perm_car_mileage_label">Araç mesafesi</string>
     <string name="perm_car_mileage_description">Aracınızın mesafe bilgisine erişme</string>
     <string name="perm_car_vendor_extension_description">Araca özel bilgi alışverişi yapmak için aracınızın üretici kanalına erişme</string>
-    <string name="service_name_mcs">Cloud Messaging</string>
+    <string name="service_name_mcs">Cloud-Messaging</string>
     <string name="service_name_snet">Google SafetyNet</string>
     <string name="service_name_vending">Play Store servisleri</string>
     <string name="games_info_content">Play Games\'i kullanmak için Google Play Games uygulamasını yüklemeniz gerekir. Uygulama Play Games olmadan çalışmaya devam edebilir, ancak beklenmedik şekilde davranabilir.</string>
@@ -98,7 +98,7 @@
     <string name="self_check_resolution_system_spoofs">Lütfen hangi adımların gerekli olabileceğine dair rehberi kontrol edin.</string>
     <string name="self_check_pkg_gms">microG Servisleri</string>
     <string name="self_check_pkg_vending">microG Eşlikçisi / Play Store</string>
-    <string name="self_check_pkg_gsf">microG Hizmet Çerçevesi (GSF)</string>
+    <string name="self_check_pkg_gsf">microG Hizmet Çerçevesi</string>
     <string name="self_check_name_app_installed"><xliff:g example="F-Droid">%1$s</xliff:g> yüklü mü: </string>
     <string name="self_check_name_correct_sig"><xliff:g example="F-Droid">%1$s</xliff:g> doğru imzaya sahip mi: </string>
     <string name="self_check_resolution_correct_sig"><xliff:g example="F-Droid">%1$s</xliff:g> uygulaması uyumlu değil veya doğru imzaya sahip değil. Lütfen hangi uygulamaların ve ROM\'ların uyumlu olduğuna dair rehbere göz atın.</string>
@@ -414,4 +414,20 @@
     <string name="in_app_reach_storage_usage">%%%1$d / %2$s kullanılıyor</string>
     <string name="in_app_reach_get_storage">Depolamayı al</string>
     <string name="in_app_reach_clean_up_storage">Depolamayı temizle</string>
+    <string name="pref_account_details_title">Hesap detayları</string>
+    <string name="pref_account_type_google">Google hesabı</string>
+    <string name="prefcat_account_timeline_title">Google Haritalar Zaman Çizelgesi</string>
+    <string name="pref_account_timeline_title">Konum geçmişini etkinleştir</string>
+    <string name="pref_account_timeline_summary">Google Haritalar Zaman Çizelgesi\'nin çalışabilmesi için bu hesabın konum geçmişini düzenli aralıklarla kaydedin.</string>
+    <string name="pref_account_timeline_upload_title">Sunucuyla senkronizasyona izin ver</string>
+    <string name="pref_account_timeline_upload_summary">Bu cihazın, bu hesabın konum geçmişini belirli aralıklarla Google sunucularına yüklemesine izin verin.</string>
+    <string name="pref_account_timeline_cloud_notice">Konum Geçmişi bu Google Hesabı ile senkronize edilir. Yükleme izni yalnızca bu cihaz için geçerlidir.</string>
+    <string name="prefcat_account_settings_title">Ayarlar</string>
+    <string name="pref_account_system_sync_title">Sistem hesabı senkronizasyon ayarları</string>
+    <string name="pref_account_timeline_loading">Hesap ayarları yükleniyor…</string>
+    <string name="pref_account_timeline_unavailable">Hesap ayarları şu anda kullanılamıyor.</string>
+    <string name="pref_account_timeline_restricted">Bu ayar, bu hesap için kısıtlanmıştır.</string>
+    <string name="pref_account_timeline_upload_disabled_on_device">Konum ayarlarında bu cihaz için Google sunucularıyla senkronizasyon devre dışı bırakılmıştır. Yukarıdaki yükleme ayarı, etkinleştirilene kadar bu cihazda herhangi bir etki göstermez.</string>
+    <string name="pref_account_timeline_disabled_on_device">Konum ayarlarında bu cihaz için Zaman Çizelgesi özelliği devre dışı bırakılmıştır. Bu özellik etkinleştirilene kadar yukarıdaki ayarların bu cihaz üzerinde herhangi bir etkisi olmayacaktır.</string>
+    <string name="pref_account_timeline_update_failed">Yerel yükleme tercihi kaydedildi, ancak hesap ayarı onaylanamadı. Sayfayı yenileyin ve tekrar deneyin.</string>
 </resources>

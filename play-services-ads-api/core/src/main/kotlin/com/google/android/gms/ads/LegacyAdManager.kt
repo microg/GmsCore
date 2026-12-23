@@ -8,6 +8,7 @@ import android.content.Context
 import android.util.Log
 import android.widget.FrameLayout
 import com.google.android.gms.ads.internal.AdRequestParcel
+import com.google.android.gms.ads.internal.appopen.client.IAppOpenAdLoadCallback
 import com.google.android.gms.ads.internal.client.AdSizeParcel
 import com.google.android.gms.ads.internal.client.IAdClickListener
 import com.google.android.gms.ads.internal.client.IAdListener
@@ -31,16 +32,25 @@ private const val TAG = "LegacyAdManager"
  */
 internal class LegacyAdManager(private val context: Context?) : IAdManager.Stub() {
     private val adView: FrameLayout? by lazy { context?.let { FrameLayout(it) } }
+    private var adListener: IAdListener? = null
+    private var appOpenAdLoadCallback: IAppOpenAdLoadCallback? = null
 
     override fun getView(): IObjectWrapper = ObjectWrapper.wrap(adView)
     override fun destroy() = Unit
     override fun loadAd(request: AdRequestParcel?): Boolean {
-        Log.w(TAG, "loadAd")
+        Log.d(TAG, "loadAd")
+        postNoFill(TAG) {
+            appOpenAdLoadCallback?.onAdFailedToLoadWithAdError(it)
+            appOpenAdLoadCallback?.onAdFailedToLoad(it.code)
+        }
+        postNoFill(TAG) { adListener?.onAdFailedToLoadWithAdError(it) }
         return false
     }
     override fun pause() = Unit
     override fun resume() = Unit
-    override fun setAdListener(listener: IAdListener?) = Unit
+    override fun setAdListener(listener: IAdListener?) {
+        adListener = listener
+    }
     override fun setAppEventListener(listener: IAppEventListener?) = Unit
     override fun getAdSize(): AdSizeParcel? = null
     override fun setAdSize(adSize: AdSizeParcel?) = Unit
@@ -48,8 +58,15 @@ internal class LegacyAdManager(private val context: Context?) : IAdManager.Stub(
     override fun setManualImpressionFlag(flag: Int) = Unit
     override fun getVideoController(): IVideoController? = null
     override fun setManualImpressionsEnabled(enabled: Boolean) = Unit
+    override fun setAppOpenAdLoadCallback(callback: IAppOpenAdLoadCallback?) {
+        Log.d(TAG, "setAppOpenAdLoadCallback: callback=${callback != null}")
+        appOpenAdLoadCallback = callback
+    }
     override fun setOnPaidEventListener(listener: IOnPaidEventListener?) = Unit
-    override fun loadAdWithCallback(request: AdRequestParcel?, callback: IAdLoadCallback?) = Unit
+    override fun loadAdWithCallback(request: AdRequestParcel?, callback: IAdLoadCallback?) {
+        Log.d(TAG, "loadAdWithCallback: callback=${callback != null}")
+        postNoFill(TAG) { error -> callback?.onAdFailedToLoad(error) }
+    }
     override fun showInterstitial(activityWrapper: IObjectWrapper?) = Unit
     override fun setFullScreenContentCallback(callback: IFullScreenContentCallback?) = Unit
     override fun setStartTimestampMillis(timestampMillis: Long) = Unit

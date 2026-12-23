@@ -408,7 +408,8 @@
         </receiver>
 
         <receiver
-            android:name="org.microg.gms.common.PersistentTrustedReceiver">
+            android:name="org.microg.gms.common.PersistentTrustedReceiver"
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.PACKAGE_DATA_CLEARED" />
                 <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED" />
@@ -786,7 +787,6 @@
             android:configChanges="keyboardHidden|keyboard|orientation|screenSize|smallestScreenSize|layoutDirection"
             android:excludeFromRecents="false"
             android:exported="true"
-            android:launchMode="singleTask"
             android:theme="@style/Theme.AppCompat.Dialog.Alert">
             <intent-filter>
                 <action android:name="com.google.android.gms.games.SHOW_SELECT_SNAPSHOT"/>

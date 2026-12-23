@@ -5,6 +5,8 @@
 
 package com.google.android.gms.fitness.internal;
 
-interface IReadRawCallback {
+import com.google.android.gms.fitness.result.ReadRawResult;
 
+interface IReadRawCallback {
+    void onResult(in ReadRawResult result) = 0;
 }

@@ -24,11 +24,11 @@ class PersistentTrustedReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
         val pkg = intent.data?.schemeSpecificPart ?: return
 
-        if ((Intent.ACTION_PACKAGE_REMOVED.contains(action)
+        if ((Intent.ACTION_PACKAGE_REMOVED == action
                     && intent.getBooleanExtra(Intent.EXTRA_DATA_REMOVED, false)
                     && !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false))
-            || Intent.ACTION_PACKAGE_FULLY_REMOVED.contains(action)
-            || Intent.ACTION_PACKAGE_DATA_CLEARED.contains(action)
+            || Intent.ACTION_PACKAGE_FULLY_REMOVED == action
+            || Intent.ACTION_PACKAGE_DATA_CLEARED == action
         ) {
             Log.d(TAG, "Package removed or data cleared: $pkg")
             val data = Data.Builder()
