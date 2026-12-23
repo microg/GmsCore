@@ -65,25 +65,27 @@ class HasCapabilitiesHandler(private val context: Context) {
     }
 
     /**
-     * Fetch the latest state, merge it into AccountManager, and emit the
-     * broadcast. Returns false on any error.
+     * Fetch and merge account state, broadcasting capability changes. An explicit
+     * flow forces a refresh by default and requires the response to include services.
      */
-    private fun syncOnce(account: Account): Boolean {
+    internal fun syncOnce(
+        account: Account,
+        flowName: Int? = null,
+        forceRefresh: Boolean = flowName != null,
+    ): Boolean {
         val lock = lockFor(account)
         return synchronized(lock) {
-            // Throttle: if a previous sync for this account succeeded within
-            // [SYNC_THROTTLE_MS], reuse that result. Failed syncs do not
-            // update the timestamp, so offline/retry paths are unaffected.
-            val since = SystemClock.elapsedRealtime() - (lastSyncAt[account] ?: 0L)
-            if (since < SYNC_THROTTLE_MS) {
-                Log.d(TAG, "syncOnce: throttled (${since}ms since last success)")
+            val lastSync = lastSyncAt[account]
+            if (!forceRefresh && lastSync != null && SystemClock.elapsedRealtime() - lastSync < SYNC_THROTTLE_MS) {
                 return@synchronized true
             }
             try {
                 Log.d(TAG, "syncOnce: ")
-                val resp = AccountStateClient(context).sync(account)
+                val resp = AccountStateClient(context).sync(account, flowName)
+                if (resp.capabilities == null && resp.services.isEmpty()) return@synchronized false
+
                 val fresh = resp.capabilities?.let { CapabilityStore.decode(it) }
-                    ?: CapabilityState(emptySet(), emptySet(), emptySet(), emptyMap(), emptyMap())
+                    ?: CapabilityStore.read(am, account)
 
                 val changed = CapabilityStore.writeMerged(am, account, fresh, resp.services)
 
@@ -93,7 +95,11 @@ class HasCapabilitiesHandler(private val context: Context) {
                             .putExtra(CapabilityBroadcasts.EXTRA_ACCOUNT, account)
                     )
                 }
-                lastSyncAt[account] = SystemClock.elapsedRealtime()
+                if (flowName != null && resp.services.isEmpty()) return@synchronized false
+
+                if (!forceRefresh || resp.capabilities != null) {
+                    lastSyncAt[account] = SystemClock.elapsedRealtime()
+                }
                 true
             } catch (e: Exception) {
                 Log.w(TAG, "Account state sync failed: ${e.message}")
@@ -134,7 +140,7 @@ class HasCapabilitiesHandler(private val context: Context) {
          */
         private val accountLocks = ConcurrentHashMap<Account, Any>()
 
-        /** Timestamp (elapsedRealtime) of the most recent successful sync. */
+        /** Timestamp (elapsedRealtime) used to throttle capability lookups. */
         private val lastSyncAt = ConcurrentHashMap<Account, Long>()
     }
 }
