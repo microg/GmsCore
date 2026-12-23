@@ -41,7 +41,7 @@ class AccountStateClient(private val context: Context) {
         private const val TIMEOUT_MS = 5_000
     }
 
-    fun sync(account: Account): AccountStateResponse {
+    fun sync(account: Account, flowName: Int? = null): AccountStateResponse {
         val token = fetchAccessToken(account)
             ?: throw IOException("couldn't fetch accessToken for AANG scope")
 
@@ -66,7 +66,7 @@ class AccountStateClient(private val context: Context) {
             setRequestProperty("app", Constants.GMS_PACKAGE_NAME)
             setRequestProperty("device", java.lang.Long.toHexString(LastCheckinInfo.read(context).androidId))
             setRequestProperty("gmsversion", Constants.GMS_VERSION_CODE.toString())
-            setRequestProperty("gmscoreFlow", GMSCORE_FLOW)
+            setRequestProperty("gmscoreFlow", flowName?.toString() ?: GMSCORE_FLOW)
         }
 
         try {
@@ -86,6 +86,7 @@ class AccountStateClient(private val context: Context) {
     private fun fetchAccessToken(account: Account): String? {
         return try {
             val authManager = AuthManager(context, account.name, Constants.GMS_PACKAGE_NAME, ACCOUNT_STATE_SCOPE)
+            authManager.accountType = account.type
             authManager.packageSignature = Constants.GMS_PACKAGE_SIGNATURE_SHA1
             authManager.requestAuth(false).auth
         } catch (e: Exception) {
