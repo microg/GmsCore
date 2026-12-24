@@ -212,7 +212,7 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
             if (authResponse.auth == null) return null
             return VerifyWithGoogleResult().apply {
                 serverAuthToken = authResponse.auth
-                grantedScopes = authResponse.grantedScopes?.split(" ")?.map { Scope(it) } ?: options.scopeUris.toList()
+                grantedScopes = authResponse.grantedScopes?.split(" ")?.filter { it.isNotEmpty() }?.map { Scope(it) }?.takeIf { it.isNotEmpty() } ?: options.scopeUris.toList()
             }
         }
 

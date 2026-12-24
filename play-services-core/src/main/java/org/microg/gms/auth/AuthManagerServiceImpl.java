@@ -95,14 +95,16 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         return getTokenWithAccount(new Account(accountName, AuthConstants.DEFAULT_ACCOUNT_TYPE), scope, extras);
     }
 
-    private List<Scope> getScopes(String scope) {
-        if (!scope.startsWith("oauth2:")) return null;
-        String[] strings = scope.substring(7).split(" ");
-        List<Scope> res = new ArrayList<Scope>();
-        for (String string : strings) {
-            res.add(new Scope(string));
+    private List<Scope> getScopes(String scope, boolean isOAuth) {
+        if (!isOAuth || scope == null) return null;
+        String normalized = scope.startsWith("oauth2:") ? scope.substring(7) : scope;
+        List<Scope> res = new ArrayList<>();
+        for (String string : normalized.split(" ")) {
+            if (!string.isEmpty()) {
+                res.add(new Scope(string));
+            }
         }
-        return res;
+        return res.isEmpty() ? null : res;
     }
 
     private static CharSequence getPackageLabel(String packageName, PackageManager pm) {
@@ -120,16 +122,22 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
 
     @Override
     public Bundle getTokenWithAccount(Account account, String scope, Bundle extras) {
-        String packageName = extras.getString(KEY_ANDROID_PACKAGE_NAME);
+        Bundle safeExtras = extras != null ? extras : Bundle.EMPTY;
+        String packageName = safeExtras.getString(KEY_ANDROID_PACKAGE_NAME);
         if (packageName == null || packageName.isEmpty())
-            packageName = extras.getString(KEY_CLIENT_PACKAGE_NAME);
-        packageName = PackageUtils.getAndCheckCallingPackage(context, packageName, extras.getInt(KEY_CALLER_UID, 0), extras.getInt(KEY_CALLER_PID, 0));
-        boolean notify = extras.getBoolean(KEY_HANDLE_NOTIFICATION, false);
+            packageName = safeExtras.getString(KEY_CLIENT_PACKAGE_NAME);
+        packageName = PackageUtils.getAndCheckCallingPackage(context, packageName, safeExtras.getInt(KEY_CALLER_UID, 0), safeExtras.getInt(KEY_CALLER_PID, 0));
+        return getTokenWithAccountChecked(account, scope, safeExtras, packageName, getCallingUid(), getCallingPid());
+    }
+
+    public Bundle getTokenWithAccountChecked(Account account, String scope, Bundle extras, String packageName, int callerUid, int callerPid) {
+        Bundle safeExtras = extras != null ? extras : Bundle.EMPTY;
+        boolean notify = safeExtras.getBoolean(KEY_HANDLE_NOTIFICATION, false);
 
         scope = Objects.equals(AuthConstants.SCOPE_OAUTH2, scope) ? AuthConstants.SCOPE_EM_OP_PRO : scope;
 
         if (!AuthConstants.SCOPE_GET_ACCOUNT_ID.equals(scope))
-            Log.d(TAG, "getToken: account:" + account.name + " scope:" + scope + " extras:" + extras + ", notify: " + notify);
+            Log.d(TAG, "getToken: account:" + account.name + " scope:" + scope + " extras:" + safeExtras + ", notify: " + notify);
 
         scope = Objects.equals(AuthConstants.SCOPE_OAUTH2, scope) ? AuthConstants.SCOPE_EM_OP_PRO : scope;
 
@@ -140,8 +148,8 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         scope = scope.replace("https://www.googleapis.com/auth/identity.plus.page.impersonation ", "");
 
         AuthManager authManager = new AuthManager(context, account.name, packageName, scope);
-        if (extras.containsKey(KEY_DELEGATION_TYPE) && extras.getInt(KEY_DELEGATION_TYPE) != 0 ) {
-            authManager.setDelegation(extras.getInt(KEY_DELEGATION_TYPE), extras.getString("delegatee_user_id"));
+        if (safeExtras.containsKey(KEY_DELEGATION_TYPE) && safeExtras.getInt(KEY_DELEGATION_TYPE) != 0) {
+            authManager.setDelegation(safeExtras.getInt(KEY_DELEGATION_TYPE), safeExtras.getString(KEY_DELEGATEE_USER_ID));
         }
         authManager.setOauth2Foreground(notify ? "0" : "1");
         Bundle result = new Bundle();
@@ -158,7 +166,8 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
                     Log.d(TAG, "getToken: " + res);
                 result.putString(KEY_AUTHTOKEN, res.auth);
                 Bundle details = new Bundle();
-                details.putParcelable("TokenData", new TokenData(res.auth, res.expiry, scope.startsWith("oauth2:"), getScopes(res.grantedScopes != null ? res.grantedScopes : scope)));
+                boolean isOAuth = scope.startsWith("oauth2:");
+                details.putParcelable("TokenData", new TokenData(res.auth, res.expiry, isOAuth, getScopes(res.grantedScopes != null ? res.grantedScopes : scope, isOAuth)));
                 result.putBundle("tokenDetails", details);
                 result.putString(KEY_ERROR, "OK");
             } else {
@@ -168,8 +177,8 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
                 i.putExtra(KEY_ACCOUNT_TYPE, authManager.getAccountType());
                 i.putExtra(KEY_ACCOUNT_NAME, account.name);
                 i.putExtra(KEY_AUTHTOKEN, scope);
-                i.putExtra(KEY_CALLER_UID, getCallingUid());
-                i.putExtra(KEY_CALLER_PID, getCallingPid());
+                i.putExtra(KEY_CALLER_UID, callerUid);
+                i.putExtra(KEY_CALLER_PID, callerPid);
                 i.putExtra(EXTRA_FROM_ACCOUNT_MANAGER, false);
                 i.putExtra(EXTRA_CONSENT_DATA, (byte[]) null);
                 try {

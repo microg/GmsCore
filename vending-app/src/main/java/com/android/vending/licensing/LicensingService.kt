@@ -16,6 +16,7 @@ import android.os.RemoteException
 import android.util.Log
 import com.android.vending.VendingPreferences.isLicensingEnabled
 import com.android.vending.VendingPreferences.isLicensingPurchaseFreeAppsEnabled
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.microg.gms.auth.AuthConstants
 import org.microg.gms.profile.ProfileManager.ensureInitialized
@@ -24,7 +25,7 @@ import org.microg.vending.billing.core.HttpClient
 
 class LicensingService : Service() {
     private lateinit var accountManager: AccountManager
-    private lateinit var androidId: String
+    private var androidId: String? = null
     private lateinit var httpClient: HttpClient
 
     private val mLicenseService: ILicensingService.Stub = object : ILicensingService.Stub() {
@@ -75,7 +76,7 @@ class LicensingService : Service() {
              */
             if (response?.result == LICENSED && response is V2Response) {
                 val bundle = Bundle()
-                Log.e(TAG, "checkLicenseV2 jwt: ${response.jwt}")
+                Log.d(TAG, "checkLicenseV2 received license JWT for $packageName")
                 bundle.putString(KEY_V2_RESULT_JWT, response.jwt)
 
                 try {
@@ -84,7 +85,7 @@ class LicensingService : Service() {
                     Log.w(TAG, "Remote threw an exception while returning license result ${response}")
                 }
             } else {
-                Log.i(TAG, "Suppressed negative license result for package $packageName")
+                Log.i(TAG, "Suppressed negative license result for package $packageName (result=${response?.result})")
             }
 
         }
@@ -124,6 +125,7 @@ class LicensingService : Service() {
                 return ErrorResponse(ERROR_NON_MATCHING_UID)
             }
 
+            val currentAndroidId = androidId ?: resolveAndroidId().also { androidId = it }
             val accounts = accountManager.getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)
             val packageManager = packageManager
 
@@ -134,27 +136,38 @@ class LicensingService : Service() {
             } else for (account: Account in accounts) {
 
                 lastResponse = httpClient.checkLicense(
-                    account, accountManager, androidId, packageInfo, packageName, request
+                    account, accountManager, currentAndroidId, packageInfo, packageName, request
                 )
 
                 if (lastResponse.result == LICENSED) {
-                    return lastResponse;
+                    return lastResponse
                 }
             }
 
             // Attempt to acquire license if app is free ("auto-purchase")
             if (isLicensingPurchaseFreeAppsEnabled(this@LicensingService)) {
                 Log.d(TAG, "Attempting to acquire license for free app $packageName")
-                val firstAccount = accounts[0]
-                if (httpClient.acquireFreeAppLicense(
-                        this@LicensingService,
-                        firstAccount,
-                        packageName
-                    )
-                ) {
-                    lastResponse = httpClient.checkLicense(
-                        firstAccount, accountManager, androidId, packageInfo, packageName, request
-                    )
+                for (account: Account in accounts) {
+                    val acquired = try {
+                        httpClient.acquireFreeAppLicense(
+                            this@LicensingService,
+                            account,
+                            packageName
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Auto-purchase failed for $packageName on account $account", e)
+                        false
+                    }
+                    if (acquired) {
+                        lastResponse = httpClient.checkLicense(
+                            account, accountManager, currentAndroidId, packageInfo, packageName, request
+                        )
+                        if (lastResponse.result == LICENSED) {
+                            return lastResponse
+                        }
+                    }
                 }
             } else {
                 Log.d(TAG, "Not auto-purchasing $packageName as it is disabled by the user")
@@ -184,22 +197,28 @@ class LicensingService : Service() {
         }
     }
 
-    override fun onBind(intent: Intent): IBinder {
-
-        ensureInitialized(this)
-
+    private fun resolveAndroidId(): String? = try {
         contentResolver.query(
             CHECKIN_SETTINGS_PROVIDER,
             arrayOf("androidId"),
             null,
             null,
             null
-        ).use { cursor ->
-            if (cursor != null) {
-                cursor.moveToNext()
-                androidId = java.lang.Long.toHexString(cursor.getLong(0))
+        )?.use { cursor ->
+            if (cursor.moveToNext() && !cursor.isNull(0)) {
+                java.lang.Long.toHexString(cursor.getLong(0))
+            } else {
+                null
             }
         }
+    } catch (e: Exception) {
+        Log.w(TAG, "Failed to query checkin androidId", e)
+        null
+    }
+
+    override fun onBind(intent: Intent): IBinder {
+        ensureInitialized(this)
+        androidId = resolveAndroidId()
         accountManager = AccountManager.get(this)
         httpClient = HttpClient()
 

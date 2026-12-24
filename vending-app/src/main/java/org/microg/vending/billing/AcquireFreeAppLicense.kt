@@ -4,7 +4,7 @@ import android.accounts.Account
 import android.content.Context
 import android.util.Log
 import io.ktor.client.plugins.ClientRequestException
-import io.ktor.utils.io.errors.IOException
+import kotlinx.coroutines.CancellationException
 import org.microg.gms.checkin.DeviceConfig
 import org.microg.gms.checkin.DeviceFeature
 import org.microg.gms.common.DeviceConfiguration
@@ -18,7 +18,14 @@ import org.microg.vending.billing.proto.BuyResponse
 import org.microg.vending.billing.proto.GoogleApiResponse
 
 suspend fun HttpClient.acquireFreeAppLicense(context: Context, account: Account, packageName: String): Boolean {
-    val authData = AuthManager.getAuthData(context, account)
+    val authData = try {
+        AuthManager.getAuthData(context, account)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e(TAG, "Unable to fetch auth data for $packageName", e)
+        return false
+    }
 
     val deviceInfo = createDeviceEnvInfo(context)
     if (deviceInfo == null || authData == null) {
@@ -36,7 +43,9 @@ suspend fun HttpClient.acquireFreeAppLicense(context: Context, account: Account,
             params = mapOf("doc" to packageName),
             adapter = GoogleApiResponse.ADAPTER
         ).payload?.detailsResponse
-    } catch (e: IOException) {
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
         Log.e(TAG, "Unable to auto-purchase $packageName because of a network error or unexpected response when gathering app data", e)
         return false
     }
@@ -52,9 +61,10 @@ suspend fun HttpClient.acquireFreeAppLicense(context: Context, account: Account,
     val offer = item.offer
     if (offer == null) {
         Log.e(TAG, "Unable to auto-purchase $packageName because the app is not being offered at the store")
+        return false
     }
 
-    val freeApp = item.offer?.micros == 0L
+    val freeApp = offer.micros == 0L
     if (!freeApp) {
         Log.e(TAG, "Unable to auto-purchase $packageName because it is not a free app")
         return false
