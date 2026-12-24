@@ -6,6 +6,7 @@
 package org.microg.gms.auth.blockstore
 
 import android.os.Bundle
+import android.os.RemoteException
 import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -31,6 +32,8 @@ import com.google.android.gms.common.api.internal.IStatusCallback
 import com.google.android.gms.common.internal.ConnectionInfo
 import com.google.android.gms.common.internal.GetServiceRequest
 import com.google.android.gms.common.internal.IGmsCallbacks
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.microg.gms.BaseService
 import org.microg.gms.common.GmsService
@@ -75,9 +78,15 @@ class BlobstoreServiceImpl(val blockStore: BlockStoreImpl, override val lifecycl
 
     override fun retrieveBytes(callback: IRetrieveBytesCallback?) {
         Log.d(TAG, "Method (retrieveBytes) called")
-        lifecycleScope.launch {
-            runCatching {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
                 callback?.onBytesResult(Status.SUCCESS, blockStore.retrieveBytes() ?: ByteArray(0))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RemoteException) {
+                Log.w(TAG, "Failed to deliver retrieveBytes result", e)
+            } catch (e: Exception) {
+                Log.w(TAG, "retrieveBytes failed", e)
             }
         }
     }
@@ -133,11 +142,17 @@ class BlobstoreServiceImpl(val blockStore: BlockStoreImpl, override val lifecycl
 
     override fun retrieveBytesWithRequest(callback: IRetrieveBytesCallback?, request: RetrieveBytesRequest?) {
         Log.d(TAG, "Method (retrieveBytesWithRequest: $request) called")
-        lifecycleScope.launch {
-            runCatching {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
                 val retrieveBytesResponse = blockStore.retrieveBytesWithRequest(request)
                 Log.d(TAG, "retrieveBytesWithRequest: retrieveBytesResponse: $retrieveBytesResponse")
                 callback?.onResponseResult(Status.SUCCESS, retrieveBytesResponse ?: RetrieveBytesResponse(Bundle.EMPTY, emptyList()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RemoteException) {
+                Log.w(TAG, "Failed to deliver retrieveBytesWithRequest result", e)
+            } catch (e: Exception) {
+                Log.w(TAG, "retrieveBytesWithRequest failed", e)
             }
         }
     }

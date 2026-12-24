@@ -9,6 +9,6 @@ import com.google.android.gms.common.api.Status;
 import com.google.android.gms.auth.blockstore.RetrieveBytesResponse;
 
 interface IRetrieveBytesCallback {
-    void onBytesResult(in Status status, in byte[] data);
-    void onResponseResult(in Status status, in RetrieveBytesResponse response);
+    oneway void onBytesResult(in Status status, in byte[] data);
+    oneway void onResponseResult(in Status status, in RetrieveBytesResponse response);
 }
