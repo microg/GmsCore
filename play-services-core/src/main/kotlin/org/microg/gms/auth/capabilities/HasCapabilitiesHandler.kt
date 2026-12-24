@@ -74,10 +74,13 @@ class HasCapabilitiesHandler(private val context: Context) {
             // Throttle: if a previous sync for this account succeeded within
             // [SYNC_THROTTLE_MS], reuse that result. Failed syncs do not
             // update the timestamp, so offline/retry paths are unaffected.
-            val since = SystemClock.elapsedRealtime() - (lastSyncAt[account] ?: 0L)
-            if (since < SYNC_THROTTLE_MS) {
-                Log.d(TAG, "syncOnce: throttled (${since}ms since last success)")
-                return@synchronized true
+            val last = lastSyncAt[account]
+            if (last != null) {
+                val since = SystemClock.elapsedRealtime() - last
+                if (since < SYNC_THROTTLE_MS) {
+                    Log.d(TAG, "syncOnce: throttled (${since}ms since last success)")
+                    return@synchronized true
+                }
             }
             try {
                 Log.d(TAG, "syncOnce: ")

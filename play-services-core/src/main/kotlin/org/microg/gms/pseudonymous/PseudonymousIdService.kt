@@ -45,7 +45,8 @@ class PseudonymousIdServiceImpl : IPseudonymousIdService.Stub() {
     }
 
     override fun getLastResetWallTimeMs(callbacks: IPseudonymousIdCallbacks?) {
-        Log.d(TAG, "Not yet implemented: getLastResetWallTimeMs")
+        Log.d(TAG, "getLastResetWallTimeMs is called")
+        runCatching { callbacks?.onGetLastResetWallTimeMsResponse(Status.SUCCESS, 0L) }
     }
 
 }

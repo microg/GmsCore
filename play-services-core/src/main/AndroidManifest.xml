@@ -1274,6 +1274,14 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name="org.microg.gms.auth.account.data.GoogleAuthService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.auth.account.authapi.START" />
+            </intent-filter>
+        </service>
+
         <service android:name=".semanticlocation.SemanticLocationService" android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.semanticlocation.service.START_ODLH" />
@@ -1420,6 +1428,14 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name="org.microg.gms.auth.aang.GoogleAuthAangService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.auth.aang.events.services.START" />
+            </intent-filter>
+        </service>
+
         <service android:name="org.microg.gms.DummyService">
             <intent-filter>
                 <action android:name="com.google.android.contextmanager.service.ContextManagerService.START" />
@@ -1432,19 +1448,16 @@
                 <action android:name="com.google.android.gms.appusage.service.START" />
                 <action android:name="com.google.android.gms.asterism.service.START" />
                 <action android:name="com.google.android.gms.audiomodem.service.AudioModemService.START" />
-                <action android:name="com.google.android.gms.auth.account.authapi.START" />
                 <action android:name="com.google.android.gms.auth.account.authenticator.auto.service.START" />
                 <action android:name="com.google.android.gms.auth.account.authenticator.chromeos.START" />
                 <action android:name="com.google.android.gms.auth.account.authenticator.tv.service.START" />
                 <action android:name="com.google.android.gms.auth.api.identity.service.credentialsaving.START" />
                 <action android:name="com.google.android.gms.auth.api.phone.service.InternalService.START" />
-                <action android:name="com.google.android.gms.auth.api.signin.service.START" />
                 <action android:name="com.google.android.gms.auth.config.service.START" />
                 <action android:name="com.google.android.gms.auth.cryptauth.cryptauthservice.START" />
                 <action android:name="com.google.android.gms.auth.proximity.devicesyncservice.START" />
                 <action android:name="com.google.android.gms.auth.proximity.securechannelservice.START" />
                 <action android:name="com.google.android.gms.auth.proximity.START" />
-                <action android:name="com.google.android.gms.auth.service.START" />
                 <action android:name="com.google.android.gms.backup.G1_BACKUP" />
                 <action android:name="com.google.android.gms.backup.G1_RESTORE" />
                 <action android:name="com.google.android.gms.backup.GMS_MODULE_RESTORE" />
@@ -1476,7 +1489,6 @@
                 <action android:name="com.google.android.gms.fonts.service.START" />
                 <action android:name="com.google.android.gms.freighter.service.START" />
                 <action android:name="com.google.android.gms.growth.service.START" />
-                <action android:name="com.google.android.gms.googlehelp.service.GoogleHelpService.START" />
                 <action android:name="com.google.android.gms.herrevad.services.LightweightNetworkQualityAndroidService.START" />
                 <action android:name="com.google.android.gms.identity.service.BIND" />
                 <action android:name="com.google.android.gms.instantapps.START" />
@@ -1487,7 +1499,6 @@
                 <action android:name="com.google.android.gms.learning.trainer.START" />
                 <action android:name="com.google.android.gms.learning.training.background.START" />
                 <action android:name="com.google.android.gms.locationsharing.api.START" />
-                <action android:name="com.google.android.gms.locationsharingreporter.service.START" />
                 <action android:name="com.google.android.gms.lockbox.service.START" />
                 <action android:name="com.google.android.gms.matchstick.lighter.service.START" />
                 <action android:name="com.google.android.gms.mdm.services.DeviceManagerApiService.START" />

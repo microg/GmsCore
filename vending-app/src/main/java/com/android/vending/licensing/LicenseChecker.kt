@@ -10,6 +10,9 @@ import android.util.Log
 import com.android.vending.AUTH_TOKEN_SCOPE
 import com.android.vending.buildRequestHeaders
 import com.android.vending.getAuthToken
+import io.ktor.client.plugins.ResponseException
+import io.ktor.http.HttpStatusCode
+import org.microg.gms.auth.AuthConstants
 import org.microg.vending.billing.core.HttpClient
 import org.microg.vending.billing.proto.GoogleApiResponse
 import java.io.IOException
@@ -100,14 +103,21 @@ suspend fun HttpClient.checkLicense(
     androidId: String?,
     packageInfo: PackageInfo,
     packageName: String,
-    queryData: LicenseRequestParameters
-) : LicenseResponse {
+    queryData: LicenseRequestParameters,
+    retryOnUnauthorized: Boolean = true
+): LicenseResponse {
 
     val auth = try {
         getAuthToken(accountManager, account, AUTH_TOKEN_SCOPE)
             .getString(AccountManager.KEY_AUTHTOKEN)
     } catch (e: AuthenticatorException) {
-        Log.e(TAG, "Could not fetch auth token for account $account")
+        Log.e(TAG, "Could not fetch auth token for account $account", e)
+        return ErrorResponse(ERROR_CONTACTING_SERVER)
+    } catch (e: IOException) {
+        Log.e(TAG, "Network error while fetching auth token for account $account", e)
+        return ErrorResponse(ERROR_CONTACTING_SERVER)
+    } catch (e: OperationCanceledException) {
+        Log.e(TAG, "Auth token request canceled for account $account", e)
         return ErrorResponse(ERROR_CONTACTING_SERVER)
     }
 
@@ -115,7 +125,7 @@ suspend fun HttpClient.checkLicense(
         return ErrorResponse(ERROR_CONTACTING_SERVER)
     }
 
-    val decodedAndroidId = androidId?.toLong(16) ?: 1
+    val decodedAndroidId = androidId?.toLongOrNull(16) ?: 1L
 
     return try {
         when (queryData) {
@@ -126,6 +136,15 @@ suspend fun HttpClient.checkLicense(
                 packageName, auth, packageInfo.versionCode, decodedAndroidId
             )
         } ?: ErrorResponse(NOT_LICENSED)
+    } catch (e: ResponseException) {
+        if (retryOnUnauthorized && e.response.status == HttpStatusCode.Unauthorized) {
+            Log.w(TAG, "License request unauthorized for $packageName; invalidating token and retrying")
+            accountManager.invalidateAuthToken(AuthConstants.DEFAULT_ACCOUNT_TYPE, auth)
+            checkLicense(account, accountManager, androidId, packageInfo, packageName, queryData, retryOnUnauthorized = false)
+        } else {
+            Log.e(TAG, "License server returned HTTP ${e.response.status.value} for $packageName", e)
+            ErrorResponse(ERROR_CONTACTING_SERVER)
+        }
     } catch (e: IOException) {
         Log.e(TAG, "Encountered a network error during operation", e)
         ErrorResponse(ERROR_CONTACTING_SERVER)
@@ -139,7 +158,8 @@ suspend fun HttpClient.makeLicenseV1Request(
 ): V1Response? = get(
     url = "https://play-fe.googleapis.com/fdfe/apps/checkLicense?pkgn=$packageName&vc=$versionCode&nnc=$nonce",
     headers = buildRequestHeaders(auth, androidId),
-    adapter = GoogleApiResponse.ADAPTER
+    adapter = GoogleApiResponse.ADAPTER,
+    cache = false
 ).payload?.licenseV1Response?.let {
     if (it.result != null && it.signedData != null && it.signature != null) {
         V1Response(it.result, it.signedData, it.signature)
@@ -154,7 +174,8 @@ suspend fun HttpClient.makeLicenseV2Request(
 ): V2Response? = get(
     url = "https://play-fe.googleapis.com/fdfe/apps/checkLicenseServerFallback?pkgn=$packageName&vc=$versionCode",
     headers = buildRequestHeaders(auth, androidId),
-    adapter = GoogleApiResponse.ADAPTER
+    adapter = GoogleApiResponse.ADAPTER,
+    cache = false
 ).payload?.licenseV2Response?.license?.jwt?.takeIf { it.isNotEmpty() }?.let {
     // Field present and non-empty ←→ user has license
     V2Response(LICENSED, it)

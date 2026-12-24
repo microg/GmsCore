@@ -81,6 +81,7 @@ public class AuthResponse {
         String[] entries = result.split("\n");
         for (String s : entries) {
             String[] keyValuePair = s.split("=", 2);
+            if (keyValuePair.length < 2) continue;
             String key = keyValuePair[0].trim();
             String value = keyValuePair[1].trim();
             try {

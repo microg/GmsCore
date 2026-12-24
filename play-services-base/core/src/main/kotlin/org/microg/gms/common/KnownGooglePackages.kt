@@ -241,6 +241,12 @@ private val KNOWN_GOOGLE_PACKAGES = mapOf(
         setOf(ACCOUNT, AUTH, OWNER)
     ),
 
+    // Google Antigravity
+    Pair(
+        PackageAndCertHash("com.google.android.apps.antigravity", SHA1, "23508e20330e66922857b7be3ad8a227a147ff11"),
+        setOf(ACCOUNT, AUTH, OWNER)
+    ),
+
     // Online Insights Study
     Pair(
         PackageAndCertHash("com.google.android.apps.onlineinsightspanel", SHA256, "ddc56d76cf04eea28bae7a02e1a8f5f0e45fc275880386986ceb6f5615230f9d"),

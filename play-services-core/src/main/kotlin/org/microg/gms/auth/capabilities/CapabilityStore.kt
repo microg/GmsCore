@@ -93,11 +93,13 @@ object CapabilityStore {
             else -> realPending += cap
         }
 
+        val normalizedVis = fresh.visibilityByCap.mapValues { (_, pkgs) -> pkgs.toSortedSet().toList() }
+
         am.setUserData(acc, UserDataKeys.ENABLED_CAPS, enabled.joinToString(","))
         am.setUserData(acc, UserDataKeys.DISABLED_CAPS, disabled.joinToString(","))
         am.setUserData(acc, UserDataKeys.FAILED_CAPS, realPending.joinToString(","))
         am.setUserData(acc, UserDataKeys.CAPABILITIES_VERSION, "1")
-        am.setUserData(acc, UserDataKeys.PACKAGE_VISIBILITY, encodeVisMap(fresh.visibilityByCap))
+        am.setUserData(acc, UserDataKeys.PACKAGE_VISIBILITY, encodeVisMap(normalizedVis))
         am.setUserData(acc, UserDataKeys.SYNC_TIME, encodeSyncMap(fresh.syncTimeByCap))
 
         am.setUserData(
@@ -119,7 +121,7 @@ object CapabilityStore {
 
         return old.enabled != enabled ||
                 old.disabled != disabled ||
-                old.visibilityByCap != fresh.visibilityByCap
+                old.visibilityByCap != normalizedVis
     }
 
     /**
@@ -159,7 +161,7 @@ object CapabilityStore {
         if (raw.isNullOrEmpty()) return emptyMap()
         return raw.split(';').mapNotNull {
             val parts = it.split(':', limit = 2)
-            if (parts.size != 2) null else parts[0] to parts[1].split(',')
+            if (parts.size != 2) null else parts[0] to parts[1].split(',').filter { pkg -> pkg.isNotEmpty() }
         }.toMap()
     }
 
