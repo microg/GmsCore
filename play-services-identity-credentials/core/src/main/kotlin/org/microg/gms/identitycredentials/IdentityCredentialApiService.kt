@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import org.microg.gms.BaseService
 import org.microg.gms.common.AccountUtils
 import org.microg.gms.common.GmsService
+import org.microg.gms.common.PackageUtils
 import org.microg.gms.fido.core.Database
 import org.microg.gms.profile.Build
 import org.microg.gms.profile.ProfileManager
@@ -84,12 +85,14 @@ class IdentityCredentialApiService : BaseService(TAG, GmsService.IDENTITY_CREDEN
 
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
         Log.d(TAG, "handleServiceRequest pkg=${request.packageName}")
+        val clientPackageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
+            ?: throw IllegalArgumentException("Missing package name")
         val connectionInfo = ConnectionInfo()
         connectionInfo.features = FEATURES
         ProfileManager.ensureInitialized(this)
         callback.onPostInitCompleteWithConnectionInfo(
             ConnectionResult.SUCCESS,
-            IdentityCredentialApiServiceImpl(this, request.packageName, lifecycle).asBinder(),
+            IdentityCredentialApiServiceImpl(this, clientPackageName, lifecycle).asBinder(),
             connectionInfo
         )
     }

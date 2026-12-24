@@ -1,3 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="exposure_notify_off_title">התראות על חשיפה אינן פעילות</string>
+    <string name="exposure_notify_off_bluetooth">עליך להפעיל Bluetooth כדי לקבל התראות על חשיפה.</string>
+    <string name="exposure_notify_off_location">נדרשת גישה למיקום כדי לקבל התראות על חשיפה.</string>
+    <string name="exposure_notify_off_bluetooth_location">עליך להפעיל Bluetooth וגישה למיקום כדי לקבל התראות על חשיפה.</string>
+    <string name="exposure_notify_off_nearby">התראות על חשיפה דורשות הרשאות נוספות כדי לפעול</string>
+    <string name="service_name_exposure">התראות על חשיפה</string>
+    <string name="pref_exposure_enable_info_summary">כדי להפעיל התראות על חשיפה, פתח אפליקציה כלשהי שתומכת בהן.</string>
+    <string name="pref_exposure_error_bluetooth_off_title">הפעלת Bluetooth</string>
+    <string name="pref_exposure_error_location_off_title">פתיחת הגדרות המיקום</string>
+    <string name="pref_exposure_error_bluetooth_unsupported_summary">למרבה הצער, המכשיר שלך אינו תואם להתראות על חשיפה.</string>
+    <string name="pref_exposure_error_bluetooth_no_advertise_summary">למרבה הצער, המכשיר שלך תואם להתראות על חשיפה באופן חלקי בלבד. תוכל לקבל התראות על מגעי סיכון, אך לא תוכל להתריע לאחרים.</string>
+    <string name="prefcat_exposure_apps_title">אפליקציות המשתמשות בהתראות על חשיפה</string>
+    <string name="pref_exposure_collected_rpis_title">מזהים שנאספו</string>
+    <string name="pref_exposure_collected_rpis_summary"><xliff:g example="63">%1$d</xliff:g> מזהים בשעה האחרונה</string>
+    <string name="pref_exposure_advertising_id_title">המזהה המשודר כעת</string>
+    <string name="prefcat_exposure_app_report_title">חשיפות שדווחו</string>
+    <string name="pref_exposure_app_report_updated_title">עודכן: <xliff:g example="Today, 14:02">%1$s</xliff:g></string>
+    <string name="pref_exposure_app_report_entry_time_short">פחות מ-5 דקות</string>
+    <string name="pref_exposure_app_report_entry_time_about">כ-<xliff:g example="13">%1$d</xliff:g> דקות</string>
+    <string name="pref_exposure_app_report_entry_distance_close">חשיפה מטווח קרוב</string>
+    <string name="pref_exposure_app_report_entry_distance_far">חשיפה מטווח רחוק</string>
+    <string name="pref_exposure_app_report_entry_combined"><xliff:g example="About 12 minutes">%1$s</xliff:g>, <xliff:g example="distant exposure">%2$s</xliff:g></string>
+    <string name="pref_exposure_app_last_report_summary_diagnosis_keys">עובדו <xliff:g example="121031">%1$d</xliff:g> מפתחות אבחון.</string>
+    <string name="pref_exposure_app_last_report_summary_encounters_no">לא דווח על מפגשי חשיפה.</string>
+    <string name="pref_exposure_app_last_report_summary_encounters_prefix">דווח על <xliff:g example="3">%1$d</xliff:g> מפגשי חשיפה:</string>
+    <string name="pref_exposure_app_last_report_summary_encounters_line"><xliff:g example="Yesterday, 12:00 - 14:00">%1$s</xliff:g>, ציון סיכון <xliff:g example="99">%2$d</xliff:g></string>
+    <string name="pref_exposure_app_last_report_summary_encounters_suffix">הערה: ציון הסיכון מוגדר על ידי האפליקציה. מספרים גבוהים עשויים להצביע על סיכון נמוך, ולהיפך.</string>
+    <string name="pref_exposure_app_api_usage_title">שימוש ב-API ב-14 הימים האחרונים</string>
+    <string name="pref_exposure_app_api_usage_summary_line"><xliff:g example="12">%1$d</xliff:g> קריאות ל-<xliff:g example="provideDiagnosisKeys">%2$s</xliff:g></string>
+    <string name="prefcat_exposure_rpis_histogram_title"><xliff:g example="230">%1$d</xliff:g> מזהים נאספו</string>
+    <string name="pref_exposure_rpis_histogram_legend_no_records">אין רשומות</string>
+    <string name="pref_exposure_rpis_histogram_legend_records"><xliff:g example="0 - 50">%1$s</xliff:g> מזהים בשעה</string>
+    <string name="pref_exposure_rpi_delete_all_title">מחיקה</string>
+    <string name="pref_exposure_rpi_delete_all_summary">מחיקת כל המזהים שנאספו</string>
+    <string name="pref_exposure_rpi_delete_all_warning">מחיקת המזהים שנאספו תמנע את האפשרות להתריע לך אם מישהו שהיית במגע איתו ב-14 הימים האחרונים יאובחן כחיובי.</string>
+    <string name="pref_exposure_rpi_delete_all_warning_confirm_button">למחוק בכל זאת</string>
+    <string name="pref_exposure_rpi_export_title">ייצוא</string>
+    <string name="pref_exposure_rpi_export_summary">ייצוא המזהים שנאספו לניתוח מורחב באפליקציה אחרת.</string>
+    <string name="pref_exposure_info_summary">ה-API של התראות על חשיפה מאפשר לאפליקציות להתריע לך אם נחשפת למי שדיווח שאובחן כחיובי.\n\nהתאריך, משך החשיפה ועוצמת האות הקשורים לחשיפה ישותפו עם האפליקציה המתאימה.</string>
+    <string name="pref_exposure_rpis_details_summary">כאשר ה-API של התראות על חשיפה מופעל, המכשיר שלך אוסף באופן פסיבי מזהים (הנקראים Rolling Proximity Identifiers, או RPI) ממכשירים סמוכים.\n\nכאשר בעלי מכשירים מדווחים שאובחנו כחיוביים, ניתן לשתף את המזהים שלהם. המכשיר שלך בודק אם אחד מהמזהים הידועים של מאובחנים תואם לאחד מהמזהים שנאספו, ומחשב את הסיכון שלך להידבקות.</string>
+    <string name="exposure_enable_switch">שימוש בהתראות על חשיפה</string>
+    <string name="exposure_confirm_start_title">להפעיל את ההתראות על חשיפה?</string>
+    <string name="exposure_confirm_start_summary">הטלפון שלך צריך להשתמש ב-Bluetooth כדי לאסוף מזהים ולשתף אותם באופן מאובטח עם טלפונים אחרים בקרבת מקום.\n\nהאפליקציה <xliff:g example="Corona-Warn">%1$s</xliff:g> יכולה להתריע לך אם נחשפת למי שדיווח שאובחן כחיובי.\n\nהתאריך, משך החשיפה ועוצמת האות הקשורים לחשיפה ישותפו עם האפליקציה.</string>
+    <string name="exposure_confirm_start_button">הפעל</string>
+    <string name="exposure_confirm_stop_title">לכבות את ההתראות על חשיפה?</string>
+    <string name="exposure_confirm_stop_summary">לאחר כיבוי ההתראות על חשיפה, לא תקבל עוד התראה אם נחשפת למי שדיווח שאובחן כחיובי.</string>
+    <string name="exposure_confirm_stop_button">כיבוי</string>
+    <string name="exposure_confirm_keys_title">לשתף את המזהים שלך עם <xliff:g example="Corona-Warn">%1$s</xliff:g>\?</string>
+    <string name="exposure_confirm_keys_summary">המזהים שלך מ-14 הימים האחרונים ישמשו כדי להתריע בפני אחרים שהיית בקרבתם על חשיפה אפשרית.\n\nהזהות שלך ותוצאת הבדיקה שלך לא ישותפו עם אנשים אחרים.</string>
+    <string name="exposure_confirm_keys_button">שיתוף</string>
+    <string name="exposure_confirm_permission_description"><xliff:g example="microG Services">%1$s</xliff:g> זקוק להרשאות נוספות.</string>
+    <string name="exposure_confirm_permission_button">מתן הרשאה</string>
+    <string name="exposure_confirm_bluetooth_description">עליך להפעיל Bluetooth.</string>
+    <string name="exposure_confirm_location_description">נדרשת גישה למיקום.</string>
+    <string name="exposure_confirm_button">הפעלה</string>
+    <string name="pref_exposure_error_nearby_not_granted_title">נדרשות הרשאות חדשות</string>
+    <string name="pref_exposure_error_nearby_not_granted_description">הקש כדי להעניק להתראות על חשיפה את ההרשאות הנדרשות</string>
+    <string name="exposure_grant_background_location_description">כמעט סיימנו! עליך להפעיל גישה למיקום ברקע על ידי בחירה באפשרות \'לאפשר כל הזמן\' במסך הבא. לאחר מכן לחץ על \'חזרה\'.</string>
+    <string name="exposure_grant_background_location_button">עדכון הגדרות</string>
 </resources>

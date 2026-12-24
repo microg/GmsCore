@@ -432,6 +432,22 @@ Ceci peut prendre plusieurs minutes."</string>
     <string name="pref_passkey_manager_transport_hybrid">Hybride</string>
     <string name="pref_passkey_manager_credential_id_format_internal">ID : %1$s</string>
     <string name="in_app_reach_storage_usage">%1$d%% sur %2$s utilisés</string>
-    <string name="in_app_reach_get_storage">Voir le stockage</string>
+    <string name="in_app_reach_get_storage">Obtenir du stockage</string>
     <string name="in_app_reach_clean_up_storage">Nettoyer le stockage</string>
+    <string name="pref_account_details_title">Détails du compte</string>
+    <string name="pref_account_type_google">Compte Google</string>
+    <string name="prefcat_account_timeline_title">Vos trajets Google Maps</string>
+    <string name="pref_account_timeline_title">Activer l\'historique de localisation</string>
+    <string name="pref_account_timeline_summary">Sauvegarder régulièrement l\'historique de localisation de ce compte afin que Vos trajets Google Maps puisse fonctionner.</string>
+    <string name="pref_account_timeline_upload_title">Autoriser la synchronisation sur le serveur</string>
+    <string name="pref_account_timeline_upload_summary">Permettre à cet appareil d\'envoyer périodiquement l\'historique de localisation de ce compte sur les serveurs Google.</string>
+    <string name="pref_account_timeline_cloud_notice">L\'historique de localisation est synchronisé avec ce compte Google. L\'autorisation de téléchargement s\'applique uniquement à cet appareil.</string>
+    <string name="prefcat_account_settings_title">Paramètres</string>
+    <string name="pref_account_system_sync_title">Paramètres système de synchronisation du compte</string>
+    <string name="pref_account_timeline_loading">Chargement des paramètres du compte…</string>
+    <string name="pref_account_timeline_unavailable">Les paramètres du compte sont actuellement indisponibles.</string>
+    <string name="pref_account_timeline_restricted">Ce paramètre est restreint pour ce compte.</string>
+    <string name="pref_account_timeline_upload_disabled_on_device">La synchronisation vers les serveurs Google est désactivée pour cet appareil dans les paramètres de localisation. Le paramètre de téléchargement ci-dessus n\'a aucun effet sur cet appareil jusqu\'à ce qu\'il soit activé.</string>
+    <string name="pref_account_timeline_disabled_on_device">L\'historique de vos trajets est désactivé pour cet appareil dans les paramètres de localisation. Les paramètres ci-dessus n\'ont aucun effet sur cet appareil jusqu\'à ce qu\'il soit activé.</string>
+    <string name="pref_account_timeline_update_failed">La préférence de téléchargement a été enregistrée localement, mais le paramétrage du compte n\'a pas pu être confirmé. Rafraîchir et réessayer.</string>
 </resources>

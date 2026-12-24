@@ -424,4 +424,22 @@ Dies kann etwas dauern."</string>
     <string name="pref_passkey_manager_transport_hybrid">Hybrid</string>
     <string name="pref_passkey_manager_description">Wenn Apps von Drittanbietern Passkeys registrieren, speichert microG einen lokalen Eintrag. Wenn eine App einen Passkey löscht, ohne microG darüber zu informieren, kann dieser Eintrag zurückbleiben. Solche Resteinträge kannst du hier entfernen.</string>
     <string name="pref_passkey_manager_delete_dialog_message">Passkey für „%2$s“ auf „%1$s“ löschen. Dieser Vorgang kann nicht rückgängig gemacht werden; du musst einen neuen Passkey registrieren, um dich erneut anzumelden.</string>
+    <string name="in_app_reach_storage_usage">%1$d%% von %2$s belegt</string>
+    <string name="in_app_reach_clean_up_storage">Speicher bereinigen</string>
+    <string name="pref_account_details_title">Kontodetails</string>
+    <string name="pref_account_type_google">Google-Konto</string>
+    <string name="prefcat_account_timeline_title">Google Maps-Zeitleiste</string>
+    <string name="pref_account_timeline_title">Standortverlauf aktivieren</string>
+    <string name="pref_account_timeline_summary">Den Standortverlauf dieses Kontos regelmäßig speichern, damit die Google Maps-Zeitleiste funktioniert.</string>
+    <string name="pref_account_timeline_upload_title">Synchronisierung mit dem Server zulassen</string>
+    <string name="pref_account_timeline_upload_summary">Diesem Gerät erlauben, den Standortverlauf dieses Kontos regelmäßig auf Google-Server hochzuladen.</string>
+    <string name="pref_account_timeline_cloud_notice">Der Standortverlauf wird mit diesem Google-Konto synchronisiert. Die Hochladeberechtigung gilt nur für dieses Gerät.</string>
+    <string name="prefcat_account_settings_title">Einstellungen</string>
+    <string name="pref_account_system_sync_title">Einstellungen für die Synchronisierung von Systemkonten</string>
+    <string name="pref_account_timeline_loading">Kontoeinstellungen werden geladen …</string>
+    <string name="pref_account_timeline_unavailable">Kontoeinstellungen sind derzeit nicht verfügbar.</string>
+    <string name="pref_account_timeline_restricted">Diese Einstellung ist für dieses Konto eingeschränkt.</string>
+    <string name="pref_account_timeline_upload_disabled_on_device">Die Synchronisierung mit den Google-Servern ist für dieses Gerät in den Standorteinstellungen ausgeschaltet. Die oben angegebene Hochladeinstellung hat auf diesem Gerät keine Auswirkung, solange sie nicht eingeschaltet ist.</string>
+    <string name="pref_account_timeline_disabled_on_device">Die Zeitleiste ist in den Standorteinstellungen für dieses Gerät ausgeschaltet. Die oben genannten Einstellungen haben auf diesem Gerät keine Auswirkung, bis sie eingeschaltet wird.</string>
+    <string name="pref_account_timeline_update_failed">Die lokale Hochladeeinstellung wurde gespeichert, die Kontoeinstellung konnte jedoch nicht bestätigt werden. Bitte aktualisieren und erneut versuchen.</string>
 </resources>

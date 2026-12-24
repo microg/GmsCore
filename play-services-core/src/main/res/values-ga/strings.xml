@@ -419,4 +419,20 @@
     <string name="in_app_reach_storage_usage">Úsáidtear %1$d%% de %2$s</string>
     <string name="in_app_reach_get_storage">Faigh stóráil</string>
     <string name="in_app_reach_clean_up_storage">Glan suas an stóráil</string>
+    <string name="pref_account_details_title">Sonraí cuntais</string>
+    <string name="pref_account_type_google">Cuntas Google</string>
+    <string name="prefcat_account_timeline_title">Amllíne Google Maps</string>
+    <string name="pref_account_timeline_title">Cumasaigh stair na suíomhanna</string>
+    <string name="pref_account_timeline_summary">Sábháil stair suímh an chuntais seo go tréimhsiúil ionas gur féidir le Google Maps Timeline feidhmiú.</string>
+    <string name="pref_account_timeline_upload_title">Ceadaigh sioncronú leis an bhfreastalaí</string>
+    <string name="pref_account_timeline_upload_summary">Ceadaigh don fheiste seo stair suímh an chuntais seo a uaslódáil chuig freastalaithe Google go tréimhsiúil.</string>
+    <string name="pref_account_timeline_cloud_notice">Tá Stair na Suíomhanna sioncronaithe leis an gCuntas Google seo. Ní bhaineann an cead uaslódála ach leis an bhfeiste seo.</string>
+    <string name="prefcat_account_settings_title">Socruithe</string>
+    <string name="pref_account_system_sync_title">Socruithe sioncronaithe cuntas córais</string>
+    <string name="pref_account_timeline_loading">Socruithe cuntais á luchtú…</string>
+    <string name="pref_account_timeline_unavailable">Níl socruithe cuntais ar fáil faoi láthair.</string>
+    <string name="pref_account_timeline_restricted">Tá an socrú seo srianta don chuntas seo.</string>
+    <string name="pref_account_timeline_upload_disabled_on_device">Tá sioncronú le freastalaithe Google múchta don fheiste seo i socruithe suímh. Níl aon éifeacht ag an socrú uaslódála thuas ar an bhfeiste seo go dtí go gcuirtear ar siúl é.</string>
+    <string name="pref_account_timeline_disabled_on_device">Tá an Líne Ama múchta don fheiste seo i socruithe suímh. Níl aon éifeacht ag na socruithe thuas ar an bhfeiste seo go dtí go gcuirtear ar siúl í.</string>
+    <string name="pref_account_timeline_update_failed">Sábháladh an rogha uaslódála áitiúil, ach níorbh fhéidir an socrú cuntais a dheimhniú. Athnuaigh an leathanach agus bain triail as arís.</string>
 </resources>

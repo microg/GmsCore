@@ -42,9 +42,9 @@ import kotlinx.coroutines.sync.withLock
 import org.microg.gms.auth.phone.SmsRetrieverRequestType.RETRIEVER
 import org.microg.gms.auth.phone.SmsRetrieverRequestType.USER_CONSENT
 import org.microg.gms.common.Constants
-import org.microg.gms.utils.getSignatures
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
+import org.microg.gms.common.IIntentMessenger
+import org.microg.gms.common.InternalIntentMessenger
+import org.microg.gms.utils.getSmsRetrieverHashString
 import java.util.concurrent.atomic.AtomicInteger
 
 
@@ -141,20 +141,17 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
     private fun sendUserConsentBroadcast(request: SmsRetrieverRequest, messageBody: String) {
         val userConsentIntent = Intent(context, UserConsentPromptActivity::class.java)
         userConsentIntent.setPackage(Constants.GMS_PACKAGE_NAME)
-        userConsentIntent.putExtra(EXTRA_MESSENGER, Messenger(object : Handler(Looper.getMainLooper()) {
-            override fun handleMessage(msg: Message) {
-                if (Binder.getCallingUid() == Process.myUid()) {
-                    if (msg.what == MSG_REQUEST_MESSAGE_BODY) {
-                        msg.replyTo?.send(Message.obtain().apply {
-                            what = 1
-                            data = bundleOf("message" to messageBody)
-                        })
-                    } else if (msg.what == MSG_CONSUME_MESSAGE) {
-                        finishRequest(request)
-                    }
+        val mainHandler = Handler(Looper.getMainLooper())
+        val messenger = InternalIntentMessenger { intent ->
+            when (intent.action) {
+                ACTION_REQUEST_MESSAGE_BODY -> {
+                    val replyTo = intent.extras?.getBinder(EXTRA_REPLY_TO)?.let { IIntentMessenger.Stub.asInterface(it) } ?: return@InternalIntentMessenger
+                    replyTo.sendIntent(Intent(ACTION_REQUEST_MESSAGE_BODY).putExtra(EXTRA_MESSAGE_BODY, messageBody))
                 }
+                ACTION_CONSUME_MESSAGE -> mainHandler.post { finishRequest(request) }
             }
-        }))
+        }
+        userConsentIntent.putExtras(bundleOf(EXTRA_MESSENGER to messenger))
 
         sendReply(request, Status.SUCCESS, bundleOf(SmsRetriever.EXTRA_CONSENT_INTENT to userConsentIntent), false)
     }
@@ -270,19 +267,12 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
         }
     }
 
-    @TargetApi(19)
-    fun getHashString(packageName: String): String {
-        val signature =
-            context.packageManager.getSignatures(packageName).firstOrNull()?.toCharsString() ?: throw RuntimeException("No signature found for $packageName")
-        val appInfo = "$packageName $signature"
-        val messageDigest = MessageDigest.getInstance("SHA-256")
-        messageDigest.update(appInfo.toByteArray(StandardCharsets.UTF_8))
-        return Base64.encodeToString(messageDigest.digest(), Base64.NO_PADDING or Base64.NO_WRAP).substring(0, 11)
-    }
+    fun getHashString(packageName: String): String =
+        context.packageManager.getSmsRetrieverHashString(packageName)
 
     private fun anyOtherPackageHasHashString(packageName: String, hashString: String): Boolean {
         val collision = context.packageManager.getInstalledPackages(0)
-            .firstOrNull { it.packageName != packageName && getHashString(it.packageName) == hashString } ?: return false
+            .firstOrNull { it.packageName != packageName && runCatching {  getHashString(it.packageName) }.getOrNull() == hashString } ?: return false
 
         Log.w(TAG, "Hash string collision between $packageName and ${collision.packageName} (both are $hashString)")
         return true
