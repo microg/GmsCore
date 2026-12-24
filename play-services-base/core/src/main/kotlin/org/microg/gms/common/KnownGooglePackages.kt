@@ -172,7 +172,7 @@ private val KNOWN_GOOGLE_PACKAGES = mapOf(
     // Fitbit
     Pair(
         PackageAndCertHash("com.fitbit.FitbitMobile", SHA256, "fa6a198803aac1939fed6bab9295e5184c00966bf912f8c5faff26576cc770ff"),
-        setOf(ACCOUNT, AUTH, OWNER)
+        setOf(ACCOUNT, AUTH, OWNER, APP_CERT)
     ),
 
     // Google Tasks
