@@ -43,6 +43,7 @@ public final class GcmConstants {
     public static final String EXTRA_DELAY = "google.delay";
     public static final String EXTRA_DELETE = "delete";
     public static final String EXTRA_ERROR = "error";
+    public static final String EXTRA_DELIVERED_PRIORITY = "google.delivered_priority";
     public static final String EXTRA_FROM = "from";
     public static final String EXTRA_GSF_INTENT = "GSF";
     public static final String EXTRA_GMS_VERSION = "gmsv";
@@ -51,6 +52,7 @@ public final class GcmConstants {
     public static final String EXTRA_MESSENGER = "google.messenger";
     public static final String EXTRA_MESSAGE_TYPE = "message_type";
     public static final String EXTRA_MESSAGE_ID = "google.message_id";
+    public static final String EXTRA_ORIGINAL_PRIORITY = "google.original_priority";
     public static final String EXTRA_OS_VERSION = "osv";
     public static final String EXTRA_PENDING_INTENT = "com.google.android.gms.gcm.PENDING_INTENT";
     public static final String EXTRA_PUBLIC_KEY = "pub2";

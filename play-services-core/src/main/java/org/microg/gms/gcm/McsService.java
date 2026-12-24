@@ -104,6 +104,8 @@ public class McsService extends Service implements Handler.Callback {
     public static final int[] SERVICE_PORTS = {5228, 443};
 
     private static final int WAKELOCK_TIMEOUT = 5000;
+    private static final int MCS_HIGH_PRIORITY_THRESHOLD = 10;
+    private static final int MCS_DOWNGRADED_PRIORITY = 17;
     // On bad mobile network a ping can take >60s, so we wait for an ACK for 90s
     private static final int HEARTBEAT_ACK_AFTER_PING_TIMEOUT_MS = 90000;
 
@@ -583,6 +585,10 @@ public class McsService extends Service implements Handler.Callback {
         intent.putExtra(EXTRA_MESSAGE_ID, msg.id);
         if (msg.sent != null && msg.sent != 0) intent.putExtra(EXTRA_SENT_TIME, msg.sent);
         if (msg.ttl != null && msg.ttl != 0) intent.putExtra(EXTRA_TTL, msg.ttl);
+        int priority = msg.priority != null ? msg.priority : 0;
+        boolean highPriority = priority >= MCS_HIGH_PRIORITY_THRESHOLD;
+        intent.putExtra(EXTRA_ORIGINAL_PRIORITY, highPriority ? "high" : "normal");
+        intent.putExtra(EXTRA_DELIVERED_PRIORITY, highPriority && priority != MCS_DOWNGRADED_PRIORITY ? "high" : "normal");
         if (msg.persistent_id != null) intent.putExtra(EXTRA_MESSAGE_ID, msg.persistent_id);
         if (msg.token != null) intent.putExtra(EXTRA_COLLAPSE_KEY, msg.token);
         if (msg.raw_data != null) {

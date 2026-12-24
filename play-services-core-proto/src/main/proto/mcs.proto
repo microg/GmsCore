@@ -251,6 +251,9 @@ message DataMessageStanza {
   optional bytes raw_data = 21;
 
   optional int32 delay = 22;
+
+  // MCS delivery priority. Values >= 10 were sent as high priority, 17 was downgraded.
+  optional int32 priority = 29;
 }
 
 /**
