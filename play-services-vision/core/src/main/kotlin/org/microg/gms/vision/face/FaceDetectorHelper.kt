@@ -197,23 +197,11 @@ class FaceDetectorHelper(context: Context) {
     }
 
     private fun yuv420ToBitmap(image: Image): Bitmap? {
-        val width = image.width
-        val height = image.height
+        fun Image.Plane.asYuvPlane() = YuvPlane(buffer, rowStride, pixelStride)
 
-        val yBuffer = image.planes[0].buffer
-        val uBuffer = image.planes[1].buffer
-        val vBuffer = image.planes[2].buffer
-
-        val ySize = yBuffer.remaining()
-        val uSize = uBuffer.remaining()
-        val vSize = vBuffer.remaining()
-
-        val nv21 = ByteArray(ySize + uSize + vSize)
-        yBuffer.get(nv21, 0, ySize)
-        vBuffer.get(nv21, ySize, vSize)
-        uBuffer.get(nv21, ySize + vSize, uSize)
-
-        return nv21toBitmap(nv21, width, height)
+        val (y, u, v) = image.planes
+        val nv21 = YuvPlane.toNv21(image.width, image.height, y.asYuvPlane(), u.asYuvPlane(), v.asYuvPlane()) ?: return null
+        return nv21toBitmap(nv21, image.width, image.height)
     }
 
     private fun nv21toBitmap(byteArray: ByteArray, width: Int, height: Int): Bitmap? {
@@ -244,7 +232,7 @@ class FaceDetectorHelper(context: Context) {
     private fun imageToMat(image: Image): Mat? {
         val bitmap = when (image.format) {
             ImageFormat.JPEG -> {
-                val buffer = image.planes[0].buffer
+                val buffer = image.planes[0].buffer.duplicate()
                 val bytes = ByteArray(buffer.remaining())
                 buffer.get(bytes)
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)

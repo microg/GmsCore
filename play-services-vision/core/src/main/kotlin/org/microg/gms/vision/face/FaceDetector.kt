@@ -54,23 +54,12 @@ class FaceDetector(val context: Context, private val options: DetectionOptions?)
         val width = metadataParcel?.width ?: return emptyArray()
         val height = metadataParcel?.height ?: return emptyArray()
         val rotation = metadataParcel.rotation
-        val nv21 = ByteArray(width * height * 3 / 2)
-        var offset = 0
-        for (row in 0 until height) {
-            yBuffer.position(row * firstRowStride)
-            yBuffer.get(nv21, offset, width)
-            offset += width
-        }
-        val chromaWidth = width / 2
-        val chromaHeight = height / 2
-        for (row in 0 until chromaHeight) {
-            for (col in 0 until chromaWidth) {
-                val uIndex = row * secondRowStride + col * secondPixelStride
-                val vIndex = row * thirdRowStride + col * thirdPixelStride
-                nv21[offset++] = vBuffer.get(vIndex)
-                nv21[offset++] = uBuffer.get(uIndex)
-            }
-        }
+        val nv21 = YuvPlane.toNv21(
+            width, height,
+            YuvPlane(yBuffer, firstRowStride, firstPixelStride),
+            YuvPlane(uBuffer, secondRowStride, secondPixelStride),
+            YuvPlane(vBuffer, thirdRowStride, thirdPixelStride)
+        ) ?: return emptyArray()
         return mFaceDetector.detectFaces(nv21, width, height, rotation).map {
             it.toFaceParcel()
         }.toTypedArray().also {
