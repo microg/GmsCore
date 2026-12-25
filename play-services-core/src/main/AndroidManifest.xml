@@ -1080,6 +1080,18 @@
         <!-- wallet -->
 
         <activity
+            android:name="org.microg.gms.wallet.pm.AddInstrumentActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:process=":ui"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wallet.firstparty.ACTION_ADD_INSTRUMENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:enabled="true"
             android:exported="true"
             android:label="Google Payments"
