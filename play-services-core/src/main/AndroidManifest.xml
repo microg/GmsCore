@@ -1032,6 +1032,28 @@
             </intent-filter>
         </service>
 
+        <!-- Asterism -->
+
+        <service
+            android:name="org.microg.gms.asterism.AsterismService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.asterism.service.START" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
+        <!-- Constellation -->
+
+        <service
+            android:name="org.microg.gms.constellation.ConstellationService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.constellation.service.START" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <!-- Help -->
 
         <service
