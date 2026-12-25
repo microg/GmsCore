@@ -31,17 +31,21 @@ class CellDetailsSource(private val context: Context, private val callback: Cell
                         if (details.isNotEmpty()) callback.onCellDetailsAvailable(details)
                     }
                 })
-            } catch (e: SecurityException) {
-                // It may trigger a SecurityException if the ACCESS_FINE_LOCATION permission isn't granted
+                return
+            } catch (e: RuntimeException) {
+                // It may trigger a SecurityException if the ACCESS_FINE_LOCATION permission isn't granted.
+                // The telephony service may also throw a NullPointerException ("packageName can't be null")
+                // on some devices, e.g. without a SIM or in a work profile; don't crash the service, fall
+                // through to the synchronous fallback below instead.
                 Log.w(TAG, "requestCellInfoUpdate in startScan failed", e)
             }
-
-            return
-        } else if (SDK_INT >= 17) {
+        }
+        if (SDK_INT >= 17) {
             val allCellInfo: List<CellInfo>? = try {
                 telephonyManager.allCellInfo
-            } catch (e: SecurityException) {
-                // It may trigger a SecurityException if the ACCESS_FINE_LOCATION permission isn't granted
+            } catch (e: RuntimeException) {
+                // SecurityException if the ACCESS_FINE_LOCATION permission isn't granted, or the same
+                // telephony-service NullPointerException as above.
                 Log.w(TAG, "allCellInfo in startScan failed", e)
                 null
             }
@@ -59,8 +63,9 @@ class CellDetailsSource(private val context: Context, private val callback: Cell
             val mnc = networkOperator.substring(3).toIntOrNull()
             val detail: CellDetails? = try {
                 telephonyManager.cellLocation?.toCellDetails(mcc, mnc)
-            } catch (e: SecurityException) {
-                // It may trigger a SecurityException if the ACCESS_FINE_LOCATION permission isn't granted
+            } catch (e: RuntimeException) {
+                // SecurityException if the ACCESS_FINE_LOCATION permission isn't granted, or the same
+                // telephony-service NullPointerException as above.
                 Log.w(TAG, "cellLocation in startScan failed", e)
                 null
             }
