@@ -140,12 +140,11 @@ public class DataItemRecord {
         record.lastModified = cursor.getLong(9);
         record.assetsAreReady = cursor.getLong(10) > 0;
         if (cursor.getString(11) != null) {
-            record.dataItem.addAsset(cursor.getString(11), Asset.createFromRef(cursor.getString(12)));
-            while (cursor.moveToNext()) {
-                if (cursor.getLong(5) == record.seqId) {
-                    record.dataItem.addAsset(cursor.getString(11), Asset.createFromRef(cursor.getString(12)));
-                }
-            }
+            long itemId = cursor.getLong(0);
+            do {
+                record.dataItem.addAsset(cursor.getString(11), Asset.createFromRef(cursor.getString(12)));
+            } while (cursor.moveToNext() && cursor.getLong(0) == itemId);
+            // Leave the cursor on this item's last asset row so the caller can advance to the next item.
             cursor.moveToPrevious();
         }
         return record;
