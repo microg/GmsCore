@@ -13,6 +13,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageInstaller.SessionParams
 import android.content.pm.PackageManager
+import android.os.Build.VERSION.SDK_INT
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.PendingIntentCompat
@@ -40,9 +41,11 @@ internal suspend fun Context.installPackages(
         splitInstall: Boolean = false,
 ) {
     val notifyId = createNotificationId(packageName, emptyList())
+    val componentSizes = componentFiles.associate { it.name to it.length() }
     installPackagesInternal(
             packageName = packageName,
             componentNames = componentFiles.map { it.name },
+            componentSizes = componentSizes,
             notifyId = notifyId,
             isUpdate = isUpdate,
             splitInstall = splitInstall,
@@ -66,9 +69,11 @@ internal suspend fun Context.installPackagesFromNetwork(
     val downloadProgress = mutableMapOf<PackageComponent, Long>()
     //Generate a notifyId based on the package name and download module to prevent multiple notifications from appearing when the download content is the same
     val notifyId = createNotificationId(packageName, components)
+    val componentSizes = components.associate { it.componentName to it.size }
     installPackagesInternal(
             packageName = packageName,
             componentNames = components.map { it.componentName },
+            componentSizes = componentSizes,
             notifyId = notifyId,
             isUpdate = isUpdate,
             splitInstall = splitInstall,
@@ -97,6 +102,7 @@ internal suspend fun Context.installPackagesFromNetwork(
 private suspend fun Context.installPackagesInternal(
         packageName: String,
         componentNames: List<String>,
+        componentSizes: Map<String, Long> = emptyMap(),
         notifyId: Int,
         isUpdate: Boolean = false,
         splitInstall: Boolean = false,
@@ -108,13 +114,28 @@ private suspend fun Context.installPackagesInternal(
     val installed = packageManager.getInstalledPackages(0).any {
         it.applicationInfo?.packageName == packageName
     }
-    val packageInstaller = packageManager.packageInstaller
     // Contrary to docs, MODE_INHERIT_EXISTING cannot be used if package is not yet installed.
-    val params = SessionParams(
-            if (!splitInstall && (!installed || isUpdate)) SessionParams.MODE_FULL_INSTALL
+    val mode = if (!splitInstall && (!installed || isUpdate)) SessionParams.MODE_FULL_INSTALL
             else SessionParams.MODE_INHERIT_EXISTING
-    )
+    if (SDK_INT >= 24) {
+        val shizukuAttempt = tryInstallPackagesWithShizuku(
+                targetPackageName = packageName,
+                componentNames = componentNames,
+                componentSizes = componentSizes,
+                mode = mode,
+                splitInstall = splitInstall,
+                notifyId = notifyId,
+                emitProgress = emitProgress,
+                writeComponent = writeComponent
+        )
+        if (shizukuAttempt is ShizukuInstallAttempt.Completed) return
+    }
+    val packageInstaller = packageManager.packageInstaller
+    val params = SessionParams(mode)
     params.setAppPackageName(packageName)
+    if (SDK_INT >= 31) {
+        params.setRequireUserAction(SessionParams.USER_ACTION_NOT_REQUIRED)
+    }
     val key = computeUniqueKey(packageName, componentNames)
     params.setAppLabel(key)
     params.setInstallLocation(PackageInfo.INSTALL_LOCATION_INTERNAL_ONLY)

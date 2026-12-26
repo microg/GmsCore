@@ -136,6 +136,10 @@ dependencies {
     // tink
     implementation "com.google.crypto.tink:tink-android:$tinkVersion"
 
+    // shizuku
+    implementation "dev.rikka.shizuku:api:$shizukuVersion"
+    implementation "dev.rikka.shizuku:provider:$shizukuVersion"
+
     // multidex
     implementation "androidx.multidex:multidex:$multidexVersion"
 }

@@ -9,12 +9,16 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.os.Build.VERSION.SDK_INT
 import androidx.annotation.RequiresApi
 import androidx.core.app.PendingIntentCompat
 import kotlinx.coroutines.CompletableDeferred
 
 @RequiresApi(21)
 suspend fun Context.uninstallPackage(packageName: String) {
+    if (SDK_INT >= 24 && tryUninstallPackageWithShizuku(packageName)) {
+        return
+    }
     val installer = packageManager.packageInstaller
     val sessionParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
     val session = installer.createSession(sessionParams)

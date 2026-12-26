@@ -34,6 +34,7 @@ buildscript {
     ext.wireVersion = '6.4.6'
     ext.tinkVersion = '1.13.0'
     ext.guavaVersion = '33.5.0-android'
+    ext.shizukuVersion = '13.1.5'
 
     ext.androidBuildGradleVersion = '8.13.2'
 
