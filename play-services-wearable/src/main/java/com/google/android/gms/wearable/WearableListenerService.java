@@ -31,6 +31,7 @@ import com.google.android.gms.wearable.internal.AmsEntityUpdateParcelable;
 import com.google.android.gms.wearable.internal.AncsNotificationParcelable;
 import com.google.android.gms.wearable.internal.CapabilityInfoParcelable;
 import com.google.android.gms.wearable.internal.ChannelEventParcelable;
+import com.google.android.gms.wearable.internal.IRpcResponseCallback;
 import com.google.android.gms.wearable.internal.IWearableListener;
 import com.google.android.gms.wearable.internal.MessageEventParcelable;
 import com.google.android.gms.wearable.internal.NodeParcelable;
@@ -173,6 +174,11 @@ public abstract class WearableListenerService extends Service implements Capabil
                     WearableListenerService.this.onMessageReceived(messageEvent);
                 }
             });
+        }
+
+        @Override
+        public void onRpcRequest(MessageEventParcelable messageEvent, IRpcResponseCallback callback) throws RemoteException {
+            // RPC services are registered dynamically through MessageClient, not manifest WearableListenerServices.
         }
 
         @Override

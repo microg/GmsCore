@@ -32,25 +32,51 @@ public class RpcHelper {
         this.preferences = context.getSharedPreferences("wearable.rpc_service.settings", 0);
     }
 
-    private String getRpcConnectionId(String packageName, String targetNodeId, String path) {
-        String mode = "lo";
+    private String getRpcConnectionId(String packageName, String targetNodeId, String path, int messageOption) {
+        String mode = messageOption == 1 ? "hi" : "lo";
         if (packageName.equals("com.google.android.wearable.app") && path.startsWith("/s3"))
-            mode = "hi";
+            mode = "voice";
         return targetNodeId + ":" + mode;
     }
 
     public RpcHelper.RpcConnectionState useConnectionState(String packageName, String targetNodeId, String path) {
-        String rpcConnectionId = getRpcConnectionId(packageName, targetNodeId, path);
+        return useConnectionState(packageName, targetNodeId, path, 0);
+    }
+
+    public RpcConnectionState useConnectionState(String packageName, String targetNodeId, String path, int messageOption) {
+        return useConnectionState(packageName, targetNodeId, path, messageOption, null);
+    }
+
+    /**
+     * Request ids must stay contiguous per mode: the peer reorders each mode's requests by (generation, requestId).
+     * A combined id still in use therefore moves the mode to a new generation instead of skipping ids; the peer resets
+     * its queue for that mode on a generation change.
+     */
+    public RpcConnectionState useConnectionState(String packageName, String targetNodeId, String path, int messageOption, ReplyIdFilter inUse) {
+        String rpcConnectionId = getRpcConnectionId(packageName, targetNodeId, path, messageOption);
         synchronized (rpcStateMap) {
-            if (!rpcStateMap.containsKey(rpcConnectionId)) {
-                int g = preferences.getInt(rpcConnectionId, 1)+1;
-                preferences.edit().putInt(rpcConnectionId, g).apply();
-                rpcStateMap.put(rpcConnectionId, new RpcConnectionState(g));
-            }
             RpcHelper.RpcConnectionState res = rpcStateMap.get(rpcConnectionId);
+            if (res == null) {
+                res = new RpcConnectionState(nextGeneration(rpcConnectionId));
+                rpcStateMap.put(rpcConnectionId, res);
+            }
             res.lastRequestId++;
+            while (inUse != null && inUse.isInUse(res.combinedRequestId())) {
+                res.generation = nextGeneration(rpcConnectionId);
+                res.lastRequestId = 1;
+            }
             return res.freeze();
         }
+    }
+
+    private int nextGeneration(String rpcConnectionId) {
+        int g = preferences.getInt(rpcConnectionId, 1)+1;
+        preferences.edit().putInt(rpcConnectionId, g).apply();
+        return g;
+    }
+
+    public interface ReplyIdFilter {
+        boolean isInUse(int combinedRequestId);
     }
 
     public static class RpcConnectionState {
@@ -59,6 +85,10 @@ public class RpcHelper {
 
         public RpcConnectionState(int generation) {
             this.generation = generation;
+        }
+
+        public int combinedRequestId() {
+            return (generation + 527) * 31 + lastRequestId;
         }
 
         public RpcConnectionState freeze() {

@@ -198,4 +198,8 @@ public class BaseWearableCallbacks extends IWearableCallbacks.Stub {
         Log.d(TAG, "unimplemented Method: onGetCloudSyncOptInStatusResponse");
 
     }
+    @Override
+    public void onConsentResponse(com.google.android.gms.wearable.internal.ConsentResponse response) throws RemoteException {
+        Log.d(TAG, "onConsentResponse");
+    }
 }

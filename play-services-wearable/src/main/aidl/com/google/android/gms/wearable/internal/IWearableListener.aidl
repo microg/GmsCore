@@ -5,6 +5,7 @@ import com.google.android.gms.wearable.internal.AmsEntityUpdateParcelable;
 import com.google.android.gms.wearable.internal.AncsNotificationParcelable;
 import com.google.android.gms.wearable.internal.CapabilityInfoParcelable;
 import com.google.android.gms.wearable.internal.ChannelEventParcelable;
+import com.google.android.gms.wearable.internal.IRpcResponseCallback;
 import com.google.android.gms.wearable.internal.MessageEventParcelable;
 import com.google.android.gms.wearable.internal.NodeParcelable;
 
@@ -18,4 +19,5 @@ interface IWearableListener {
     void onChannelEvent(in ChannelEventParcelable channelEvent) = 6;
     void onConnectedCapabilityChanged(in CapabilityInfoParcelable capabilityInfo) = 7;
     void onEntityUpdate(in AmsEntityUpdateParcelable update) = 8;
+    oneway void onRpcRequest(in MessageEventParcelable messageEvent, in IRpcResponseCallback callback) = 12;
 }

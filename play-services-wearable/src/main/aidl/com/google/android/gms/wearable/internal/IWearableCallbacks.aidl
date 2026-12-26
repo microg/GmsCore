@@ -26,6 +26,7 @@ import com.google.android.gms.wearable.internal.RemoveLocalCapabilityResponse;
 import com.google.android.gms.wearable.internal.SendMessageResponse;
 import com.google.android.gms.wearable.internal.StorageInfoResponse;
 
+import com.google.android.gms.wearable.internal.ConsentResponse;
 interface IWearableCallbacks {
     // Config
     void onGetConfigResponse(in GetConfigResponse response) = 1;
@@ -62,4 +63,5 @@ interface IWearableCallbacks {
     void onGetAllCapabilitiesResponse(in GetAllCapabilitiesResponse response) = 22;
     void onAddLocalCapabilityResponse(in AddLocalCapabilityResponse response) = 25;
     void onRemoveLocalCapabilityResponse(in RemoveLocalCapabilityResponse response) = 26;
+    void onConsentResponse(in ConsentResponse response) = 37;
 }

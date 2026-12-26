@@ -1,37 +1,29 @@
 package org.microg.gms.cryptauth
 
+import android.accounts.Account
+import android.accounts.AccountManager
 import android.content.Context
-import android.util.Log
+import org.microg.gms.auth.AuthConstants
+import org.microg.gms.auth.appcert.AppCertManager
 import com.google.android.gms.BuildConfig
 import cryptauthv2.ApplicationSpecificMetadata
 import cryptauthv2.ClientAppMetadata
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.toByteString
-import org.json.JSONArray
 import org.json.JSONObject
 import org.microg.gms.common.Constants
 import org.microg.gms.common.DeviceConfiguration
+import org.microg.gms.common.PackageUtils
 import org.microg.gms.common.Utils
 import org.microg.gms.profile.Build
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.math.roundToInt
 
-private const val TAG = "CryptAuthRequests"
 
-private const val CRYPTAUTH_BASE_URL = "https://cryptauthenrollment.googleapis.com/"
-private const val CRYPTAUTH_METHOD_SYNC_KEYS = "v1:syncKeys"
-private const val CRYPTAUTH_METHOD_ENROLL_KEYS = "v1:enrollKeys"
+private const val CRYPTAUTH_BASE_URL = "https://cryptauthenrollment.googleapis.com"
 
 private const val API_KEY = "AIzaSyAP-gfH3qvi6vgHZbSYwQ_XHqV_mXHhzIk"
-internal const val CERTIFICATE = "58E1C4133F7441EC3D2C270270A14802DA47BA0E"
 
-internal const val CRYPTAUTH_FIELD_SESSION_ID = "randomSessionId"
-
-
-internal suspend fun Context.cryptAuthSyncKeys(authToken: String, instanceId: String, instanceToken: String, androidId: Long): JSONObject? {
+internal suspend fun Context.enrollCryptAuthKeys(authToken: String, account: Account, instanceId: String, instanceToken: String, androidId: Long) {
     // CryptAuth sync request tells server whether or not screenlock is enabled
 
     val deviceConfig = DeviceConfiguration(this)
@@ -66,73 +58,53 @@ internal suspend fun Context.cryptAuthSyncKeys(authToken: String, instanceId: St
         // droid_guard_response = "…"
     )
         .encodeByteString()
-        .base64Url()
+        .base64()
 
-    val jsonBody = jsonObjectOf(
+    val jsonBody = JSONObject(mapOf(
         "applicationName" to Constants.GMS_PACKAGE_NAME,
         "clientVersion" to "1.0.0",
-        "syncSingleKeyRequests" to jsonArrayOf(
-            jsonObjectOf(
-                "keyName" to "PublicKey",
-                "keyHandles" to "ZGV2aWNlX2tleQo=" // base64 for `device_key`
-            )
-        ),
-        "clientMetadata" to jsonObjectOf(
+        "clientMetadata" to JSONObject(mapOf(
             "invocationReason" to "NEW_ACCOUNT"
-        ),
+        )),
         "clientAppMetadata" to clientAppMetadata,
-    )
+    ))
 
-    return cryptAuthQuery(CRYPTAUTH_BASE_URL + CRYPTAUTH_METHOD_SYNC_KEYS, authToken, jsonBody)
+    val spatulaHeader = AppCertManager(this).getSpatulaHeader(packageName)
+    val certificate = PackageUtils.firstSignatureDigest(this, packageName) ?: throw IOException("Package signature is unavailable")
+    enrollCryptAuthKeys(account, jsonBody, EnrollmentGrpcTransport(CRYPTAUTH_BASE_URL, authToken, API_KEY, packageName, certificate, spatulaHeader))
 }
 
-internal suspend fun Context.cryptAuthEnrollKeys(authToken: String, session: String): JSONObject? {
-    val jsonBody = jsonObjectOf(
-        CRYPTAUTH_FIELD_SESSION_ID to session,
-        "clientEphemeralDh" to "",
-        "enrollSingleKeyRequests" to JSONArray(),
-    )
-
-    return cryptAuthQuery(CRYPTAUTH_BASE_URL + CRYPTAUTH_METHOD_ENROLL_KEYS, authToken, jsonBody)
-}
-
-private suspend fun Context.cryptAuthQuery(url: String, authToken: String, requestBody: JSONObject) = withContext(
-    Dispatchers.IO) {
-    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-        setRequestMethod("POST")
-        setDoInput(true)
-        setDoOutput(true)
-        setRequestProperty("x-goog-api-key", API_KEY)
-        setRequestProperty("x-android-package", Constants.GMS_PACKAGE_NAME)
-        setRequestProperty("x-android-cert", CERTIFICATE)
-        setRequestProperty("Authorization", "Bearer $authToken")
-        setRequestProperty("Content-Type", "application/json")
-    }
-
-    Log.d(TAG, "-- Request --\n$requestBody")
-    val os = connection.outputStream
-    os.write(requestBody.toString().toByteArray())
-    os.close()
-
-    if (connection.getResponseCode() != 200) {
-        var error = connection.getResponseMessage()
-        try {
-            error = String(Utils.readStreamToEnd(connection.errorStream))
-        } catch (e: IOException) {
-            // Ignore
+internal fun Context.enrollCryptAuthKeys(account: Account, metadata: JSONObject, transport: EnrollmentProtocol.Transport) {
+    EnrollmentStore(this).use { store ->
+        val accountId = "${account.type}:${account.name}"
+        store.lockAccount(accountId).use {
+            // Read and, if needed, create the generation while holding the same lock as enrollment writes.
+            val accountManager = AccountManager.get(this)
+            val generation = accountManager.getUserData(account, EnrollmentAccountReceiver.GENERATION_USERDATA)
+                    ?: EnrollmentAccountReceiver.newGeneration().also {
+                        accountManager.setUserData(account, EnrollmentAccountReceiver.GENERATION_USERDATA, it)
+                    }
+            val storedGeneration = store.getGeneration(accountId)
+            if (storedGeneration != null && storedGeneration != generation) {
+                // Same-name re-adds must not inherit the removed account's credentials, including below API 26.
+                store.removeAccount(accountId)
+            }
+            store.bindLegacyAccount(accountId, account.name, generation)
+            val present = (AuthConstants.DEFAULT_ACCOUNT_TYPE == account.type || AuthConstants.WORK_ACCOUNT_TYPE == account.type) &&
+                    accountManager.getAccountsByType(account.type).any { it.name == account.name }
+            if (!present) throw IOException("CryptAuth account no longer exists")
+            for (stored in store.enumerateAccounts()) {
+                val separator = stored.indexOf(':')
+                val type = if (separator < 0) AuthConstants.DEFAULT_ACCOUNT_TYPE else stored.substring(0, separator)
+                val name = if (separator < 0) stored else stored.substring(separator + 1)
+                val expectedGeneration = store.getGeneration(stored)
+                if (type != AuthConstants.DEFAULT_ACCOUNT_TYPE && type != AuthConstants.WORK_ACCOUNT_TYPE ||
+                        !accountManager.getAccountsByType(type).any { it.name == name }) {
+                    store.removeAccountIfGeneration(stored, expectedGeneration)
+                }
+            }
+            val protocol = EnrollmentProtocol(store, accountId, generation, listOf("PublicKey", "authzen", "fido:android_software_key"))
+            protocol.run(metadata, transport)
         }
-        throw IOException(error)
-    }
-
-    val result = String(Utils.readStreamToEnd(connection.inputStream))
-    Log.d(TAG, "-- Response --\n$result")
-    try {
-        JSONObject(result)
-
-    } catch (e: Exception) {
-        null
     }
 }
-
-fun <K, V> jsonObjectOf(vararg pairs: Pair<K, V>): JSONObject = JSONObject(mapOf(*pairs))
-inline fun <reified T> jsonArrayOf(vararg elements: T): JSONArray = JSONArray(arrayOf(*elements))
