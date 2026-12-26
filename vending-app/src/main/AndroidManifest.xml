@@ -22,6 +22,7 @@
     <uses-permission android:name="com.google.android.gms.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <uses-permission android:name="android.permission.INSTALL_PACKAGES"
@@ -69,7 +70,8 @@
         androidx.compose.ui,androidx.compose.runtime,okhttp.okhttp3,androidx.startup,
         androidx.compose.material.ripple,androidx.compose.foundation.layout,androidx.compose.animation.core,
         coil.singleton, coil.base, androidx.compose.material3, com.google.accompanist.systemuicontroller, androidx.compose.animation.graphics,
-        androidx.compose.ui.tooling.data, androidx.compose.ui.tooling.preview,androidx.compose.animation,androidx.compose.foundation" />
+        androidx.compose.ui.tooling.data, androidx.compose.ui.tooling.preview,androidx.compose.animation,androidx.compose.foundation,
+        rikka.shizuku.api,rikka.shizuku.provider,rikka.shizuku.shared,rikka.shizuku.aidl" />
 
     <application
         android:forceQueryable="true"
@@ -85,6 +87,14 @@
         <meta-data
             android:name="org.microg.gms.profile:source-package"
             android:value="com.google.android.gms" />
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="@bool/shizuku_provider_enabled"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <activity
             android:name=".GrantFakeSignaturePermissionActivity"
