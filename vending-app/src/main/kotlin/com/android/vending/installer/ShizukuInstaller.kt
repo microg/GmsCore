@@ -9,6 +9,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageInstaller.SessionParams
 import android.content.pm.PackageManager
+import android.os.Build.VERSION.SDK_INT
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.RemoteException
@@ -17,12 +18,14 @@ import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.job
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import moe.shizuku.server.IRemoteProcess
 import moe.shizuku.server.IShizukuService
 import org.microg.vending.enterprise.CommitingSession
 import org.microg.vending.enterprise.InstallComplete
@@ -34,6 +37,8 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 private const val BINDER_WAIT_TIMEOUT_MS = 500L
 private const val COMMAND_TIMEOUT_MS = 10 * 60_000L
@@ -75,6 +80,7 @@ internal suspend fun Context.tryInstallPackagesWithShizuku(
         ?: return ShizukuInstallAttempt.Unavailable
 
     val userId = Process.myUid() / USER_UID_RANGE
+    val verifyArchivePackageLocally = mode != SessionParams.MODE_INHERIT_EXISTING && SDK_INT < 28
     val createCmd = buildList {
         add("pm")
         add("install-create")
@@ -88,6 +94,10 @@ internal suspend fun Context.tryInstallPackagesWithShizuku(
             add(targetPackageName)
             add("--dont-kill")
         } else {
+            if (SDK_INT >= 28) {
+                add("--pkg")
+                add(targetPackageName)
+            }
             add("--install-location")
             add("1")
             if (splitInstall) add("--dont-kill")
@@ -110,10 +120,11 @@ internal suspend fun Context.tryInstallPackagesWithShizuku(
 
     Log.d(TAG, "installPackagesWithShizuku sessionId: $sessionId target: $targetPackageName")
     var committed = false
+    var verifiedBasePackage = false
     try {
         for (component in componentNames) {
             val knownSize = componentSizes[component] ?: -1L
-            if (knownSize > 0L) {
+            if (knownSize > 0L && !verifyArchivePackageLocally) {
                 val writeCmd = listOf(
                     "pm", "install-write", "-S", knownSize.toString(),
                     sessionId.toString(), component, "-"
@@ -146,6 +157,17 @@ internal suspend fun Context.tryInstallPackagesWithShizuku(
                         emitProgress(notifyId, InstallError("Download Error"))
                         throw e
                     }
+                    if (verifyArchivePackageLocally) {
+                        val archivePackage = getArchivePackageName(tempFile)
+                        if (archivePackage != null) {
+                            if (archivePackage != targetPackageName) {
+                                throw SecurityException(
+                                    "Package name mismatch for $component: expected $targetPackageName, got $archivePackage"
+                                )
+                            }
+                            verifiedBasePackage = true
+                        }
+                    }
                     val size = tempFile.length()
                     val writeCmd = listOf(
                         "pm", "install-write", "-S", size.toString(),
@@ -163,6 +185,10 @@ internal suspend fun Context.tryInstallPackagesWithShizuku(
             }
         }
 
+        if (verifyArchivePackageLocally && !verifiedBasePackage) {
+            throw SecurityException("Unable to verify package name $targetPackageName for full install session")
+        }
+
         emitProgress(notifyId, CommitingSession)
         val commitOutput = executeShizukuCommand(
             service,
@@ -177,22 +203,33 @@ internal suspend fun Context.tryInstallPackagesWithShizuku(
         return ShizukuInstallAttempt.Completed
     } catch (e: CancellationException) {
         if (!committed) {
-            runCatching {
-                executeShizukuCommand(service, listOf("pm", "install-abandon", sessionId.toString()))
-            }
+            abandonShizukuSession(service, sessionId)
         }
         throw e
     } catch (e: Exception) {
         if (!committed) {
-            runCatching {
-                executeShizukuCommand(service, listOf("pm", "install-abandon", sessionId.toString()))
-            }
+            abandonShizukuSession(service, sessionId)
         }
         Log.w(TAG, "Error installing $targetPackageName via Shizuku", e)
         emitProgress(notifyId, InstallError(e.message ?: "UNKNOWN"))
         throw e
     }
 }
+
+@RequiresApi(24)
+private suspend fun abandonShizukuSession(service: IShizukuService, sessionId: Int) {
+    withContext(NonCancellable) {
+        runCatching {
+            executeShizukuCommand(service, listOf("pm", "install-abandon", sessionId.toString()))
+        }.onFailure { error ->
+            Log.w(TAG, "Failed to abandon Shizuku install session $sessionId", error)
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun Context.getArchivePackageName(apkFile: File): String? =
+    packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)?.packageName
 
 @RequiresApi(24)
 internal suspend fun Context.tryUninstallPackageWithShizuku(targetPackageName: String): Boolean {
@@ -239,54 +276,122 @@ private suspend fun executeShizukuCommand(
     service: IShizukuService,
     command: List<String>,
     writeStdin: (suspend (OutputStream) -> Unit)? = null
-): String = coroutineScope {
-    val process = withContext(Dispatchers.IO) {
-        service.newProcess(command.toTypedArray(), null, null)
-    } ?: throw IOException("Failed to start Shizuku remote process")
+): String {
+    return withTimeoutOrNull(COMMAND_TIMEOUT_MS) {
+        coroutineScope {
+            var processRef: IRemoteProcess? = null
+            var stdinPfd: ParcelFileDescriptor? = null
+            var stdoutPfd: ParcelFileDescriptor? = null
+            var stderrPfd: ParcelFileDescriptor? = null
 
-    val timedOut = AtomicBoolean(false)
-    val watchdog = launch(Dispatchers.IO) {
-        delay(COMMAND_TIMEOUT_MS)
-        timedOut.set(true)
-        runCatching { process.destroy() }
-    }
-
-    try {
-        val stdoutDeferred = async(Dispatchers.IO) {
-            ParcelFileDescriptor.AutoCloseInputStream(process.inputStream)
-                .bufferedReader()
-                .use { it.readText().trim() }
-        }
-        val stderrDeferred = async(Dispatchers.IO) {
-            ParcelFileDescriptor.AutoCloseInputStream(process.errorStream)
-                .bufferedReader()
-                .use { it.readText().trim() }
-        }
-
-        if (writeStdin != null) {
-            withContext(Dispatchers.IO) {
-                ParcelFileDescriptor.AutoCloseOutputStream(process.outputStream).use { output ->
-                    writeStdin(output)
+            val terminated = AtomicBoolean(false)
+            fun terminateProcessAsync() {
+                if (!terminated.compareAndSet(false, true)) return
+                runCatching { stdinPfd?.close() }
+                runCatching { stdoutPfd?.close() }
+                runCatching { stderrPfd?.close() }
+                val proc = processRef ?: return
+                Thread {
+                    runCatching { if (proc.alive()) proc.destroy() }
+                }.apply {
+                    name = "ShizukuDestroy"
+                    isDaemon = true
+                    start()
                 }
             }
-        } else {
-            runCatching { process.outputStream?.close() }
-        }
 
-        val exitCode = withContext(Dispatchers.IO) { process.waitFor() }
-        val stdout = stdoutDeferred.await()
-        val stderr = stderrDeferred.await()
+            val completionHandle = coroutineContext.job.invokeOnCompletion { cause ->
+                if (cause != null) {
+                    terminateProcessAsync()
+                }
+            }
 
-        if (timedOut.get()) {
-            throw IOException("Shizuku command timed out: ${command.firstOrNull()}")
+            try {
+                val process = withContext(Dispatchers.IO) {
+                    val created = service.newProcess(command.toTypedArray(), null, null)
+                        ?: throw IOException("Failed to start Shizuku remote process")
+                    processRef = created
+                    stdinPfd = created.outputStream
+                    stdoutPfd = created.inputStream
+                    stderrPfd = created.errorStream
+                    created
+                }
+
+                val stdoutStream = stdoutPfd
+                val stderrStream = stderrPfd
+                val stdoutDeferred = async(Dispatchers.IO) {
+                    if (stdoutStream == null) return@async ""
+                    ParcelFileDescriptor.AutoCloseInputStream(stdoutStream)
+                        .bufferedReader()
+                        .use { it.readText().trim() }
+                }
+                val stderrDeferred = async(Dispatchers.IO) {
+                    if (stderrStream == null) return@async ""
+                    ParcelFileDescriptor.AutoCloseInputStream(stderrStream)
+                        .bufferedReader()
+                        .use { it.readText().trim() }
+                }
+
+                if (writeStdin != null) {
+                    val stdinStream = stdinPfd ?: throw IOException("Missing Shizuku process stdin stream")
+                    withContext(Dispatchers.IO) {
+                        ParcelFileDescriptor.AutoCloseOutputStream(stdinStream).use { output ->
+                            writeStdin(output)
+                        }
+                    }
+                } else {
+                    runCatching { stdinPfd?.close() }
+                }
+
+                val exitCode = awaitRemoteProcessExit(process, ::terminateProcessAsync)
+                val stdout = stdoutDeferred.await()
+                val stderr = stderrDeferred.await()
+
+                if (exitCode != 0) {
+                    val detail = stderr.ifEmpty { stdout.ifEmpty { "exit code $exitCode" } }
+                    throw IOException("Shizuku command failed: $detail")
+                }
+                stdout.ifEmpty { stderr }
+            } finally {
+                completionHandle.dispose()
+                if (terminated.compareAndSet(false, true)) {
+                    runCatching { stdinPfd?.close() }
+                    runCatching { stdoutPfd?.close() }
+                    runCatching { stderrPfd?.close() }
+                    val proc = processRef
+                    if (proc != null) {
+                        withContext(NonCancellable + Dispatchers.IO) {
+                            runCatching { if (proc.alive()) proc.destroy() }
+                        }
+                    }
+                }
+            }
         }
-        if (exitCode != 0) {
-            val detail = stderr.ifEmpty { stdout.ifEmpty { "exit code $exitCode" } }
-            throw IOException("Shizuku command failed: $detail")
+    } ?: throw IOException("Shizuku command timed out: ${command.firstOrNull()}")
+}
+
+@RequiresApi(24)
+private suspend fun awaitRemoteProcessExit(
+    process: IRemoteProcess,
+    onCancel: () -> Unit
+): Int = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation {
+        onCancel()
+    }
+    Thread {
+        try {
+            val exitCode = process.waitFor()
+            if (continuation.isActive) {
+                continuation.resume(exitCode)
+            }
+        } catch (e: Throwable) {
+            if (continuation.isActive) {
+                continuation.resumeWithException(e)
+            }
         }
-        stdout.ifEmpty { stderr }
-    } finally {
-        watchdog.cancel()
-        runCatching { if (process.alive()) process.destroy() }
+    }.apply {
+        name = "ShizukuWaitFor"
+        isDaemon = true
+        start()
     }
 }
