@@ -18,6 +18,9 @@ import com.google.android.gms.smartdevice.d2d.internal.*
 import org.microg.gms.BaseService
 import org.microg.gms.common.GmsService
 import org.microg.gms.smartdevice.fido.SourceAccountAuthenticator
+import org.microg.gms.smartdevice.fido.TransferAccountPreparation
+import org.microg.gms.cryptauth.sendDeviceScreenlockState
+import kotlinx.coroutines.runBlocking
 import org.microg.gms.wearable.d2d.D2dStream
 import org.json.JSONArray
 import org.json.JSONObject
@@ -118,9 +121,7 @@ class SourceDeviceService : BaseService("SourceDevice", GmsService.SMARTDEVICE_D
         }
         private fun payload() = JSONObject().put("protocolVersion", 3)
         private fun send(value: JSONObject) = stream.send(value.toString().toByteArray(Charsets.UTF_8))
-        private fun receive(): JSONObject = JSONObject(String(stream.receive(), Charsets.UTF_8)).also {
-            if (it.optInt("protocolVersion") != 3 || it.optInt("bootstrapState") == 1) throw IOException("Invalid or canceled transfer")
-        }
+        private fun receive(): JSONObject = TransferPayload.decode(stream.receive())
         private fun show(url: String? = null, modern: Boolean = true): Bundle {
             val result = CompletableFuture<Bundle>()
             val receiver = object : ResultReceiver(Handler(Looper.getMainLooper())) {
@@ -170,6 +171,13 @@ class SourceDeviceService : BaseService("SourceDevice", GmsService.SMARTDEVICE_D
                 val consent = show()
                 val flags = options.optLong("optionFlags")
                 val modern = flags and (1L shl 11) != 0L && flags and (1L shl 13) != 0L
+                if (modern) {
+                    TransferAccountPreparation.prepare(this@SourceDeviceService, accounts) { account ->
+                        if (closed) throw IOException("Transfer canceled")
+                        runBlocking { sendDeviceScreenlockState(account) }
+                    }
+                    if (closed) throw IOException("Transfer canceled")
+                }
                 val authenticator = if (modern) SourceAccountAuthenticator.afterUserConfirmation(this@SourceDeviceService, accounts, consent.getBoolean("verified")) else null
                 val legacy = org.microg.gms.smartdevice.legacy.LegacyAccountBootstrap(this@SourceDeviceService)
                 if (modern) send(payload().put("bootstrapState", 5).put("secondDeviceAuthPayload", JSONObject().put("bootstrapAccounts", JSONArray(accounts.map { JSONObject().put("name", it.name).put("type", it.type) }))))
@@ -236,7 +244,9 @@ class SourceDeviceService : BaseService("SourceDevice", GmsService.SMARTDEVICE_D
                     }
                 }
             } catch (error: Exception) {
-                if (!closed) listener.onError(10564, "Account transfer failed: " + error.javaClass.simpleName)
+                if (!closed) listener.onError(10564, if (error is TransferAccountPreparation.EnrollmentUnavailableException)
+                    "Account transfer enrollment unavailable. Check microG device registration and cloud messaging, then retry."
+                    else "Account transfer failed: " + error.javaClass.simpleName)
             } finally {
                 close(); synchronized(this@SourceDeviceService) { if (active === this) active = null }
             }
