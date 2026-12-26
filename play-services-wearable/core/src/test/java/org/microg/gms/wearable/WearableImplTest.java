@@ -56,10 +56,35 @@ public class WearableImplTest {
             public void onChannelEvent(ChannelEventParcelable e) {}
             public void onConnectedCapabilityChanged(CapabilityInfoParcelable i) {}
             public void onEntityUpdate(AmsEntityUpdateParcelable u) {}
+            public void onRpcRequest(MessageEventParcelable e, IRpcResponseCallback c) {}
         }, null, null);
     }
 
     @After public void tearDown() { wearable.stop(); }
+
+    @Test public void syncAndGetPreserveAssetsAndFollowingCapabilityItems() throws Exception {
+        DataItemInternal item = new DataItemInternal(wearable.getLocalNodeId(), "/asset-item");
+        for (String name : new String[]{"first", "second"}) {
+            item.addAsset(name, Asset.createFromRef(name));
+            try (java.io.FileOutputStream file = new java.io.FileOutputStream(wearable.createAssetFile(name))) {
+                file.write(new byte[]{1, 2});
+            }
+        }
+        wearable.putDataItem(owner, digest, wearable.getLocalNodeId(), item);
+        new CapabilityManager(context, wearable, owner).add("handle_remote_intent");
+        DataItemRecord stored = wearable.getDataItemByUri(item.uri, owner);
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList("first", "second")), stored.dataItem.getAssets().keySet());
+        Link peer = new Link();
+        wearable.onConnectReceived(peer, "test", connect("peer"));
+        wearable.syncToPeer("peer", wearable.getLocalNodeId(), 0);
+        java.util.List<SetDataItem> items = new java.util.ArrayList<>();
+        for (RootMessage message : peer.sent) if (message.setDataItem != null) items.add(message.setDataItem);
+        assertEquals(2, items.size());
+        assertEquals("/asset-item", android.net.Uri.parse(items.get(0).uri).getPath());
+        assertEquals(2, items.get(0).assets.size());
+        assertTrue(items.get(1).uri.endsWith("/handle_remote_intent"));
+        assertTrue(items.get(1).assets.isEmpty());
+    }
 
     @Test public void learnedNodeIdNeitherReenablesNorRecreatesConfiguration() {
         ConfigurationDatabaseHelper database = new ConfigurationDatabaseHelper(context);

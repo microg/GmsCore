@@ -138,6 +138,7 @@ public class CapabilityManagerTest {
             public void onChannelEvent(com.google.android.gms.wearable.internal.ChannelEventParcelable e) {}
             public void onConnectedCapabilityChanged(CapabilityInfoParcelable info) {}
             public void onEntityUpdate(com.google.android.gms.wearable.internal.AmsEntityUpdateParcelable u) {}
+            public void onRpcRequest(com.google.android.gms.wearable.internal.MessageEventParcelable e, com.google.android.gms.wearable.internal.IRpcResponseCallback c) {}
         }, new android.content.IntentFilter[]{filter}, null);
 
         Link link = new Link();

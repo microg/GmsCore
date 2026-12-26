@@ -217,6 +217,7 @@ public class ChannelManagerTest {
             public void onChannelEvent(ChannelEventParcelable e) { events.add(e); }
             public void onConnectedCapabilityChanged(CapabilityInfoParcelable i) {}
             public void onEntityUpdate(AmsEntityUpdateParcelable u) {}
+            public void onRpcRequest(MessageEventParcelable e, IRpcResponseCallback c) {}
         }, null, null);
         return events;
     }

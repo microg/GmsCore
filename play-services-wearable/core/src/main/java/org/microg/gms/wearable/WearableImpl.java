@@ -40,6 +40,7 @@ import com.google.android.gms.wearable.internal.MessageEventParcelable;
 import com.google.android.gms.wearable.internal.ChannelEventParcelable;
 import com.google.android.gms.wearable.internal.IChannelStreamCallbacks;
 import com.google.android.gms.wearable.internal.IWearableCallbacks;
+import com.google.android.gms.wearable.internal.IRpcResponseCallback;
 import com.google.android.gms.wearable.internal.NodeParcelable;
 import com.google.android.gms.wearable.internal.PutDataRequest;
 
@@ -73,7 +74,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import okio.ByteString;
 
@@ -90,6 +93,8 @@ public class WearableImpl {
     private final Set<Node> connectedNodes = new HashSet<Node>();
     private final Map<String, WearableConnection> activeConnections = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<Integer, List<PendingRpc>> pendingRpcs = new HashMap<>();
+    // Incoming RPC requests whose registered service has not answered yet, keyed by their reply callback.
+    private final Map<IRpcResponseCallback, WearableConnection> pendingInboundRpcs = new ConcurrentHashMap<>();
     // Timed-out reply ids the peer may still answer; a connection's ids are released when it is torn down.
     private final Map<WearableConnection, Set<Integer>> expiredRpcIds = new HashMap<>();
     private static final long RPC_TIMEOUT_MILLIS = 60_000;
@@ -389,6 +394,7 @@ public class WearableImpl {
         if (previous != null && previous != connection) networkHandler.post(() -> {
             channels.disconnected(previous);
             failRpcs(previous);
+            failInboundRpcs(previous);
         });
         // A peer on a direct link is one hop away and nearby; companion SDKs map isNearby to the Bluetooth state.
         onPeerConnected(new NodeParcelable(connect.id, connect.name, 0, true));
@@ -420,6 +426,7 @@ public class WearableImpl {
         networkHandler.post(() -> {
             channels.disconnected(connection);
             failRpcs(connection);
+            failInboundRpcs(connection);
         });
         for (ConnectionConfiguration config : getConfigurations()) {
             if (connect.id.equals(config.peerNodeId)) config.connected = false;
@@ -694,6 +701,95 @@ public class WearableImpl {
         invokeListeners(intent, listener -> listener.onMessageReceived(messageEvent));
     }
 
+    public void receiveRpcRequest(WearableConnection connection, String peerNodeId, Request request) {
+        if (!TextUtils.isEmpty(request.targetNodeId) && !getLocalNodeId().equals(request.targetNodeId)) return;
+        final MessageEventParcelable messageEvent = new MessageEventParcelable();
+        messageEvent.data = request.rawData != null ? request.rawData.toByteArray() : null;
+        messageEvent.path = request.path;
+        int requestId = request.requestId != null ? request.requestId : 0;
+        int generation = request.generation != null ? request.generation : 0;
+        messageEvent.requestId = requestId + 31 * (generation + 527);
+        messageEvent.sourceNodeId = TextUtils.isEmpty(request.sourceNodeId) ? peerNodeId : request.sourceNodeId;
+
+        final String packageName = request.packageName;
+        final String signatureDigest = request.signatureDigest;
+        final String path = request.path;
+        final String targetNodeId = messageEvent.sourceNodeId;
+        final int senderRequestId = messageEvent.requestId;
+        final int deliveryMode = request.deliveryMode != null ? request.deliveryMode : 0;
+        final IRpcResponseCallback callback = new IRpcResponseCallback.Stub() {
+            private final AtomicBoolean done = new AtomicBoolean();
+
+            @Override
+            public void onResponse(boolean success, byte[] data) {
+                if (!done.compareAndSet(false, true)) return;
+                if (pendingInboundRpcs.remove(this) != connection) return;
+                if (!success) {
+                    Log.w(TAG, "RPC service failed for " + path);
+                    return;
+                }
+                Request response = new Request.Builder()
+                        .requestId(0)
+                        .generation(0)
+                        .packageName(packageName)
+                        .signatureDigest(signatureDigest)
+                        .targetNodeId(targetNodeId)
+                        .sourceNodeId(getLocalNodeId())
+                        .path(path)
+                        .senderRequestId(senderRequestId)
+                        .deliveryMode(deliveryMode)
+                        .rawData(data != null ? ByteString.of(data) : ByteString.EMPTY)
+                        .build();
+                try {
+                    connection.writeMessage(new RootMessage.Builder().rpcResponse(response).build());
+                } catch (IOException e) {
+                    Log.w(TAG, "Failed to write RPC response", e);
+                }
+            }
+        };
+        pendingInboundRpcs.put(callback, connection);
+        networkHandler.postDelayed(() -> pendingInboundRpcs.remove(callback), RPC_TIMEOUT_MILLIS);
+        Intent intent = new Intent("com.google.android.gms.wearable.REQUEST_RECEIVED");
+        intent.setData(new Uri.Builder().scheme("wear").authority(messageEvent.sourceNodeId).path(messageEvent.path).build());
+        if (!dispatchRpcRequest(intent, messageEvent, callback)) {
+            pendingInboundRpcs.remove(callback);
+            Log.w(TAG, "No registered RPC service for " + path + " from " + messageEvent.sourceNodeId);
+        }
+    }
+
+    private synchronized boolean dispatchRpcRequest(Intent intent, MessageEventParcelable messageEvent, IRpcResponseCallback callback) {
+        boolean delivered = false;
+        for (String packageName : new ArrayList<>(listeners.keySet())) {
+            List<ListenerInfo> packageListeners = listeners.get(packageName);
+            if (packageListeners == null) continue;
+            for (int i = 0; i < packageListeners.size(); i++) {
+                ListenerInfo info = packageListeners.get(i);
+                if (info.channelToken != null) continue;
+                boolean filterMatched = false;
+                for (IntentFilter filter : info.filters) {
+                    filterMatched |= filter.match(context.getContentResolver(), intent, false, TAG) > 0;
+                }
+                if (!filterMatched) continue;
+                try {
+                    info.listener.onRpcRequest(messageEvent, callback);
+                    delivered = true;
+                } catch (RemoteException e) {
+                    Log.w(TAG, "Registered RPC service at package " + packageName + " failed, removing.");
+                    packageListeners.remove(i);
+                    i--;
+                }
+            }
+            if (packageListeners.isEmpty()) listeners.remove(packageName);
+        }
+        return delivered;
+    }
+
+    private void failInboundRpcs(WearableConnection connection) {
+        for (Map.Entry<IRpcResponseCallback, WearableConnection> entry : pendingInboundRpcs.entrySet()) {
+            if (entry.getValue() == connection) pendingInboundRpcs.remove(entry.getKey());
+        }
+    }
+
     public DataItemRecord getDataItemByUri(Uri uri, String packageName) {
         Cursor cursor = nodeDatabase.getDataItemsByHostAndPath(packageName, PackageUtils.firstSignatureDigest(context, packageName), fixHost(uri.getHost(), true), uri.getPath());
         DataItemRecord record = null;
@@ -731,6 +827,7 @@ public class WearableImpl {
         networkHandler.post(() -> {
             channels.disconnected(connection);
             failRpcs(connection);
+            failInboundRpcs(connection);
         });
         if (!active) return;
         for (ConnectionConfiguration config : getConfigurations()) {
@@ -895,6 +992,7 @@ public class WearableImpl {
                 for (List<PendingRpc> requests : new ArrayList<>(pendingRpcs.values())) {
                     for (PendingRpc pending : new ArrayList<>(requests)) pending.complete(4000, new byte[0]);
                 }
+                pendingInboundRpcs.clear();
                 // Deliver the channel events queued by shutdown before the loop ends.
                 networkHandler.getLooper().quitSafely();
             });

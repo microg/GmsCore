@@ -150,7 +150,8 @@ public class MessageHandler extends ServerMessageListener {
         if (request.senderRequestId != null) {
             wearable.receiveRpcResponse(connection, peerNodeId, request);
         } else {
-            Log.w(TAG, "Incoming RPC request is not supported: " + request.path);
+            Log.d(TAG, "Incoming RPC request: " + request.path);
+            wearable.receiveRpcRequest(connection, peerNodeId, request);
         }
     }
 

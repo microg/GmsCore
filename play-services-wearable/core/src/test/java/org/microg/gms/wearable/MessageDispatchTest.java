@@ -35,6 +35,7 @@ public class MessageDispatchTest {
             public void onChannelEvent(ChannelEventParcelable e) {}
             public void onConnectedCapabilityChanged(CapabilityInfoParcelable i) {}
             public void onEntityUpdate(AmsEntityUpdateParcelable u) {}
+            public void onRpcRequest(MessageEventParcelable e, IRpcResponseCallback c) {}
         },new IntentFilter[]{f},null);
         MessageEventParcelable e=new MessageEventParcelable();
         e.path="/bridger/rpc"; e.sourceNodeId="watch"; e.data=new byte[]{1,2,3}; e.requestId=7;
