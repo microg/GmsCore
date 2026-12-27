@@ -311,80 +311,42 @@ fun String.parseFloat(): Float {
 }
 
 /**
- * Applies operation specified by styler to the provided color int, and returns
+ * Applies the operations specified by styler to the provided color int, and returns
  * a new, corresponding color int.
+ *
+ * Docs recommend using only one operation per styler, but apps do combine them (e.g. `color` and `lightness`).
+ * In this case, `color` is applied first, as it would otherwise discard the result of the other operations.
  */
 @ColorInt
 fun Styler.applyColorChanges(color: Int): Int {
-    // There may only be one operation per styler per docs.
+    val baseColor = this.color?.parseColor() ?: color
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(baseColor, hsl)
 
-    hue?.let { hue ->
+    hue?.let {
         // Extract hue from input color
-        val hslResult = FloatArray(3)
-        ColorUtils.colorToHSL(hue.parseColor(), hslResult)
-
-        val hueDegree = hslResult[0]
-
-        // Apply hue to layer color
-        ColorUtils.colorToHSL(color, hslResult)
-        hslResult[0] = hueDegree
-        return ColorUtils.setAlphaComponent(ColorUtils.HSLToColor(hslResult), Color.alpha(color))
+        val hueHsl = FloatArray(3)
+        ColorUtils.colorToHSL(it.parseColor(), hueHsl)
+        hsl[0] = hueHsl[0]
     }
+    lightness?.let { hsl[2] = hsl[2].adjustByPercentage(it) }
+    saturation?.let { hsl[1] = hsl[1].adjustByPercentage(it) }
+    gamma?.let { hsl[2] = hsl[2].pow(it) }
+    if (invertLightness == true) hsl[2] = 1 - hsl[2]
 
-    lightness?.let { lightness ->
-        // Apply lightness to layer color
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(color, hsl)
-        hsl[2] = if (lightness < 0) {
-            // Increase darkness. Percentage amount = relative reduction of is-lightness.
-            (lightness / 100 + 1) * hsl[2]
-        } else {
-            // Increase brightness. Percentage amount = relative reduction of difference between is-lightness and 1.0.
-            hsl[2] + (lightness / 100) * (1 - hsl[2])
-        }
-        return ColorUtils.setAlphaComponent(ColorUtils.HSLToColor(hsl), Color.alpha(color))
-    }
-
-    saturation?.let { saturation ->
-        // Apply saturation to layer color
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(color, hsl)
-        hsl[1] = if (saturation < 0) {
-            // Reduce intensity. Percentage amount = relative reduction of is-saturation.
-            (saturation / 100 + 1) * hsl[1]
-        } else {
-            // Increase intensity. Percentage amount = relative reduction of difference between is-saturation and 1.0.
-            hsl[1] + (saturation / 100) * (1 - hsl[1])
-        }
-
-        return ColorUtils.setAlphaComponent(ColorUtils.HSLToColor(hsl), Color.alpha(color))
-    }
-
-    gamma?.let { gamma ->
-        // Apply gamma to layer color
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(color, hsl)
-        hsl[2] = hsl[2].toDouble().pow(gamma.toDouble()).toFloat()
-
-        return ColorUtils.setAlphaComponent(ColorUtils.HSLToColor(hsl), Color.alpha(color))
-    }
-
-    if (invertLightness == true) {
-        // Invert layer color's lightness
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(color, hsl)
-        hsl[2] = 1 - hsl[2]
-
-        return ColorUtils.setAlphaComponent(ColorUtils.HSLToColor(hsl), Color.alpha(color))
-    }
-
-    this.color?.let {
-        return it.parseColor()
-    }
-
-    Log.w(TAG, "No applicable operation")
-    return color
+    return ColorUtils.setAlphaComponent(ColorUtils.HSLToColor(hsl), Color.alpha(baseColor))
 }
+
+/**
+ * Adjusts a value between 0 and 1 by a percentage between -100 and 100. Negative percentages reduce the value
+ * relative to its distance from 0, positive percentages increase it relative to its distance from 1.
+ */
+private fun Float.adjustByPercentage(percentage: Float) =
+    if (percentage < 0) {
+        (percentage / 100 + 1) * this
+    } else {
+        this + (percentage / 100) * (1 - this)
+    }
 
 fun Styler.isColorChange(): Boolean = hue != null || lightness!= null || saturation != null || gamma != null || invertLightness != null || color != null
 
