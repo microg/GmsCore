@@ -32,6 +32,17 @@ import java.security.interfaces.ECPublicKey
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+private const val KEY_ATTESTATION_OID = "1.3.6.1.4.1.11129.2.1.17"
+
+internal fun Array<Certificate>.hasKeyAttestationExtension(): Boolean {
+    val leaf = firstOrNull() as? X509Certificate ?: return false
+    // Retrying key generation without an attestation challenge can still produce a time-valid certificate.
+    return runCatching {
+        leaf.checkValidity()
+        leaf.getExtensionValue(KEY_ATTESTATION_OID)?.isNotEmpty() == true
+    }.getOrDefault(false)
+}
+
 @RequiresApi(23)
 class ScreenLockTransportHandler(private val activity: FragmentActivity, callback: TransportHandlerCallback? = null) :
     TransportHandler(Transport.SCREEN_LOCK, callback) {
@@ -133,10 +144,12 @@ class ScreenLockTransportHandler(private val activity: FragmentActivity, callbac
         val signature = getActiveSignature(options, callerPackage, keyId)
 
         val skipAttestation = options.registerOptions.skipAttestation
-        val useAndroidKey = !skipAttestation && SDK_INT >= 24 &&
-            runCatching { store.getCertificateChain(options.rpId, keyId).hasValidLeafCertificate() }.getOrDefault(false)
+        val attestationChain = if (!skipAttestation && SDK_INT >= 24) {
+            runCatching { store.getCertificateChain(options.rpId, keyId) }.getOrNull()
+                ?.takeIf { it.hasKeyAttestationExtension() }
+        } else null
         val useSafetyNet = !skipAttestation && SDK_INT < 24
-        val aaguid = if (useAndroidKey || useSafetyNet) AAGUID else ByteArray(16)
+        val aaguid = if (attestationChain != null || useSafetyNet) AAGUID else ByteArray(16)
 
         val (x, y) = (publicKey as ECPublicKey).w.let { it.affineX to it.affineY }
         val coseKey = CoseKey(EC2Algorithm.ES256, x, y, 1, 32)
@@ -146,8 +159,8 @@ class ScreenLockTransportHandler(private val activity: FragmentActivity, callbac
         val authenticatorData = getAuthenticatorData(options.rpId, credentialData)
 
         val attestationObject = when {
-            useAndroidKey -> try {
-                createAndroidKeyAttestation(signature, authenticatorData, clientDataHash, options.rpId, keyId)
+            attestationChain != null -> try {
+                createAndroidKeyAttestation(signature, authenticatorData, clientDataHash, attestationChain)
             } catch (e: Exception) {
                 Log.w("FidoScreenLockTransport", e)
                 NoneAttestationObject(authenticatorData)
@@ -177,8 +190,7 @@ class ScreenLockTransportHandler(private val activity: FragmentActivity, callbac
         signature: Signature,
         authenticatorData: AuthenticatorData,
         clientDataHash: ByteArray,
-        rpId: String,
-        keyId: ByteArray
+        attestationChain: Array<Certificate>
     ): AndroidKeyAttestationObject {
         signature.update(authenticatorData.encode() + clientDataHash)
         val sig = signature.sign()
@@ -186,12 +198,7 @@ class ScreenLockTransportHandler(private val activity: FragmentActivity, callbac
             authenticatorData,
             EC2Algorithm.ES256,
             sig,
-            store.getCertificateChain(rpId, keyId).map { it.encoded })
-    }
-
-    private fun Array<Certificate>.hasValidLeafCertificate(): Boolean {
-        val leaf = firstOrNull() as? X509Certificate ?: return false
-        return runCatching { leaf.checkValidity() }.isSuccess
+            attestationChain.map { it.encoded })
     }
 
     private suspend fun createSafetyNetAttestation(
