@@ -28,6 +28,7 @@ private const val MSG_SET_DEFAULT_ACCOUNT = 2
 private const val MSG_GET_PLAYER = 3
 private const val MSG_SET_PLAYER = 4
 private const val MSG_GET_PLAYED_GAMES = 5
+private const val MSG_FORGET_ACCOUNT = 6
 
 private const val MSG_DATA_PACKAGE_NAME = "package_name"
 private const val MSG_DATA_ACCOUNT = "account"
@@ -85,6 +86,14 @@ class GamesConfigurationService : Service() {
                     MSG_GET_PLAYED_GAMES -> {
                         bundleOf(
                             MSG_DATA_PLAYED_GAMES to loadPlayedGames()
+                        )
+                    }
+
+                    MSG_FORGET_ACCOUNT -> {
+                        val account = msg.data?.getParcelable<Account>(MSG_DATA_ACCOUNT)
+                        if (account != null) forgetAccount(account)
+                        bundleOf(
+                            MSG_DATA_ACCOUNT to account
                         )
                     }
 
@@ -151,6 +160,16 @@ class GamesConfigurationService : Service() {
             editor.remove(PREF_PLAYER_PREFIX + getPackageAndAccountSuffix(GAMES_PACKAGE_NAME, account))
         } else {
             editor.putString(PREF_PLAYER_PREFIX + getPackageAndAccountSuffix(GAMES_PACKAGE_NAME, account), player)
+        }
+        editor.apply()
+    }
+
+    private fun forgetAccount(account: Account) {
+        val editor: SharedPreferences.Editor = preferences.edit()
+        for ((key, value) in preferences.all) {
+            val isAccountChoice = key.startsWith(PREF_ACCOUNT_PREFIX) && value == account.name
+            val isCachedPlayer = key.startsWith(PREF_PLAYER_PREFIX) && key.endsWith(":" + account.name)
+            if (isAccountChoice || isCachedPlayer) editor.remove(key)
         }
         editor.apply()
     }
@@ -233,6 +252,15 @@ class GamesConfigurationService : Service() {
                 data = bundleOf(
                     MSG_DATA_ACCOUNT to account,
                     MSG_DATA_PLAYER to player
+                )
+            })
+        }
+
+        suspend fun forgetAccount(context: Context, account: Account) {
+            singleRequest(context, Message.obtain().apply {
+                what = MSG_FORGET_ACCOUNT
+                data = bundleOf(
+                    MSG_DATA_ACCOUNT to account
                 )
             })
         }
