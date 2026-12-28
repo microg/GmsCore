@@ -275,10 +275,18 @@ suspend fun performGamesSignIn(
         authManager.putDynamicFiled(CONSENT_RESULT, consentResult)
         authResponse = withContext(Dispatchers.IO) { authManager.requestAuthWithBackgroundResolution(true) }
     }
-    if (authResponse.auth == null) return false
+    var auth = authResponse.auth ?: return false
     if (authResponse.issueAdvice != "stored" || GamesConfigurationService.getPlayer(context, account) == null) {
         val result = try {
-            fetchSelfPlayer(context, authResponse.auth, queue)
+            try {
+                fetchSelfPlayer(context, auth, queue)
+            } catch (e: VolleyError) {
+                if (e.networkResponse?.statusCode != 401) throw e
+                // The cached token was revoked, for example after the Play Games profile was deleted.
+                withContext(Dispatchers.IO) { authManager.invalidateAuthToken(auth) }
+                auth = withContext(Dispatchers.IO) { authManager.requestAuthWithBackgroundResolution(true) }.auth ?: return false
+                fetchSelfPlayer(context, auth, queue)
+            }
         } catch (e: Exception) {
             if (e is VolleyError) {
                 val statusCode = e.networkResponse?.statusCode
@@ -286,10 +294,12 @@ suspend fun performGamesSignIn(
                     404 -> {
                         try {
                             if (!GameProfileSettings.getAllowCreatePlayer(context)) {
+                                // Forget a profile cached before it was deleted, so the next sign-in checks again.
+                                GamesConfigurationService.setPlayer(context, account, null)
                                 return false
                             }
                             registerForGames(context, account)
-                            fetchSelfPlayer(context, authResponse.auth, queue)
+                            fetchSelfPlayer(context, auth, queue)
                         } catch (e : Exception){
                             requestGameToken(context, account, scopes, authManager.isPermitted)?.let {
                                 try {
