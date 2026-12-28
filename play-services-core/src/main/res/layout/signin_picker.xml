@@ -45,6 +45,7 @@
             tools:src="@mipmap/ic_app" />
 
         <TextView
+            android:id="@+id/picker_title"
             android:layout_margin="2dp"
             android:layout_gravity="center_horizontal"
             android:gravity="center_horizontal"

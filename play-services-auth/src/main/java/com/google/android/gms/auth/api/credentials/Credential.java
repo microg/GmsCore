@@ -21,6 +21,7 @@ import java.util.Locale;
 
 @PublicApi
 public class Credential extends AutoSafeParcelable {
+    public static final String EXTRA_KEY = "com.google.android.gms.credentials.Credential";
 
     @Field(1000)
     private int versionCode = 1;
