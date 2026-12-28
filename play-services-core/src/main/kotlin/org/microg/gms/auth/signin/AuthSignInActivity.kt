@@ -9,18 +9,11 @@ import android.accounts.Account
 import android.accounts.AccountManager
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.getSystemService
 import androidx.lifecycle.lifecycleScope
-import com.google.android.gms.R
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.SignInCredential
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
@@ -31,14 +24,10 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
 import com.google.android.gms.common.internal.safeparcel.SafeParcelableSerializer
 import com.google.android.gms.databinding.SigninConfirmBinding
-import com.google.android.gms.databinding.SigninPickerBinding
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.microg.gms.auth.AuthConstants
 import org.microg.gms.auth.AuthConstants.DEFAULT_ACCOUNT
 import org.microg.gms.auth.AuthConstants.DEFAULT_ACCOUNT_TYPE
 import org.microg.gms.auth.login.LoginActivity
-import org.microg.gms.people.PeopleManager
 import org.microg.gms.utils.getApplicationLabel
 
 private const val TAG = "AuthSignInActivity"
@@ -93,50 +82,9 @@ class AuthSignInActivity : AppCompatActivity() {
         startActivityForResult(Intent(this, LoginActivity::class.java), REQUEST_CODE_ADD_ACCOUNT)
     }
 
-    private fun bindAccountRow(root: View, account: Account, updateAction: (ImageView, Bitmap) -> Unit) {
-        val photoView = root.findViewById<ImageView>(R.id.account_photo)
-        val displayNameView = root.findViewById<TextView>(R.id.account_display_name)
-        val emailView = root.findViewById<TextView>(R.id.account_email)
-        if (account.name != DEFAULT_ACCOUNT) {
-            val photo = PeopleManager.getOwnerAvatarBitmap(this@AuthSignInActivity, account.name, false)
-            if (photo == null) {
-                lifecycleScope.launchWhenStarted {
-                    withContext(Dispatchers.IO) {
-                        PeopleManager.getOwnerAvatarBitmap(this@AuthSignInActivity, account.name, true)
-                    }?.let {
-                        updateAction(photoView, it)
-                    }
-                }
-            }
-            val displayName = PeopleManager.getDisplayName(this@AuthSignInActivity, account.name)
-            photoView.setImageBitmap(photo)
-            if (displayName != null) {
-                displayNameView.text = displayName
-                emailView.text = account.name
-                emailView.visibility = View.VISIBLE
-            } else {
-                displayNameView.text = account.name
-                emailView.visibility = View.GONE
-            }
-        } else {
-            photoView.setImageResource(R.drawable.ic_add_account_alt)
-            displayNameView.setText(R.string.signin_picker_add_account_label)
-            emailView.visibility = View.GONE
-        }
-    }
-
     private fun openAccountPicker(packageName: String) {
-        val binding = SigninPickerBinding.inflate(layoutInflater)
-        binding.appName = packageManager.getApplicationLabel(packageName).toString()
-        binding.appIcon = packageManager.getApplicationIcon(packageName)
         val accounts = getSystemService<AccountManager>()!!.getAccountsByType(DEFAULT_ACCOUNT_TYPE) + Account(DEFAULT_ACCOUNT, DEFAULT_ACCOUNT_TYPE)
-        binding.pickerList.adapter = object : ArrayAdapter<Account>(this, 0, accounts) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val v = convertView ?: layoutInflater.inflate(R.layout.signin_account_row, parent, false)
-                getItem(position)?.let { bindAccountRow(v, it) { _, _ -> notifyDataSetChanged() } }
-                return v
-            }
-        }
+        val binding = createAccountPicker(packageName, accounts)
         binding.pickerList.setOnItemClickListener { parent, view, position, id ->
             binding.listProgressSpinner = true
             if (accounts[position].name == DEFAULT_ACCOUNT) {
@@ -159,7 +107,7 @@ class AuthSignInActivity : AppCompatActivity() {
         val binding = SigninConfirmBinding.inflate(layoutInflater)
         binding.appName = packageManager.getApplicationLabel(packageName).toString()
         binding.appIcon = packageManager.getApplicationIcon(packageName)
-        bindAccountRow(binding.root, account) { view, bitmap -> view.setImageBitmap(bitmap) }
+        bindAccountRow(binding.root, account)
         binding.button2.setOnClickListener {
             finishResult(CommonStatusCodes.CANCELED)
         }

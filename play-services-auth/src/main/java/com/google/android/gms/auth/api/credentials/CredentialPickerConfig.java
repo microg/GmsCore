@@ -14,6 +14,11 @@ import org.microg.safeparcel.SafeParceled;
 
 @PublicApi
 public class CredentialPickerConfig extends AutoSafeParcelable {
+    public @interface Prompt {
+        int CONTINUE = 1;
+        int SIGN_IN = 2;
+        int SIGN_UP = 3;
+    }
 
     @Field(1000)
     private int versionCode = 1;
@@ -24,6 +29,8 @@ public class CredentialPickerConfig extends AutoSafeParcelable {
     private boolean showCancelButton;
     @Field(3)
     private boolean forNewAccount;
+    @Field(4)
+    private int prompt = Prompt.CONTINUE;
 
     private CredentialPickerConfig() {
     }
@@ -39,7 +46,13 @@ public class CredentialPickerConfig extends AutoSafeParcelable {
      */
     @Deprecated
     public boolean isForNewAccount() {
-        return forNewAccount;
+        return getPrompt() == Prompt.SIGN_UP;
+    }
+
+    @PublicApi(exclude = true)
+    public int getPrompt() {
+        if (versionCode < 2) return forNewAccount ? Prompt.SIGN_UP : Prompt.CONTINUE;
+        return prompt;
     }
 
     public boolean shouldShowAddAccountButton() {
