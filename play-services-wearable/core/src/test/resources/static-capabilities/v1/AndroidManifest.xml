@@ -1,0 +1,1 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.microg.test.capabilities"><uses-sdk android:minSdkVersion="21"/><application/></manifest>

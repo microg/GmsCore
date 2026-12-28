@@ -102,6 +102,7 @@ public class WearableImpl {
     private SocketConnectionThread sct;
     private String tcpConfigName;
     private ChannelManager channels;
+    private StaticCapabilityRegistry staticCapabilities;
     private BluetoothConnectionManager bluetooth;
     private ConnectionConfiguration[] configurations;
     private boolean configurationsUpdated = false;
@@ -122,6 +123,8 @@ public class WearableImpl {
                 networkHandler = new Handler(Looper.myLooper());
                 channels = new ChannelManager(this, networkHandler);
                 bluetooth = new BluetoothConnectionManager(context, this, networkHandler);
+                staticCapabilities = new StaticCapabilityRegistry(context, this, nodeDatabase);
+                staticCapabilities.start(networkHandler);
             } catch (RuntimeException error) {
                 startupFailure = error;
             } finally {
@@ -147,6 +150,14 @@ public class WearableImpl {
         return clockworkNodePreferences.getLocalNodeId();
     }
 
+    int addLocalCapability(String packageName, String capability) {
+        return staticCapabilities.addDynamic(packageName, capability);
+    }
+
+    int removeLocalCapability(String packageName, String capability) {
+        return staticCapabilities.removeDynamic(packageName, capability);
+    }
+
     public DataItemRecord putDataItem(String packageName, String signatureDigest, String source, DataItemInternal dataItem) {
         DataItemRecord record = new DataItemRecord();
         record.packageName = packageName;
@@ -162,6 +173,7 @@ public class WearableImpl {
 
     public DataItemRecord putDataItem(DataItemRecord record) {
         nodeDatabase.putRecord(record);
+        notifyCapabilityChanged(record);
         if (!record.assetsAreReady) {
             for (Asset asset : record.dataItem.getAssets().values()) {
                 if (!nodeDatabase.hasAsset(asset)) {
@@ -488,6 +500,38 @@ public class WearableImpl {
         }
     }
 
+    private void notifyCapabilityChanged(DataItemRecord record) {
+        if (!org.microg.gms.common.Constants.GMS_PACKAGE_NAME.equals(record.packageName)
+                || !org.microg.gms.common.Constants.GMS_PACKAGE_SIGNATURE_SHA1.equals(record.signatureDigest)
+                || getLocalNodeId().equals(record.dataItem.host)) return;
+        List<String> segments = Uri.parse(record.dataItem.path).getPathSegments();
+        if (segments.size() != 4 || !"capabilities".equals(segments.get(0))) return;
+        String owner = segments.get(1);
+        if (!segments.get(2).equals(PackageUtils.firstSignatureDigest(context, owner))) return;
+        String capability = segments.get(3);
+        com.google.android.gms.wearable.internal.CapabilityInfoParcelable info =
+                new CapabilityManager(context, this, owner).getCapability(capability, CapabilityManager.FILTER_REACHABLE);
+        Intent intent = new Intent("com.google.android.gms.wearable.CAPABILITY_CHANGED");
+        intent.setPackage(owner);
+        intent.setData(new Uri.Builder().scheme("wear").authority(record.dataItem.host).path("/" + capability).build());
+        invokeListeners(intent, listener -> listener.onConnectedCapabilityChanged(info));
+    }
+
+    private void notifyPeerCapabilities(String nodeId) {
+        try (Cursor cursor = nodeDatabase.getDataItemsForDataHolderByHostAndPath(
+                org.microg.gms.common.Constants.GMS_PACKAGE_NAME,
+                org.microg.gms.common.Constants.GMS_PACKAGE_SIGNATURE_SHA1, nodeId, "/capabilities/")) {
+            while (cursor.moveToNext()) {
+                DataItemRecord record = new DataItemRecord();
+                record.packageName = org.microg.gms.common.Constants.GMS_PACKAGE_NAME;
+                record.signatureDigest = org.microg.gms.common.Constants.GMS_PACKAGE_SIGNATURE_SHA1;
+                Uri uri = Uri.parse(cursor.getString(cursor.getColumnIndexOrThrow("path")));
+                record.dataItem = new DataItemInternal(nodeId, uri.getPath());
+                notifyCapabilityChanged(record);
+            }
+        }
+    }
+
     private static final String NODE_CHANGED = "com.google.android.gms.wearable.NODE_CHANGED";
 
     private static Intent nodeChanged(@Nullable String nodeId) {
@@ -500,12 +544,14 @@ public class WearableImpl {
         Log.d(TAG, "onPeerConnected: " + node);
         invokeListeners(nodeChanged(node.getId()), listener -> listener.onPeerConnected(node));
         addConnectedNode(node);
+        notifyPeerCapabilities(node.getId());
     }
 
     public void onPeerDisconnected(NodeParcelable node) {
         Log.d(TAG, "onPeerDisconnected: " + node);
         invokeListeners(nodeChanged(node.getId()), listener -> listener.onPeerDisconnected(node));
         removeConnectedNode(node.getId());
+        notifyPeerCapabilities(node.getId());
     }
 
     public void onConnectedNodes(List<NodeParcelable> nodes) {
@@ -983,6 +1029,7 @@ public class WearableImpl {
         try {
             this.networkHandlerLock.await();
             this.networkHandler.post(() -> {
+                staticCapabilities.close();
                 channels.stop();
                 bluetooth.close();
                 if (sct != null) sct.close();

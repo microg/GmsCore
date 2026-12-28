@@ -1,0 +1,1 @@
+<resources><string-array name="android_wear_capabilities"><item>phone_provider</item><item>/account/provider</item></string-array></resources>

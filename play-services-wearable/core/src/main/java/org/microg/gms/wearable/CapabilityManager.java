@@ -20,8 +20,6 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 
-import com.google.android.gms.common.api.CommonStatusCodes;
-import com.google.android.gms.wearable.WearableStatusCodes;
 import com.google.android.gms.wearable.internal.CapabilityInfoParcelable;
 import com.google.android.gms.wearable.internal.NodeParcelable;
 
@@ -29,11 +27,9 @@ import org.microg.gms.common.Constants;
 import org.microg.gms.common.PackageUtils;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Capabilities are data items at /capabilities/&lt;package&gt;/&lt;signature&gt;/&lt;capability&gt; on the announcing node.
@@ -48,8 +44,6 @@ public class CapabilityManager {
     private final Context context;
     private final WearableImpl wearable;
     private final String packageName;
-
-    private Set<String> capabilities = new HashSet<String>();
 
     public CapabilityManager(Context context, WearableImpl wearable, String packageName) {
         this.context = context;
@@ -104,22 +98,10 @@ public class CapabilityManager {
     }
 
     public int add(String capability) {
-        if (this.capabilities.contains(capability)) {
-            return WearableStatusCodes.DUPLICATE_CAPABILITY;
-        }
-        DataItemInternal dataItem = new DataItemInternal(wearable.getLocalNodeId(), pathPrefix() + Uri.encode(capability));
-        DataItemRecord record = wearable.putDataItem(OWNER_PACKAGE, OWNER_SIGNATURE, wearable.getLocalNodeId(), dataItem);
-        this.capabilities.add(capability);
-        wearable.syncRecordToAll(record);
-        return CommonStatusCodes.SUCCESS;
+        return wearable.addLocalCapability(packageName, capability);
     }
 
     public int remove(String capability) {
-        if (!this.capabilities.contains(capability)) {
-            return WearableStatusCodes.UNKNOWN_CAPABILITY;
-        }
-        wearable.deleteDataItems(OWNER_PACKAGE, OWNER_SIGNATURE, wearable.getLocalNodeId(), pathPrefix() + Uri.encode(capability));
-        capabilities.remove(capability);
-        return CommonStatusCodes.SUCCESS;
+        return wearable.removeLocalCapability(packageName, capability);
     }
 }
