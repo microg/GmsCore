@@ -4,6 +4,7 @@
  */
 package com.google.android.gms.measurement.internal
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Parcel
@@ -18,6 +19,7 @@ import org.microg.gms.utils.warnOnTransactionIssues
 import kotlin.random.Random
 
 private const val TAG = "AppMeasurementService"
+private const val FIREBASE_ANALYTICS_CLASS = "com.google.firebase.analytics.FirebaseAnalytics"
 
 @Keep
 class AppMeasurementDynamiteService : IAppMeasurementDynamiteService.Stub() {
@@ -40,6 +42,16 @@ class AppMeasurementDynamiteService : IAppMeasurementDynamiteService.Stub() {
     override fun initialize(context: IObjectWrapper?, params: InitializationParams?, eventTimeMillis: Long) {
         Log.d(TAG, "Not yet implemented: initialize")
         initialized = true
+        createFirebaseAnalyticsInstance(ObjectWrapper.unwrapTyped(context, Context::class.java))
+    }
+
+    // Some apps call FirebaseAnalytics.getInstance(null), which only works once the instance exists, as it does with Google Play services.
+    private fun createFirebaseAnalyticsInstance(context: Context?) {
+        if (context == null) return
+        runCatching {
+            val firebaseAnalytics = Class.forName(FIREBASE_ANALYTICS_CLASS, true, context.classLoader)
+            firebaseAnalytics.getMethod("getInstance", Context::class.java).invoke(null, context.applicationContext ?: context)
+        }.onFailure { Log.d(TAG, "FirebaseAnalytics instance not created", it) }
     }
 
     override fun initializeWithElapsedTime(context: IObjectWrapper?, params: InitializationParams?, eventTimeMillis: Long, eventElapsedRealtime: Long) {
