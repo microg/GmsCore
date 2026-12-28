@@ -103,6 +103,7 @@ public class WearableImpl {
     private String tcpConfigName;
     private ChannelManager channels;
     private StaticCapabilityRegistry staticCapabilities;
+    private RingPhoneManager ringPhone;
     private BluetoothConnectionManager bluetooth;
     private ConnectionConfiguration[] configurations;
     private boolean configurationsUpdated = false;
@@ -125,6 +126,8 @@ public class WearableImpl {
                 bluetooth = new BluetoothConnectionManager(context, this, networkHandler);
                 staticCapabilities = new StaticCapabilityRegistry(context, this, nodeDatabase);
                 staticCapabilities.start(networkHandler);
+                ringPhone = new RingPhoneManager(context, this, nodeDatabase, rpcHelper);
+                ringPhone.announce();
             } catch (RuntimeException error) {
                 startupFailure = error;
             } finally {
@@ -737,6 +740,11 @@ public class WearableImpl {
 
     Cursor getCapabilityItems(String ownerPackage, String ownerSignature, String path) {
         return nodeDatabase.getDataItemsForDataHolderByHostAndPath(ownerPackage, ownerSignature, null, path);
+    }
+
+    boolean receivePhoneFinder(WearableConnection connection, String peerNodeId, Request request) {
+        return ringPhone.receive(connection, peerNodeId, request,
+                () -> activeConnections.get(peerNodeId) == connection);
     }
 
     public void sendMessageReceived(String packageName, MessageEventParcelable messageEvent) {

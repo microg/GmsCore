@@ -150,6 +150,7 @@ public class MessageHandler extends ServerMessageListener {
         if (request.senderRequestId != null) {
             wearable.receiveRpcResponse(connection, peerNodeId, request);
         } else {
+            if (wearable.receivePhoneFinder(connection, peerNodeId, request)) return;
             Log.d(TAG, "Incoming RPC request: " + request.path);
             wearable.receiveRpcRequest(connection, peerNodeId, request);
         }
@@ -158,6 +159,7 @@ public class MessageHandler extends ServerMessageListener {
     @Override
     public void onRpcRequest(Request rpcRequest) {
         Log.d(TAG, "onRpcRequest: " + rpcRequest);
+        if (rpcRequest.senderRequestId == null && wearable.receivePhoneFinder(getConnection(), peerNodeId, rpcRequest)) return;
         if (rpcRequest.senderRequestId != null || Boolean.TRUE.equals(rpcRequest.expectsResponse)) {
             receiveRpcResponse(getConnection(), rpcRequest);
             return;

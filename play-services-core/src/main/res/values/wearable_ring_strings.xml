@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 microG Project Team
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="wearable_ring_channel">Find my phone</string>
+    <string name="wearable_ring_title">Finding your phone</string>
+    <string name="wearable_ring_message">Your phone is ringing. Tap Stop to silence it.</string>
+    <string name="wearable_ring_stop">Stop</string>
+</resources>
