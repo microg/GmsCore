@@ -108,6 +108,20 @@ public class RemoteListenerProxy<T extends IInterface> implements ServiceConnect
     }
 
     @Override
+    public void onNullBinding(ComponentName name) {
+        synchronized (this) {
+            waiting.clear();
+            try {
+                context.unbindService(this);
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "Listener service was already unbound", e);
+            }
+            connecting = false;
+            remote = null;
+        }
+    }
+
+    @Override
     public void onServiceDisconnected(ComponentName name) {
         synchronized (this) {
             remote = null;

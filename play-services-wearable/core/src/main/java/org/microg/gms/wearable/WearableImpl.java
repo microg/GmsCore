@@ -797,7 +797,23 @@ public class WearableImpl {
         networkHandler.postDelayed(() -> pendingInboundRpcs.remove(callback), RPC_TIMEOUT_MILLIS);
         Intent intent = new Intent("com.google.android.gms.wearable.REQUEST_RECEIVED");
         intent.setData(new Uri.Builder().scheme("wear").authority(messageEvent.sourceNodeId).path(messageEvent.path).build());
-        if (!dispatchRpcRequest(intent, messageEvent, callback)) {
+        boolean delivered = dispatchRpcRequest(intent, messageEvent, callback);
+        // Manifest listeners need not register a live Binder before a request arrives.
+        // Unlike companion RPC registrations, these belong to the requesting app identity.
+        if (!delivered && !TextUtils.isEmpty(packageName) && !TextUtils.isEmpty(signatureDigest)
+                && signatureDigest.equals(PackageUtils.firstSignatureDigest(context, packageName))) {
+            intent.setPackage(packageName);
+            android.content.pm.ResolveInfo service = context.getPackageManager().resolveService(intent, 0);
+            if (service != null && service.serviceInfo != null && service.serviceInfo.exported) {
+                try {
+                    getListener(packageName, intent.getAction(), intent.getData()).onRpcRequest(messageEvent, callback);
+                    delivered = true;
+                } catch (RemoteException e) {
+                    Log.w(TAG, "Failed to deliver RPC request to " + packageName, e);
+                }
+            }
+        }
+        if (!delivered) {
             pendingInboundRpcs.remove(callback);
             Log.w(TAG, "No registered RPC service for " + path + " from " + messageEvent.sourceNodeId);
         }

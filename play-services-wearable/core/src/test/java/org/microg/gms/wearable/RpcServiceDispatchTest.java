@@ -3,12 +3,20 @@
 package org.microg.gms.wearable;
 
 import android.content.Context;
+import android.content.ComponentName;
+import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.ResolveInfo;
+import android.content.pm.ServiceInfo;
+import android.content.pm.Signature;
+import android.net.Uri;
 import android.os.PatternMatcher;
 
 import com.google.android.gms.common.data.DataHolder;
 import com.google.android.gms.wearable.ConnectionConfiguration;
 import com.google.android.gms.wearable.internal.*;
+import org.microg.gms.common.PackageUtils;
 import org.microg.wearable.WearableConnection;
 import org.microg.wearable.proto.Connect;
 import org.microg.wearable.proto.MessagePiece;
@@ -20,6 +28,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import okio.ByteString;
 
@@ -207,6 +216,107 @@ public class RpcServiceDispatchTest {
         org.robolectric.Shadows.shadowOf(wearable.networkHandler.getLooper()).idleFor(61, TimeUnit.SECONDS);
         expired.onResponse(true, new byte[]{9});
         assertNull(link.sent.poll(100, TimeUnit.MILLISECONDS));
+    }
+
+    @Test public void manifestRpcServiceReceivesRequestOnlyForMatchingAppIdentity() throws Exception {
+        String owner = "org.example.player";
+        ComponentName component = new ComponentName(owner, owner + ".ListenerService");
+        PackageInfo installed = new PackageInfo();
+        installed.packageName = owner;
+        installed.signatures = new Signature[]{new Signature("01020304")};
+        Shadows.shadowOf(context.getPackageManager()).installPackage(installed);
+        String digest = PackageUtils.firstSignatureDigest(context, owner);
+        Intent search = new Intent("com.google.android.gms.wearable.REQUEST_RECEIVED")
+                .setPackage(owner).setData(Uri.parse("wear://watch/play_uri_request"));
+        ServiceInfo service = new ServiceInfo();
+        service.packageName = owner;
+        service.name = component.getClassName();
+        service.exported = true;
+        service.enabled = true;
+        ResolveInfo resolved = new ResolveInfo();
+        resolved.serviceInfo = service;
+        Shadows.shadowOf(context.getPackageManager()).addResolveInfoForIntent(search, resolved);
+        AtomicReference<IRpcResponseCallback> responseCallback = new AtomicReference<>();
+        AtomicReference<MessageEventParcelable> received = new AtomicReference<>();
+        IWearableListener listener = new IWearableListener.Stub() {
+            @Override public void onRpcRequest(MessageEventParcelable event, IRpcResponseCallback callback) {
+                received.set(event);
+                responseCallback.set(callback);
+            }
+            @Override public void onDataChanged(DataHolder data) {}
+            @Override public void onMessageReceived(MessageEventParcelable e) {}
+            @Override public void onPeerConnected(NodeParcelable n) {}
+            @Override public void onPeerDisconnected(NodeParcelable n) {}
+            @Override public void onConnectedNodes(List<NodeParcelable> n) {}
+            @Override public void onNotificationReceived(AncsNotificationParcelable n) {}
+            @Override public void onChannelEvent(ChannelEventParcelable e) {}
+            @Override public void onConnectedCapabilityChanged(CapabilityInfoParcelable i) {}
+            @Override public void onEntityUpdate(AmsEntityUpdateParcelable u) {}
+        };
+        Intent bind = new Intent("com.google.android.gms.wearable.BIND_LISTENER").setPackage(owner).setComponent(component);
+        Shadows.shadowOf(RuntimeEnvironment.getApplication())
+                .setComponentNameAndServiceForBindServiceForIntent(bind, component, listener.asBinder());
+        Link link = new Link();
+        Request.Builder request = new Request.Builder().requestId(8).generation(2)
+                .packageName(owner).signatureDigest(digest).sourceNodeId("watch")
+                .targetNodeId(wearable.getLocalNodeId()).path("/play_uri_request")
+                .rawData(ByteString.of(new byte[]{1, 2}));
+
+        wearable.receiveRpcRequest(link, "watch", request.signatureDigest("wrong-signature").build());
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertNull(received.get());
+        wearable.receiveRpcRequest(link, "watch", request.signatureDigest(digest).packageName("org.example.other").build());
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertNull(received.get());
+        wearable.receiveRpcRequest(link, "watch", request.packageName(owner).path("/unmatched").build());
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertNull(received.get());
+        wearable.receiveRpcRequest(link, "watch", request.path("/play_uri_request").build());
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertNotNull(received.get());
+        assertArrayEquals(new byte[]{1, 2}, received.get().data);
+        responseCallback.get().onResponse(true, new byte[]{3});
+        RootMessage response = link.sent.poll(1, TimeUnit.SECONDS);
+        assertNotNull(response);
+        assertEquals(owner, response.rpcResponse.packageName);
+        assertEquals(digest, response.rpcResponse.signatureDigest);
+        assertEquals(Integer.valueOf(8 + 31 * (2 + 527)), response.rpcResponse.senderRequestId);
+        assertArrayEquals(new byte[]{3}, response.rpcResponse.rawData.toByteArray());
+        responseCallback.get().onResponse(true, new byte[]{4});
+        assertNull(link.sent.poll());
+    }
+
+    @Test public void nullManifestBindingReleasesConnectionAndAllowsRetry() throws Exception {
+        ComponentName component = new ComponentName("org.example.player", "org.example.player.ListenerService");
+        Intent search = new Intent("org.example.REQUEST").setPackage(component.getPackageName());
+        ResolveInfo resolved = new ResolveInfo();
+        resolved.serviceInfo = new ServiceInfo();
+        resolved.serviceInfo.packageName = component.getPackageName();
+        resolved.serviceInfo.name = component.getClassName();
+        Shadows.shadowOf(context.getPackageManager()).addResolveInfoForIntent(search, resolved);
+        AtomicReference<android.content.ServiceConnection> bound = new AtomicReference<>();
+        java.util.concurrent.atomic.AtomicInteger unbound = new java.util.concurrent.atomic.AtomicInteger();
+        Context bindingContext = new android.content.ContextWrapper(context) {
+            @Override public boolean bindService(Intent intent, android.content.ServiceConnection connection, int flags) {
+                bound.set(connection);
+                return true;
+            }
+            @Override public void unbindService(android.content.ServiceConnection connection) {
+                assertSame(bound.get(), connection);
+                unbound.incrementAndGet();
+            }
+        };
+        IWearableListener proxy = org.microg.gms.common.RemoteListenerProxy.get(bindingContext, search,
+                IWearableListener.class, "com.google.android.gms.wearable.BIND_LISTENER");
+        proxy.onMessageReceived(new MessageEventParcelable());
+        assertNotNull(bound.get());
+        bound.get().onNullBinding(component);
+        assertEquals(1, unbound.get());
+        bound.set(null);
+        proxy.onMessageReceived(new MessageEventParcelable());
+        assertNotNull(bound.get());
+        bound.get().onNullBinding(component);
+        assertEquals(2, unbound.get());
     }
 
     private static class Link extends WearableConnection {
