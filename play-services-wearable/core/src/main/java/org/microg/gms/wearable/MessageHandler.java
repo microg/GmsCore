@@ -171,7 +171,7 @@ public class MessageHandler extends ServerMessageListener {
             messageEvent.requestId = rpcRequest.requestId + 31 * (rpcRequest.generation + 527);
             messageEvent.sourceNodeId = TextUtils.isEmpty(rpcRequest.sourceNodeId) ? peerNodeId : rpcRequest.sourceNodeId;
 
-            wearable.sendMessageReceived(rpcRequest.packageName, messageEvent);
+            wearable.sendMessageReceived(rpcRequest.packageName, rpcRequest.signatureDigest, messageEvent);
         } else if (rpcRequest.targetNodeId.equals(peerNodeId)) {
             // Drop it
         } else {

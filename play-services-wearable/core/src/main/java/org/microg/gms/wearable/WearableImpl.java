@@ -495,8 +495,19 @@ public class WearableImpl {
         }
         // Node events go to every live listener; only events addressed to one package may wake its listener service.
         if (intent != null && intent.getPackage() != null) {
+            Intent serviceIntent = intent;
+            if ("com.google.android.gms.wearable.MESSAGE_RECEIVED".equals(intent.getAction())) {
+                android.content.pm.ResolveInfo service = context.getPackageManager().resolveService(intent, 0);
+                if (service == null) {
+                    // Legacy listener declarations subscribe to every message without a URI filter.
+                    serviceIntent = new Intent("com.google.android.gms.wearable.BIND_LISTENER").setPackage(intent.getPackage());
+                    service = context.getPackageManager().resolveService(serviceIntent, 0);
+                }
+                if (service == null || service.serviceInfo == null || !service.serviceInfo.exported
+                        || !intent.getPackage().equals(service.serviceInfo.packageName)) return;
+            }
             try {
-                invoker.invoke(RemoteListenerProxy.get(context, intent, IWearableListener.class, "com.google.android.gms.wearable.BIND_LISTENER"));
+                invoker.invoke(RemoteListenerProxy.get(context, serviceIntent, IWearableListener.class, "com.google.android.gms.wearable.BIND_LISTENER"));
             } catch (RemoteException e) {
                 Log.w(TAG, "Failed to deliver message received to " + intent, e);
             }
@@ -747,7 +758,12 @@ public class WearableImpl {
                 () -> activeConnections.get(peerNodeId) == connection);
     }
 
-    public void sendMessageReceived(String packageName, MessageEventParcelable messageEvent) {
+    public void sendMessageReceived(String packageName, String signatureDigest, MessageEventParcelable messageEvent) {
+        if (TextUtils.isEmpty(packageName) || TextUtils.isEmpty(signatureDigest)
+                || !signatureDigest.equals(PackageUtils.firstSignatureDigest(context, packageName))) {
+            Log.w(TAG, "Rejected message for mismatched application identity");
+            return;
+        }
         Log.d(TAG, "onMessageReceived: " + messageEvent);
         Intent intent = new Intent("com.google.android.gms.wearable.MESSAGE_RECEIVED");
         intent.setPackage(packageName);
