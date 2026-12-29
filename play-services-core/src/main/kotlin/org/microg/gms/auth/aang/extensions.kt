@@ -12,7 +12,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Binder
 import android.os.Build.VERSION.SDK_INT
 import android.os.Process
 import android.util.Base64
@@ -90,6 +89,7 @@ internal fun Context.getTokenWithRequest(
     request: GetTokenRequest,
     packageName: String,
     callerUid: Int,
+    callerPid: Int,
     signature: String?,
 ): Pair<Status, GetTokenResponse?> {
     if (request.androidPackageName != null && request.androidPackageName != packageName) {
@@ -140,8 +140,8 @@ internal fun Context.getTokenWithRequest(
             putExtra(AccountManager.KEY_ACCOUNT_TYPE, authManager.getAccountType())
             putExtra(AccountManager.KEY_ACCOUNT_NAME, account.name)
             putExtra(AccountManager.KEY_AUTHTOKEN, service)
-            putExtra(AccountManager.KEY_CALLER_UID, Binder.getCallingUid())
-            putExtra(AccountManager.KEY_CALLER_PID, Binder.getCallingPid())
+            putExtra(AccountManager.KEY_CALLER_UID, callerUid)
+            putExtra(AccountManager.KEY_CALLER_PID, callerPid)
             putExtra(AskPermissionActivity.EXTRA_FROM_ACCOUNT_MANAGER, false)
             putExtra(AskPermissionActivity.EXTRA_CONSENT_DATA, null as ByteArray?)
             try {
@@ -159,7 +159,10 @@ internal fun Context.clearCachedToken(token: String?, packageName: String, calle
         return Status(CALLER_NOT_AUTHORIZED)
     }
     if (token != null) {
-        AccountManager.get(this).invalidateAuthToken(AuthConstants.DEFAULT_ACCOUNT_TYPE, token.trim { it <= ' ' })
+        val accountManager = AccountManager.get(this)
+        val trimmedToken = token.trim { it <= ' ' }
+        accountManager.invalidateAuthToken(AuthConstants.DEFAULT_ACCOUNT_TYPE, trimmedToken)
+        accountManager.invalidateAuthToken(AuthConstants.WORK_ACCOUNT_TYPE, trimmedToken)
     }
     return Status.SUCCESS
 }
@@ -290,7 +293,8 @@ private fun AccountManager.matchesVisibleAccount(account: Account, gaiaId: Strin
 private fun Context.isTokenCaller(packageName: String, callerUid: Int, signature: String): Boolean = try {
     packageManager.getApplicationInfo(packageName, 0).uid == callerUid &&
         PackageUtils.firstSignatureDigest(this, packageName) == signature &&
-        (ExtendedPackageInfo(this, packageName).hasGooglePackagePermission(GooglePackagePermission.ACCOUNT) ||
+        (callerUid == Process.myUid() ||
+            ExtendedPackageInfo(this, packageName).hasGooglePackagePermission(GooglePackagePermission.ACCOUNT) ||
             packageManager.checkPermission("org.microg.gms.EXTENDED_ACCESS", packageName) == PackageManager.PERMISSION_GRANTED)
 } catch (e: PackageManager.NameNotFoundException) {
     false

@@ -138,6 +138,7 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
         nm.cancel(data.packageName.hashCode());
 
         authManager = new AuthManager(this, data.accountName, data.packageName, data.service);
+        authManager.setAccountType(data.accountType);
 
         Bitmap profileIcon = PeopleManager.getOwnerAvatarBitmap(this, data.accountName, false);
 

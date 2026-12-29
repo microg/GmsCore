@@ -103,10 +103,11 @@ private class GoogleAuthAangServiceImpl(
     override fun getToken(callbacks: IGoogleAuthAangCallbacks?, request: GetTokenRequest?) {
         Log.d(TAG, "getToken called by $packageName, request=$request")
         PackageUtils.getAndCheckCallingPackage(context, packageName, callerUid) ?: throw SecurityException("Missing calling package")
+        val callerPid = Binder.getCallingPid()
         val signature = PackageUtils.firstSignatureDigest(context, packageName)
         lifecycleScope.launch(Dispatchers.IO) {
             val (status, response) = try {
-                context.getTokenWithRequest(requireNotNull(request), packageName, callerUid, signature)
+                context.getTokenWithRequest(requireNotNull(request), packageName, callerUid, callerPid, signature)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
