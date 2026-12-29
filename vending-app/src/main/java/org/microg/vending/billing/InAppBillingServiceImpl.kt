@@ -213,6 +213,9 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         if (extraParams != null && !extraParams.isEmpty && extraParams.getBoolean("vr") && type == "subs") {
             return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "subscription is not supported in VR Mode.")
         }
+        if (getGoogleAccount(context, extraParams?.getString("accountName")) == null) {
+            return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "No Google account found.")
+        }
         return resultBundle(BillingResponseCode.OK, "")
     }
 
@@ -229,7 +232,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         skusBundle: Bundle?
     ): Bundle {
         Log.d(TAG, "getSkuDetails(apiVersion=$apiVersion, packageName=$packageName, type=$type, skusBundle=$skusBundle)")
-        return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Not yet implemented")
+        return getSkuDetailsExtraParams(apiVersion, packageName, type, skusBundle, null)
     }
 
     override fun getBuyIntent(
@@ -251,7 +254,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         continuationToken: String?
     ): Bundle {
         if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "getPurchases(apiVersion=$apiVersion, packageName=$packageName, type=$type, continuationToken=$continuationToken)")
-        return resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Not yet implemented")
+        return getPurchasesExtraParams(apiVersion, packageName, type, continuationToken, null)
     }
 
     override fun consumePurchase(
@@ -575,7 +578,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
                 extraParams.remove("SKU_PACKAGE_NAME")
             } ?: "",
             sdkVersion = extraParams?.getString("playBillingLibraryVersion") ?: "",
-            multiOfferSkuDetail = extraParams?.let { bundleToMap(it) } ?: emptyMap()
+            extraParams = extraParams?.let { bundleToMap(it) } ?: emptyMap()
         )
 
         val coreResult = try {
@@ -667,10 +670,25 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
     override fun getBillingConfig(apiVersion: Int, packageName: String?, bundle: Bundle?, callback: IInAppBillingGetBillingConfigCallback) {
         val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         Log.d(TAG, "getBillingConfig apiVersion:$apiVersion packageName:$packageName bundle:$bundle")
-        val result = resultBundle(BillingResponseCode.OK, "", bundleOf(
-            "BILLING_CONFIG" to JSONObject().apply { put("countryCode", Locale.getDefault().country) }.toString()
-        ))
-        callback.callback(result)
+        val result = try {
+            val deferred = CoroutineScope(Dispatchers.IO).async {
+                val account = getPreferredAccount(bundle)
+                createIAPCore(context, account, packageName)
+                    .getBillingConfig(apiVersion, bundleToMap(bundle)).toBundle()
+            }
+            runBlocking { deferred.await() }
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to retrieve billing configuration: ${e.javaClass.simpleName}")
+            resultBundle(BillingResponseCode.OK, "", bundleOf(
+                "BILLING_CONFIG" to JSONObject().apply { put("countryCode", Locale.getDefault().country) }.toString()
+            ))
+        }
+        Log.d(TAG, "getBillingConfig result:$result")
+        try {
+            callback.callback(result)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to deliver billing configuration callback")
+        }
     }
 
     override fun isAlternativeBillingOnlyAvailable(

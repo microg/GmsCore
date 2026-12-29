@@ -50,4 +50,6 @@
     <string name="pref_location_timeline_summary">Déan do chuid faisnéise suímh a thaifeadadh go tréimhsiúil agus cuir ar fáil í do Google Maps Timeline.</string>
     <string name="pref_location_timeline_upload_title">Sioncrónaigh le cuntas Google</string>
     <string name="pref_location_timeline_upload_summary">Sioncrónaigh stair suímh le freastalaithe Google, ionas gur féidir í a thaispeáint ar ghléasanna eile.</string>
+    <string name="pref_location_timeline_accounts_title">Bainistigh trí chuntas Google</string>
+    <string name="pref_location_timeline_accounts_summary">Roghnaigh cuntas chun a Amlíne agus a shocruithe sioncronaithe freastalaí a bhainistiú.</string>
 </resources>

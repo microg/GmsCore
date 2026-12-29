@@ -5,6 +5,8 @@
 
 package com.google.android.gms.fitness.internal;
 
-interface ISessionChangesCallback {
+import com.google.android.gms.fitness.result.SessionChangesResult;
 
+interface ISessionChangesCallback {
+    void onResult(in SessionChangesResult result) = 0;
 }

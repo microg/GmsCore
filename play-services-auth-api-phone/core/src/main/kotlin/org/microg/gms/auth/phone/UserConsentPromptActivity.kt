@@ -9,37 +9,44 @@ import android.annotation.TargetApi
 import android.content.Intent
 import android.os.*
 import android.text.Html
+import android.util.Log
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.os.bundleOf
 import com.google.android.gms.auth.api.phone.SmsRetriever
+import org.microg.gms.common.IIntentMessenger
+import org.microg.gms.common.InternalIntentMessenger
 import org.microg.gms.ui.buildAlertDialog
 import org.microg.gms.utils.getApplicationLabel
 
 private const val TAG = "UserConsentPrompt"
 
 class UserConsentPromptActivity : AppCompatActivity() {
-    private val messenger: Messenger?
-        get() = intent.getParcelableExtra(EXTRA_MESSENGER)
+    private val messenger: IIntentMessenger?
+        get() = try {
+            intent.extras?.getBinder(EXTRA_MESSENGER)?.let { IIntentMessenger.Stub.asInterface(it) }
+        } catch (e: Exception) {
+            null
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val callingPackage = callingActivity?.packageName ?: return finish()
         val messenger = messenger ?: return finish()
-        messenger.send(Message.obtain().apply {
-            what = MSG_REQUEST_MESSAGE_BODY
-            replyTo = Messenger(object : Handler(Looper.getMainLooper()) {
-                override fun handleMessage(msg: Message) {
-                    if (msg.what == MSG_REQUEST_MESSAGE_BODY) {
-                        val message = msg.data.getString("message") ?: return
-                        showConsentDialog(callingPackage, message)
-                    }
-                }
-            })
-        })
+        val replyTo = InternalIntentMessenger { reply ->
+            val message = reply.getStringExtra(EXTRA_MESSAGE_BODY) ?: return@InternalIntentMessenger
+            runOnUiThread { if (!isFinishing) showConsentDialog(callingPackage, message) }
+        }
+        try {
+            messenger.sendIntent(Intent(ACTION_REQUEST_MESSAGE_BODY).putExtras(bundleOf(EXTRA_REPLY_TO to replyTo)))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to request message body", e)
+            finish()
+        }
     }
 
     @TargetApi(16)
@@ -65,9 +72,11 @@ class UserConsentPromptActivity : AppCompatActivity() {
             setResult(RESULT_OK, Intent().apply {
                 putExtra(SmsRetriever.EXTRA_SMS_MESSAGE, message)
             })
-            messenger?.send(Message.obtain().apply {
-                what = MSG_CONSUME_MESSAGE
-            })
+            try {
+                messenger?.sendIntent(Intent(ACTION_CONSUME_MESSAGE))
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to consume message", e)
+            }
             finish()
         }
         if (!dialog.isShowing) {

@@ -31,6 +31,13 @@ fun PackageManager.getSignatures(packageName: String): Array<Signature> = try {
     emptyArray()
 }
 
+@Suppress("DEPRECATION")
+fun PackageManager.getSmsRetrieverHashString(packageName: String): String {
+    val signature = getSignatures(packageName).firstOrNull()?.toCharsString() ?: throw RuntimeException("No signature found for $packageName")
+    val digest = "$packageName $signature".toByteArray(Charsets.UTF_8).digest("SHA-256")
+    return digest.toBase64(Base64.NO_PADDING, Base64.NO_WRAP).substring(0, 11)
+}
+
 fun PackageManager.getApplicationLabel(packageName: String): CharSequence = try {
     getApplicationLabel(getApplicationInfo(packageName, 0))
 } catch (e: Exception) {

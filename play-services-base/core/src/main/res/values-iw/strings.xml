@@ -1,3 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="foreground_service_notification_title">פעיל ברקע</string>
+    <string name="foreground_service_notification_text"><xliff:g example="Exposure Notification">%1$s</xliff:g> פועל ברקע.</string>
+    <string name="foreground_service_notification_big_text">החרג את <xliff:g example="microG Services">%1$s</xliff:g> מאופטימיזציית הסוללה או שנה את הגדרות ההתראות כדי להסתיר את ההתראה הזו.</string>
+    <string name="menu_advanced">מתקדם</string>
+    <string name="menu_game_managed">חשבונות משחק מנוהלים</string>
+    <string name="list_no_item_none">אין</string>
+    <string name="list_item_see_all">הצג הכול</string>
+    <string name="open_app">פתח</string>
+    <string name="service_status_disabled">מושבת</string>
+    <string name="service_status_enabled">מופעל</string>
+    <string name="service_status_automatic">אוטומטי</string>
+    <string name="service_status_manual">ידני</string>
+    <string name="service_status_enabled_short">פועל</string>
+    <string name="service_status_disabled_short">כבוי</string>
 </resources>

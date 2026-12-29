@@ -5,6 +5,8 @@
 
 package com.google.android.gms.fitness.internal;
 
-interface IDailyTotalCallback {
+import com.google.android.gms.fitness.result.DailyTotalResult;
 
+interface IDailyTotalCallback {
+    void onResult(in DailyTotalResult result) = 0;
 }

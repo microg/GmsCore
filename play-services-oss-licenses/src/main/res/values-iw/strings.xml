@@ -2,4 +2,8 @@
 <resources>
     <string name="oss_license_title">רישיונות קוד פתוח</string>
     <string name="license_list_is_loading">רשימת הרישיונות נטענת.</string>
+    <string name="license_content_error">אירעה שגיאה בטעינת הרישיון.</string>
+    <string name="no_licenses_available">לאפליקציה זו אין רישיונות קוד פתוח.</string>
+    <string name="license_is_loading">פרטי הרישיון נטענים.</string>
+    <string name="preferences_license_summary">פרטי הרישיון של תוכנות קוד פתוח</string>
 </resources>

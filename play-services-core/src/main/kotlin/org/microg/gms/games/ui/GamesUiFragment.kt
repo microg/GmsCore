@@ -6,7 +6,6 @@
 package org.microg.gms.games.ui
 
 import android.accounts.Account
-import android.accounts.AccountManager
 import android.app.Activity.RESULT_OK
 import android.app.Dialog
 import android.content.Context
@@ -38,9 +37,7 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.microg.gms.auth.AuthConstants
 import org.microg.gms.auth.AuthManager
-import org.microg.gms.auth.signin.SignInConfigurationService
 import org.microg.gms.common.Constants
 import org.microg.gms.games.ACTION_VIEW_ACHIEVEMENTS
 import org.microg.gms.games.ACTION_VIEW_LEADERBOARDS
@@ -54,7 +51,6 @@ import org.microg.gms.games.EXTRA_MAX_SNAPSHOTS
 import org.microg.gms.games.EXTRA_SNAPSHOT_METADATA
 import org.microg.gms.games.EXTRA_SNAPSHOT_NEW
 import org.microg.gms.games.EXTRA_TITLE
-import org.microg.gms.games.GamesConfigurationService
 import org.microg.gms.games.SERVICE_GAMES_LITE
 import org.microg.gms.games.achievements.AchievementDefinition
 import org.microg.gms.games.achievements.AchievementState
@@ -78,14 +74,14 @@ class GamesUiFragment : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "GamesUiFragment"
         private const val KEY_PACKAGE_NAME = "clientPackageName"
-        private const val KEY_ACCOUNT_KEY = "accountKey"
+        private const val KEY_ACCOUNT = "account"
         private const val KEY_CALLER_INTENT = "callerIntent"
 
-        fun newInstance(clientPackageName: String, accountKey: String, intent: Intent): GamesUiFragment {
+        fun newInstance(clientPackageName: String, account: Account, intent: Intent): GamesUiFragment {
             val fragment = GamesUiFragment()
             val args = Bundle().apply {
                 putString(KEY_PACKAGE_NAME, clientPackageName)
-                putString(KEY_ACCOUNT_KEY, accountKey)
+                putParcelable(KEY_ACCOUNT, account)
                 putParcelable(KEY_CALLER_INTENT, intent)
             }
             fragment.arguments = args
@@ -95,7 +91,7 @@ class GamesUiFragment : BottomSheetDialogFragment() {
 
     private lateinit var clientPackageName: String
     private lateinit var callerIntent: Intent
-    private var account: Account? = null
+    private lateinit var account: Account
 
     private var playerLogo: ImageView? = null
     private var uiTitle: TextView? = null
@@ -106,8 +102,6 @@ class GamesUiFragment : BottomSheetDialogFragment() {
     private var loadingView: FrameLayout? = null
     private var errorView: TextView? = null
     private var contentVb: ViewStub? = null
-
-    private var currentAccount: Account? = null
     private var snapshotsAdapter: SnapshotsAdapter? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,9 +110,7 @@ class GamesUiFragment : BottomSheetDialogFragment() {
         kotlin.runCatching {
             clientPackageName = arguments?.getString(KEY_PACKAGE_NAME)!!
             callerIntent = arguments?.getParcelable(KEY_CALLER_INTENT)!!
-            account = AccountManager.get(context).accounts.filter {
-                it.type == AuthConstants.DEFAULT_ACCOUNT_TYPE && Integer.toHexString(it.name.hashCode()) == arguments?.getString(KEY_ACCOUNT_KEY)
-            }.getOrNull(0)
+            account = arguments?.getParcelable(KEY_ACCOUNT)!!
         }.onFailure {
             activity?.finish()
         }
@@ -188,25 +180,16 @@ class GamesUiFragment : BottomSheetDialogFragment() {
     private fun loadData(context: Context) {
         ProfileManager.ensureInitialized(context)
         lifecycleScope.launch {
-            currentAccount = account ?: GamesConfigurationService.getDefaultAccount(context, clientPackageName) ?: SignInConfigurationService.getDefaultAccount(
-                context, clientPackageName
-            )
-
-            if (currentAccount == null) {
-                showErrorMsg(context.getString(R.string.games_api_access_denied))
-                return@launch
-            }
-
             withContext(Dispatchers.IO) {
                 PeopleManager.getOwnerAvatarBitmap(
-                    context, currentAccount!!.name, false
+                    context, account.name, false
                 )
             }?.also {
                 playerLogo?.setImageBitmap(it)
             }
 
             val authResponse = withContext(Dispatchers.IO) {
-                AuthManager(context, currentAccount!!.name, clientPackageName, "$SERVICE_GAMES_LITE ${Scopes.DRIVE_APPFOLDER}").apply { isPermitted = true }
+                AuthManager(context, account.name, clientPackageName, "$SERVICE_GAMES_LITE ${Scopes.DRIVE_APPFOLDER}").apply { isPermitted = true }
                     .requestAuth(true)
             }
             var oauthToken: String? = null
@@ -350,9 +333,9 @@ class GamesUiFragment : BottomSheetDialogFragment() {
             val intent = Intent(ACTION_VIEW_LEADERBOARDS_SCORES)
             intent.setPackage(Constants.GMS_PACKAGE_NAME)
             intent.putExtra(EXTRA_GAME_PACKAGE_NAME, clientPackageName)
-            intent.putExtra(EXTRA_ACCOUNT_KEY, Integer.toHexString(currentAccount?.name.hashCode()))
+            intent.putExtra(EXTRA_ACCOUNT_KEY, Integer.toHexString(account.name.hashCode()))
             intent.putExtra(EXTRA_LEADERBOARD_ID, leaderboard.id)
-            activity?.startActivity(intent)
+            activity?.startActivityForResult(intent, 0)
         }
     }
 

@@ -23,7 +23,7 @@ public class DailyTotalRequest extends AbstractSafeParcelable {
     @Field(2)
     public DataType dataType;
     @Field(4)
-    public Boolean unknownBool4;
+    public boolean localDeviceOnly;
 
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {

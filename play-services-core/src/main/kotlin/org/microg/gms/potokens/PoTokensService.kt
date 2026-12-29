@@ -21,6 +21,7 @@ import com.google.android.gms.potokens.internal.IPoTokensService
 import com.google.android.gms.potokens.internal.ITokenCallbacks
 import org.microg.gms.BaseService
 import org.microg.gms.common.GmsService
+import org.microg.gms.common.PackageUtils
 import org.microg.gms.profile.ProfileManager
 
 private val FEATURES = arrayOf(Feature("PO_TOKENS", 1))
@@ -29,10 +30,12 @@ class PoTokensService : BaseService(TAG, GmsService.PO_TOKENS) {
 
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
         Log.d(TAG, "PoTokensApiService handleServiceRequest")
+        val callerPackageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
+            ?: throw IllegalArgumentException("Missing package name")
         ProfileManager.ensureInitialized(this)
         callback.onPostInitCompleteWithConnectionInfo(
             CommonStatusCodes.SUCCESS,
-            PoTokensServiceImpl(request.packageName, PoTokenHelper(this), lifecycle),
+            PoTokensServiceImpl(callerPackageName, PoTokenHelper(this), lifecycle),
             ConnectionInfo().apply { features = FEATURES }
         )
     }

@@ -34,6 +34,7 @@ import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
 import org.microg.gms.utils.digest
 import org.microg.gms.utils.getCertificates
+import org.microg.gms.utils.getSmsRetrieverHashString
 
 private const val TAG = "GmsFirebaseAuth"
 
@@ -375,18 +376,17 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                     ReCaptchaActivity.isSupported(context) -> ReCaptchaActivity.awaitToken(context, apiKey, getAuthorizedDomain())
                     else -> throw RuntimeException("No recaptcha token available")
                 }
+                val appHash = context.packageManager.getSmsRetrieverHashString(packageName)
                 var sessionInfo: String? = null
-                var registered = true
+                var registered = false
+                var completed = false
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {
-                        var smsCode: String? = null
-                        for (message in intent.getSmsMessages()) {
-                            smsCode = Regex("\\b([0-9]{6})\\b").find(message.messageBody)?.groups?.get(1)?.value
-                                    ?: continue
-                            Log.d(TAG, "Received SMS verification code: $smsCode")
-                            break
-                        }
-                        if (smsCode == null) return
+                        if (appHash == null) return
+                        val body = intent.getSmsMessages().joinToString("") { it.messageBody.orEmpty() }
+                        if (!body.contains(appHash)) return
+                        val smsCode = Regex("(?<!\\d)\\d{6}(?!\\d)").find(body.replace(appHash, " "))?.value ?: return
+                        Log.d(TAG, "Received SMS verification code for $packageName")
                         registered = false
                         context.unregisterReceiver(this)
                         try {
@@ -395,24 +395,35 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                                 this.sessionInfo = sessionInfo
                                 this.smsCode = smsCode
                             })
+                            completed = true
                             Log.d(TAG, "callback: onVerificationCompletedResponse")
                         } catch (e: Exception) {
                             Log.w(TAG, e)
                         }
                     }
                 }
-                context.registerReceiver(receiver, IntentFilter("android.provider.Telephony.SMS_RECEIVED"))
-                var timeout = request.request.timeoutInSeconds * 1000L
-                if (timeout <= 0L) timeout = 120000L
+                val timeout = (request.request.timeoutInSeconds?.takeIf { it > 0 } ?: 120L).coerceIn(0L, 120L) * 1000L
+                if (timeout > 0L) {
+                    context.registerReceiver(receiver, IntentFilter("android.provider.Telephony.SMS_RECEIVED"))
+                    registered = true
+                }
+                try {
+                    sessionInfo = client.sendVerificationCode(phoneNumber = request.request.phoneNumber, reCaptchaToken = reCaptchaToken, appSignatureHash = appHash).getString("sessionInfo")
+                } catch (e: Exception) {
+                    if (registered) {
+                        context.unregisterReceiver(receiver)
+                    }
+                    throw e
+                }
                 Handler().postDelayed({
+                    if (completed) return@postDelayed
                     if (registered) {
                         Log.d(TAG, "Waited ${timeout}ms for verification code SMS, timeout.")
                         context.unregisterReceiver(receiver)
-                        callbacks.onVerificationAutoTimeOut(sessionInfo)
-                        Log.d(TAG, "callback: onVerificationAutoTimeOut")
                     }
+                    callbacks.onVerificationAutoTimeOut(sessionInfo)
+                    Log.d(TAG, "callback: onVerificationAutoTimeOut")
                 }, timeout)
-                sessionInfo = client.sendVerificationCode(phoneNumber = request.request.phoneNumber, reCaptchaToken = reCaptchaToken).getString("sessionInfo")
                 callbacks.onSendVerificationCodeResponse(sessionInfo)
                 Log.d(TAG, "callback: onSendVerificationCodeResponse")
             } catch (e: Exception) {

@@ -9,6 +9,7 @@ import com.google.android.gms.fitness.request.DataDeleteRequest;
 import com.google.android.gms.fitness.request.GetSyncInfoRequest;
 import com.google.android.gms.fitness.request.DataInsertRequest;
 import com.google.android.gms.fitness.request.DataReadRequest;
+import com.google.android.gms.fitness.request.DataSourceChangesRequest;
 import com.google.android.gms.fitness.request.ReadStatsRequest;
 import com.google.android.gms.fitness.request.ReadRawRequest;
 import com.google.android.gms.fitness.request.DailyTotalRequest;
@@ -36,4 +37,5 @@ interface IGoogleFitHistoryApi {
     void getDebugInfo(in DebugInfoRequest request) = 12;
     void getDataPointChanges(in DataPointChangesRequest request) = 15;
     void getSessionChanges(in SessionChangesRequest request) = 16;
+    void getDataSourceChanges(in DataSourceChangesRequest request) = 17;
 }

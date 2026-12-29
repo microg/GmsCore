@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
+import android.os.RemoteException
 import android.text.TextUtils
 import android.util.Base64
 import android.util.Log
@@ -91,12 +92,17 @@ private class IntegrityServiceImpl(private val context: Context, override val li
     private var integrityData: PlayIntegrityData? = null
 
     override fun requestDialog(bundle: Bundle, callback: IRequestDialogCallback) {
-        Log.d(TAG, "Method (requestDialog) called but not implemented ")
         requestAndShowDialog(bundle, callback)
     }
 
     override fun requestAndShowDialog(bundle: Bundle?, callback: IRequestDialogCallback?) {
-        Log.d(TAG, "Not yet implemented: requestAndShowDialog")
+        Log.d(TAG, "requestAndShowDialog(bundle=$bundle)")
+
+        try {
+            callback?.onRequestDialog(Bundle())
+        } catch (e: RemoteException) {
+            Log.e(TAG, "requestAndShowDialog: callback failed", e)
+        }
     }
 
     override fun requestIntegrityToken(request: Bundle, callback: IIntegrityServiceCallback) {

@@ -1,3 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="sms_user_consent_title">לאפשר ל-<b>%s</b> לקרוא את ההודעה שלהלן ולהזין את הקוד?</string>
+    <string name="sms_user_consent_allow">אפשר</string>
+    <string name="sms_user_consent_deny">דחה</string>
 </resources>
