@@ -121,6 +121,7 @@ public class WearableImpl {
         record.v1SeqId = clockworkNodePreferences.getNextSeqId();
         if (record.source.equals(getLocalNodeId())) record.seqId = record.v1SeqId;
         nodeDatabase.putRecord(record);
+        notifyDataItemChanged(record);
         return record;
     }
 
@@ -133,11 +134,19 @@ public class WearableImpl {
                 }
             }
         }
+        notifyDataItemChanged(record);
+        return record;
+    }
+
+    /**
+     * Notifies registered listeners about a data item that was just stored, whether it was put
+     * locally through {@link #putData} or received from a peer through the sync path.
+     */
+    private void notifyDataItemChanged(DataItemRecord record) {
         Intent intent = new Intent("com.google.android.gms.wearable.DATA_CHANGED");
         intent.setPackage(record.packageName);
         intent.setData(record.dataItem.uri);
         invokeListeners(intent, listener -> listener.onDataChanged(record.toEventDataHolder()));
-        return record;
     }
 
     private Asset prepareAsset(String packageName, Asset asset) {
