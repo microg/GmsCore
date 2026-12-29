@@ -199,6 +199,12 @@ private val KNOWN_GOOGLE_PACKAGES = mapOf(
         setOf(ACCOUNT, AUTH, OWNER)
     ),
 
+    // Google Gemini
+    Pair(
+        PackageAndCertHash("com.google.android.apps.bard", SHA256, "997c9c5d63e84a5024f308a615c4e4a87773a52073b0e1547a4d3b8b1081efa7"),
+        setOf(ACCOUNT, AUTH, OWNER)
+    ),
+
     // Google NotebookLM
     Pair(
         PackageAndCertHash("com.google.android.apps.labs.language.tailwind", SHA256, "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"),
