@@ -18,6 +18,7 @@ package com.google.android.gms.wearable;
 
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.util.Base64;
 
 import com.google.android.gms.wearable.internal.PutDataRequest;
 
@@ -25,6 +26,8 @@ import org.microg.gms.common.PublicApi;
 import org.microg.safeparcel.AutoSafeParcelable;
 import org.microg.safeparcel.SafeParceled;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 
 /**
@@ -64,7 +67,23 @@ public class Asset extends AutoSafeParcelable {
      * Creates an Asset using a byte array.
      */
     public static Asset createFromBytes(byte[] assetData) {
-        return null;
+        if (assetData == null) {
+            throw new IllegalArgumentException("Asset data cannot be null");
+        }
+        return new Asset(assetData, calculateDigest(assetData), null, null);
+    }
+
+    /**
+     * Same digest scheme as the service side (WearableImpl#calculateDigest), so that the digest
+     * computed here matches the one the service assigns to the stored asset.
+     */
+    private static String calculateDigest(byte[] data) {
+        try {
+            return Base64.encodeToString(MessageDigest.getInstance("SHA1").digest(data),
+                    Base64.NO_WRAP | Base64.NO_PADDING | Base64.URL_SAFE);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
