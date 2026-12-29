@@ -7,5 +7,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
+        <!-- Echoes phone notifications to connected Wear OS nodes. Enabled under
+             Settings > Apps > Special app access > Notification access by the user,
+             or gated in-app; requires no runtime permission beyond binding. -->
+        <service
+            android:name="org.microg.gms.wearable.NotificationListenerBridge"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
