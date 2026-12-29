@@ -51,11 +51,7 @@ public class DataBundleUtil {
     }
 
     public static byte[] createBytes(DataMap dataMap) {
-        AssetAnnotatedDataBundle dataBundle = createDataBundle(dataMap);
-        if (!dataBundle.getAssets().isEmpty()) {
-            throw new UnsupportedOperationException();
-        }
-        return dataBundle.getData();
+        return createDataBundle(dataMap).getData();
     }
 
     public static AssetAnnotatedDataBundle createDataBundle(DataMap dataMap) {
@@ -544,7 +540,7 @@ public class DataBundleUtil {
         rememberTypeReader(FLOATARRAY);
     }
 
-    static class AssetAnnotatedDataBundle {
+    public static class AssetAnnotatedDataBundle {
         private DataBundle dataBundle;
         private List<Asset> assets;
 

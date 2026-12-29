@@ -19,12 +19,21 @@ package com.google.android.gms.wearable;
 import android.net.Uri;
 
 import org.microg.gms.common.PublicApi;
+import org.microg.gms.wearable.databundle.DataBundleUtil;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Creates a new dataItem-like object containing structured and serializable data.
+ * A {@link DataMap} wrapped around a {@link DataItem}, as delivered to
+ * {@code WearableListenerService}s and returned by {@code DataApi#getDataItem}.
  */
 @PublicApi
 public class DataMapItem {
+    private DataMap dataMap;
+    private Uri uri;
+
     /**
      * Provides a {@link DataMapItem} wrapping a dataItem.
      *
@@ -32,14 +41,34 @@ public class DataMapItem {
      *                 be modified after wrapping it.
      */
     public static DataMapItem fromDataItem(DataItem dataItem) {
-        return null;
+        DataMapItem dataMapItem = new DataMapItem();
+        dataMapItem.uri = dataItem.getUri();
+        dataMapItem.dataMap = dataItem.getData() != null
+                ? DataBundleUtil.readDataMap(dataItem.getData(), assetsInIndexOrder(dataItem))
+                : new DataMap();
+        return dataMapItem;
+    }
+
+    /**
+     * Assets of a data item are stored under their index within the serialized {@link DataMap}
+     * (see {@link PutDataMapRequest#asPutDataRequest()}). Restores them in index order so that
+     * the index references inside the bundle resolve when reading back.
+     */
+    private static List<Asset> assetsInIndexOrder(DataItem dataItem) {
+        Map<String, DataItemAsset> assets = dataItem.getAssets();
+        List<Asset> result = new ArrayList<Asset>(assets.size());
+        for (int i = 0; i < assets.size(); i++) {
+            DataItemAsset asset = assets.get(String.valueOf(i));
+            result.add(asset != null ? Asset.createFromRef(asset.getId()) : null);
+        }
+        return result;
     }
 
     public DataMap getDataMap() {
-        return null;
+        return dataMap;
     }
 
     public Uri getUri() {
-        return null;
+        return uri;
     }
 }
