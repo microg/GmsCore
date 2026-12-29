@@ -27,12 +27,15 @@ import android.util.Log;
 
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.wearable.Asset;
+import com.google.android.gms.wearable.CapabilityApi;
 import com.google.android.gms.wearable.ConnectionConfiguration;
 import com.google.android.gms.wearable.internal.*;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class WearableServiceImpl extends IWearableService.Stub {
@@ -281,10 +284,13 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public void getConnectedCapability(IWearableCallbacks callbacks, String capability, int nodeFilter) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getConnectedCapability " + capability + ", " + nodeFilter);
+        Log.d(TAG, "getConnectedCapability: " + capability + ", " + nodeFilter);
         postMain(callbacks, () -> {
+            Set<String> reachableNodeIds = nodeFilter == CapabilityApi.FILTER_REACHABLE ? getConnectedNodeIds() : null;
             List<NodeParcelable> nodes = new ArrayList<>();
             for (String host : capabilities.getNodesForCapability(capability)) {
+                if (host.equals(wearable.getLocalNodeId())) continue;
+                if (reachableNodeIds != null && !reachableNodeIds.contains(host)) continue;
                 nodes.add(new NodeParcelable(host, host));
             }
             CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
@@ -294,8 +300,34 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public void getAllCapabilities(IWearableCallbacks callbacks, int nodeFilter) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getConnectedCapaibilties: " + nodeFilter);
-        callbacks.onGetAllCapabilitiesResponse(new GetAllCapabilitiesResponse());
+        Log.d(TAG, "getAllCapabilities: " + nodeFilter);
+        postMain(callbacks, () -> {
+            Set<String> reachableNodeIds = nodeFilter == CapabilityApi.FILTER_REACHABLE ? getConnectedNodeIds() : null;
+            List<CapabilityInfoParcelable> capabilityInfos = new ArrayList<>();
+            for (Map.Entry<String, Set<String>> entry : capabilities.getAllCapabilities().entrySet()) {
+                List<NodeParcelable> nodes = new ArrayList<>();
+                for (String host : entry.getValue()) {
+                    // The local node is never returned in the set of nodes.
+                    if (host.equals(wearable.getLocalNodeId())) continue;
+                    if (reachableNodeIds != null && !reachableNodeIds.contains(host)) continue;
+                    nodes.add(new NodeParcelable(host, host));
+                }
+                if (reachableNodeIds != null && nodes.isEmpty()) continue;
+                capabilityInfos.add(new CapabilityInfoParcelable(entry.getKey(), nodes));
+            }
+            GetAllCapabilitiesResponse response = new GetAllCapabilitiesResponse();
+            response.statusCode = 0;
+            response.capabilities = capabilityInfos;
+            callbacks.onGetAllCapabilitiesResponse(response);
+        });
+    }
+
+    private Set<String> getConnectedNodeIds() {
+        Set<String> nodeIds = new HashSet<>();
+        for (NodeParcelable node : wearable.getConnectedNodesParcelableList()) {
+            nodeIds.add(node.getId());
+        }
+        return nodeIds;
     }
 
     @Override

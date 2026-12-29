@@ -21,6 +21,9 @@ import android.net.Uri;
 import com.google.android.gms.wearable.internal.PutDataRequest;
 
 import org.microg.gms.common.PublicApi;
+import org.microg.gms.wearable.databundle.DataBundleUtil;
+
+import java.util.List;
 
 /**
  * PutDataMapRequest is a DataMap-aware version of {@link PutDataRequest}.
@@ -28,10 +31,11 @@ import org.microg.gms.common.PublicApi;
 @PublicApi
 public class PutDataMapRequest {
 
-    private DataMapItem dataMapItem;
+    private final String path;
+    private final DataMap dataMap = new DataMap();
 
-    private PutDataMapRequest(DataMapItem dataMapItem) {
-        this.dataMapItem = dataMapItem;
+    private PutDataMapRequest(String path) {
+        this.path = path;
     }
 
     /**
@@ -39,23 +43,32 @@ public class PutDataMapRequest {
      * {@link PutDataMapRequest}.
      */
     public PutDataRequest asPutDataRequest() {
-        // TODO
-        return PutDataRequest.create((Uri) null);
+        DataBundleUtil.AssetAnnotatedDataBundle dataBundle = DataBundleUtil.createDataBundle(dataMap);
+        PutDataRequest request = PutDataRequest.create(path);
+        request.setData(dataBundle.getData());
+        List<Asset> assets = dataBundle.getAssets();
+        for (int i = 0; i < assets.size(); i++) {
+            // The serialized bundle references assets by index, so the request carries them
+            // under their index; DataMapItem restores them in index order when reading back.
+            request.putAsset(String.valueOf(i), assets.get(i));
+        }
+        return request;
     }
 
     /**
      * Creates a {@link PutDataMapRequest} with the provided, complete, path.
      */
     public static PutDataMapRequest create(String path) {
-        // TODO
-        return new PutDataMapRequest(null);
+        return new PutDataMapRequest(path);
     }
 
     /**
      * Creates a {@link PutDataMapRequest} from a {@link DataMapItem} using the provided source.
      */
     public static PutDataMapRequest createFromDataMapItem(DataMapItem source) {
-        return new PutDataMapRequest(source);
+        PutDataMapRequest request = new PutDataMapRequest(source.getUri() != null ? source.getUri().getPath() : null);
+        request.dataMap.putAll(source.getDataMap());
+        return request;
     }
 
     /**
@@ -63,15 +76,14 @@ public class PutDataMapRequest {
      * path.
      */
     public static PutDataMapRequest createWithAutoAppendedId(String pathPrefix) {
-        // TODO
-        return new PutDataMapRequest(null);
+        return new PutDataMapRequest(pathPrefix + "/" + System.currentTimeMillis());
     }
 
     /**
      * @return the structured data associated with this data item.
      */
     public DataMap getDataMap() {
-        return dataMapItem.getDataMap();
+        return dataMap;
     }
 
     /**
@@ -80,6 +92,6 @@ public class PutDataMapRequest {
      * Otherwise, a new data item will be created with the requesting device's node.
      */
     public Uri getUri() {
-        return dataMapItem.getUri();
+        return Uri.parse("wear://" + path);
     }
 }

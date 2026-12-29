@@ -91,6 +91,15 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
         return getReadableDatabase().rawQuery("SELECT host AS host,path AS path,data AS data,\'\' AS tags,assetname AS asset_key,assets_digest AS asset_id FROM dataItemsAndAssets WHERE " + selection, params);
     }
 
+    /**
+     * Returns a cursor with the columns {@code host, path} for all capability data items
+     * (paths below {@code /capabilities/}) on every node, local and remote.
+     */
+    public synchronized Cursor getCapabilityDataItems() {
+        return getReadableDatabase().rawQuery("SELECT host AS host, path AS path FROM dataItemsAndAssets" +
+                " WHERE path LIKE '/capabilities/%' AND deleted=0 AND assetsPresent != 0", null);
+    }
+
     public synchronized Cursor getDataItemsByHostAndPath(String packageName, String signatureDigest, String host, String path) {
         Log.d(TAG, "getDataItemsByHostAndPath: " + packageName + ", " + signatureDigest + ", " + host + ", " + path);
         return getDataItemsByHostAndPath(getReadableDatabase(), packageName, signatureDigest, host, path);

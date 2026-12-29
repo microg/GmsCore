@@ -20,6 +20,7 @@ import com.google.android.gms.common.api.Api;
 import com.google.android.gms.common.api.GoogleApiClient;
 
 import org.microg.gms.common.PublicApi;
+import org.microg.gms.wearable.CapabilityApiImpl;
 import org.microg.gms.wearable.DataApiImpl;
 import org.microg.gms.wearable.MessageApiImpl;
 import org.microg.gms.wearable.NodeApiImpl;
@@ -35,6 +36,7 @@ public class Wearable {
      */
     public static final Api<WearableOptions> API = new Api<WearableOptions>(new WearableApiClientBuilder());
 
+    public static final CapabilityApi CapabilityApi = new CapabilityApiImpl();
     public static final DataApi DataApi = new DataApiImpl();
     public static final MessageApi MessageApi = new MessageApiImpl();
     public static final NodeApi NodeApi = new NodeApiImpl();

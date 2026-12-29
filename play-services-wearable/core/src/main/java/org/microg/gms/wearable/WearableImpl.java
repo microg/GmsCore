@@ -34,6 +34,7 @@ import com.google.android.gms.common.data.DataHolder;
 import com.google.android.gms.wearable.Asset;
 import com.google.android.gms.wearable.ConnectionConfiguration;
 import com.google.android.gms.wearable.Node;
+import com.google.android.gms.wearable.internal.CapabilityInfoParcelable;
 import com.google.android.gms.wearable.internal.IWearableListener;
 import com.google.android.gms.wearable.internal.MessageEventParcelable;
 import com.google.android.gms.wearable.internal.NodeParcelable;
@@ -137,7 +138,43 @@ public class WearableImpl {
         intent.setPackage(record.packageName);
         intent.setData(record.dataItem.uri);
         invokeListeners(intent, listener -> listener.onDataChanged(record.toEventDataHolder()));
+        if (isCapabilityDataItem(record)) {
+            onCapabilityDataItemChanged(record);
+        }
         return record;
+    }
+
+    private static boolean isCapabilityDataItem(DataItemRecord record) {
+        return record.dataItem.path != null && record.dataItem.path.startsWith("/capabilities/");
+    }
+
+    /**
+     * Notifies listeners that the set of nodes advertising a capability changed, because a
+     * capability data item ({@code /capabilities/{package}/{signature}/{capability}}) was
+     * stored or deleted - locally or via sync from a remote node.
+     */
+    private void onCapabilityDataItemChanged(DataItemRecord record) {
+        // Paths look like /capabilities/{packageName}/{signatureDigest}/{capability}
+        String[] parts = record.dataItem.path.split("/", 5);
+        if (parts.length < 5) return;
+        String capability = Uri.decode(parts[4]);
+        List<NodeParcelable> nodes = new ArrayList<>();
+        Cursor cursor = nodeDatabase.getDataItemsByHostAndPath(record.packageName, record.signatureDigest, null, record.dataItem.path);
+        try {
+            while (cursor.moveToNext()) {
+                String host = cursor.getString(cursor.getColumnIndexOrThrow("host"));
+                if (host != null && !getLocalNodeId().equals(host)) {
+                    nodes.add(new NodeParcelable(host, host));
+                }
+            }
+        } finally {
+            cursor.close();
+        }
+        Log.d(TAG, "Capability changed: " + capability + " on " + nodes);
+        CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
+        Intent intent = new Intent("com.google.android.gms.wearable.CAPABILITY_CHANGED");
+        intent.setData(Uri.parse("wear://*/" + capability));
+        invokeListeners(intent, listener -> listener.onConnectedCapabilityChanged(capabilityInfo));
     }
 
     private Asset prepareAsset(String packageName, Asset asset) {
@@ -467,6 +504,11 @@ public class WearableImpl {
         return new DataHolder(dataHolderItems, 0, null);
     }
 
+    public DataHolder getCapabilitiesAsHolder() {
+        Cursor cursor = nodeDatabase.getCapabilityDataItems();
+        return new DataHolder(cursor, 0, null);
+    }
+
     private String fixHost(String host, boolean nothingToLocal) {
         if (TextUtils.isEmpty(host) && nothingToLocal) return getLocalNodeId();
         if (TextUtils.isEmpty(host)) return null;
@@ -541,6 +583,9 @@ public class WearableImpl {
         List<DataItemRecord> records = nodeDatabase.deleteDataItems(packageName, PackageUtils.firstSignatureDigest(context, packageName), fixHost(uri.getHost(), false), uri.getPath());
         for (DataItemRecord record : records) {
             syncRecordToAll(record);
+            if (isCapabilityDataItem(record)) {
+                onCapabilityDataItemChanged(record);
+            }
         }
         return records.size();
     }

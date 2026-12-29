@@ -16,6 +16,7 @@
 
 package org.microg.gms.wearable;
 
+import android.content.IntentFilter;
 import android.os.RemoteException;
 
 import com.google.android.gms.common.api.GoogleApiClient;
@@ -23,19 +24,64 @@ import com.google.android.gms.common.api.PendingResult;
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.wearable.MessageApi;
 import com.google.android.gms.wearable.Wearable;
+import com.google.android.gms.wearable.internal.AddListenerRequest;
+import com.google.android.gms.wearable.internal.IWearableListener;
+import com.google.android.gms.wearable.internal.MessageEventParcelable;
+import com.google.android.gms.wearable.internal.RemoveListenerRequest;
 import com.google.android.gms.wearable.internal.SendMessageResponse;
 
 import org.microg.gms.common.GmsConnector;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
+
 public class MessageApiImpl implements MessageApi {
+    /**
+     * Maps a registered {@link MessageListener} to the {@link IWearableListener} bridge that was
+     * handed to the service, so {@link #removeListener} can unregister the same bridge.
+     */
+    private static final Map<Object, IWearableListener> LISTENER_BRIDGES =
+            Collections.synchronizedMap(new WeakHashMap<Object, IWearableListener>());
+
     @Override
-    public PendingResult<Status> addListener(GoogleApiClient client, MessageListener listener) {
-        throw new UnsupportedOperationException();
+    public PendingResult<Status> addListener(GoogleApiClient client, final MessageListener listener) {
+        BaseWearableListener bridge = new BaseWearableListener() {
+            @Override
+            public void onMessageReceived(MessageEventParcelable messageEvent) {
+                listener.onMessageReceived(messageEvent);
+            }
+        };
+        LISTENER_BRIDGES.put(listener, bridge);
+        return GmsConnector.call(client, Wearable.API, new GmsConnector.Callback<WearableClientImpl, Status>() {
+            @Override
+            public void onClientAvailable(WearableClientImpl client, final ResultProvider<Status> resultProvider) throws RemoteException {
+                client.getServiceInterface().addListener(new BaseWearableCallbacks() {
+                    @Override
+                    public void onStatus(Status status) throws RemoteException {
+                        resultProvider.onResultAvailable(status);
+                    }
+                }, new AddListenerRequest(bridge, new IntentFilter[0], null));
+            }
+        });
     }
 
     @Override
     public PendingResult<Status> removeListener(GoogleApiClient client, MessageListener listener) {
-        throw new UnsupportedOperationException();
+        IWearableListener bridge = LISTENER_BRIDGES.remove(listener);
+        final IWearableListener target = bridge != null ? bridge : new BaseWearableListener() {
+        };
+        return GmsConnector.call(client, Wearable.API, new GmsConnector.Callback<WearableClientImpl, Status>() {
+            @Override
+            public void onClientAvailable(WearableClientImpl client, final ResultProvider<Status> resultProvider) throws RemoteException {
+                client.getServiceInterface().removeListener(new BaseWearableCallbacks() {
+                    @Override
+                    public void onStatus(Status status) throws RemoteException {
+                        resultProvider.onResultAvailable(status);
+                    }
+                }, new RemoveListenerRequest(target));
+            }
+        });
     }
 
     @Override

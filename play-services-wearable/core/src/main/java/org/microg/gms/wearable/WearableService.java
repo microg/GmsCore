@@ -68,6 +68,20 @@ public class WearableService extends BaseService {
 
     private WearableImpl wearable;
 
+    private static WearableService instance;
+
+    /**
+     * The currently running {@code WearableService}, or null if it is not bound. Used by the
+     * notification listener bridge to reach the {@link WearableImpl} of the live service.
+     */
+    public static WearableService getInstance() {
+        return instance;
+    }
+
+    public WearableImpl getWearable() {
+        return wearable;
+    }
+
     public WearableService() {
         super("GmsWearSvc", GmsService.WEAR);
     }
@@ -78,10 +92,12 @@ public class WearableService extends BaseService {
         ConfigurationDatabaseHelper configurationDatabaseHelper = new ConfigurationDatabaseHelper(getApplicationContext());
         NodeDatabaseHelper nodeDatabaseHelper = new NodeDatabaseHelper(getApplicationContext());
         wearable = new WearableImpl(getApplicationContext(), nodeDatabaseHelper, configurationDatabaseHelper);
+        instance = this;
     }
 
     @Override
     public void onDestroy() {
+        if (instance == this) instance = null;
         super.onDestroy();
         wearable.stop();
     }
