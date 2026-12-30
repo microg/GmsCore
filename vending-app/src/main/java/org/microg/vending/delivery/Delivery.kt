@@ -5,26 +5,33 @@
 
 package org.microg.vending.delivery
 
-import android.accounts.AccountManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build.VERSION.SDK_INT
 import android.util.Log
+import androidx.core.content.pm.PackageInfoCompat
 import com.android.vending.buildRequestHeaders
 import com.google.android.finsky.BulkGrant
 import com.google.android.finsky.BulkRequest
 import com.google.android.finsky.BulkRequestWrapper
 import com.google.android.finsky.BulkResponseWrapper
-import com.google.android.finsky.DeviceSyncInfo
-import com.google.android.finsky.SyncResponse
 import com.google.android.finsky.splitinstallservice.PackageComponent
-import com.google.android.finsky.syncDeviceInfo
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.microg.vending.billing.core.AuthData
 import org.microg.vending.billing.core.GooglePlayApi
 import org.microg.vending.billing.core.GooglePlayApi.Companion.URL_DELIVERY
 import org.microg.vending.billing.core.HttpClient
 import org.microg.vending.billing.proto.GoogleApiResponse
+import org.microg.vending.delivery.proto.DeliveryStatus
 import org.microg.vending.splitinstall.SPLIT_LANGUAGE_TAG
+import org.microg.vending.splitinstall.SplitInstallDatabase
+import org.microg.vending.splitinstall.SplitSnapshot
+import java.io.IOException
 
 private const val TAG = "GmsVendingDelivery"
+
+internal class DeliveryException(val status: DeliveryStatus) : Exception()
 
 /**
  * Call the FDFE delivery endpoint to retrieve download URLs for the
@@ -38,6 +45,7 @@ suspend fun HttpClient.requestDownloadUrls(
         auth: AuthData,
         requestSplitPackages: List<String>? = null,
         deliveryToken: String? = null,
+        requestedLanguages: List<String>? = null,
 ): List<PackageComponent> {
 
     val requestUrl = StringBuilder("$URL_DELIVERY?doc=$packageName&ot=1&vc=$versionCode")
@@ -54,7 +62,7 @@ suspend fun HttpClient.requestDownloadUrls(
     }
 
     Log.v(TAG, "requestDownloadUrls start")
-    val languages = requestSplitPackages?.filter { it.startsWith(SPLIT_LANGUAGE_TAG) }?.map {
+    val languages = requestedLanguages?.takeIf { it.isNotEmpty() } ?: requestSplitPackages?.filter { it.startsWith(SPLIT_LANGUAGE_TAG) }?.map {
         it.replace(SPLIT_LANGUAGE_TAG, "")
     }
     Log.d(TAG, "requestDownloadUrls languages: $languages")
@@ -83,42 +91,64 @@ suspend fun HttpClient.requestDownloadUrls(
                 adapter = BulkResponseWrapper.ADAPTER
         )
     }
+    if (requestSplitPackages != null) currentCoroutineContext().ensureActive()
 
     val response = get(
         url = requestUrl.toString(),
         headers = headers,
         adapter = GoogleApiResponse.ADAPTER
     )
-    Log.d(TAG, "requestDownloadUrls end response -> $response")
+    val deliveryResponse = response.payload?.deliveryResponse
+    if (requestSplitPackages == null) {
+        Log.d(TAG, "requestDownloadUrls end response -> $response")
+    } else {
+        when (deliveryResponse?.status) {
+            DeliveryStatus.NOT_PURCHASED -> throw DeliveryException(DeliveryStatus.NOT_PURCHASED)
+            DeliveryStatus.NOT_SUPPORTED, DeliveryStatus.APP_REMOVED, DeliveryStatus.APP_NOT_SUPPORTED -> return emptyList()
+            else -> Unit
+        }
+    }
+    val deliveryData = deliveryResponse?.deliveryData ?: throw IOException("Missing package delivery data")
 
-    val basePackage = response.payload!!.deliveryResponse!!.deliveryData?.let {
+    val basePackage = deliveryData.let {
         if (it.baseUrl != null && it.baseBytes != null) {
             PackageComponent(packageName, "base", it.baseUrl, it.baseBytes.toLong())
         } else null
     }
-    val splitComponents = response.payload.deliveryResponse!!.deliveryData!!.splitPackages.filter {
-        !it.splitPackageName.isNullOrEmpty() && !it.downloadUrl.isNullOrEmpty()
-    }.map {
+    val splitComponents = deliveryData.splitPackages.mapNotNull { component ->
+        val name = component.splitPackageName
+        if (name.isNullOrEmpty()) return@mapNotNull null
+
+        val url = component.downloadUrl
+        val size = component.size
         if (requestSplitPackages != null) {
-            // Only download requested, if specific components were requested
-            requestSplitPackages.firstOrNull { requestComponent ->
-                (it.splitPackageName?.contains(requestComponent) == true || requestComponent.contains(it.splitPackageName!!))
-            }?.let { requestComponent ->
-                PackageComponent(packageName, it.splitPackageName!!, it.downloadUrl!!, it.size!!.toLong())
-            }
-        } else {
-            // Download all offered components (server chooses)
-            PackageComponent(packageName, it.splitPackageName!!, it.downloadUrl!!, it.size!!.toLong())
+            if (requestSplitPackages.none { name == it || name.startsWith("$it.config.") }) return@mapNotNull null
+            if (url.isNullOrBlank() || size == null || size <= 0) throw IOException("Invalid split download data")
         }
+        if (url.isNullOrEmpty() || size == null) return@mapNotNull null
+        PackageComponent(packageName, name, url, size.toLong())
     }
 
     val components = if (requestSplitPackages != null) {
         splitComponents
     } else {
-        listOf(basePackage) + splitComponents
+        val removed = if (SDK_INT >= 21) SplitInstallDatabase.existing(context)?.let { database ->
+            val info = try {
+                context.packageManager.getPackageInfo(packageName, 0)
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
+            info?.let {
+                val snapshot = SplitSnapshot(packageName, PackageInfoCompat.getLongVersionCode(it), it.firstInstallTime)
+                database.transaction { markers(snapshot).map { marker -> marker.name } }
+            }
+        }.orEmpty() else emptyList()
+        listOf(basePackage) + splitComponents.filterNot { component ->
+            removed.any { component.componentName == it || component.componentName.startsWith("$it.config.") }
+        }
     }.filterNotNull()
 
-    Log.d(TAG, "requestDownloadUrls end -> $components")
+    if (requestSplitPackages == null) Log.d(TAG, "requestDownloadUrls end -> $components")
 
     return components
 }

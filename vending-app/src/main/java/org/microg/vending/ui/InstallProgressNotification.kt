@@ -26,7 +26,9 @@ import org.microg.vending.enterprise.InstallProgress
 
 private const val INSTALL_NOTIFICATION_CHANNEL_ID = "packageInstall"
 
-internal fun Context.notifyInstallPrompt(packageName: String, sessionId: Int, installIntent: PendingIntent, deleteIntent: PendingIntent) {
+internal fun Context.notifyInstallPrompt(
+    packageName: String, sessionId: Int, installIntent: PendingIntent, deleteIntent: PendingIntent, autoCancel: Boolean = true
+) {
     val notificationManager = NotificationManagerCompat.from(this)
     val label = try {
         val applicationInfo = packageManager.getPackageInfo(packageName, 0).applicationInfo
@@ -40,7 +42,7 @@ internal fun Context.notifyInstallPrompt(packageName: String, sessionId: Int, in
         setContentTitle(getString(R.string.installer_notification_progress_splitinstall_click_install, label))
         addAction(R.drawable.ic_download, getString(R.string.vending_overview_row_action_install), installIntent)
         setContentIntent(installIntent)
-        setAutoCancel(true)
+        setAutoCancel(autoCancel)
     }.apply {
         try {
             notificationManager.notify(sessionId, this.build())

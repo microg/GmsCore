@@ -11,16 +11,35 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.net.Uri
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
+import com.google.android.finsky.splitinstallservice.SPLIT_INSTALL_TAG
+import com.google.android.finsky.splitinstallservice.SplitInstallManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.microg.vending.ui.notifyInstallPrompt
 
 @RequiresApi(21)
 internal class SessionResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_SPLIT_RESULT) {
+            val splitSessionId = intent.getIntExtra(KEY_SPLIT_SESSION_ID, -1)
+            val attempt = intent.getStringExtra(KEY_SPLIT_ATTEMPT) ?: run {
+                Log.d(SPLIT_INSTALL_TAG, "Split installer result ignored: session=$splitSessionId, missing attempt")
+                return
+            }
+            if (splitSessionId > 0 && intent.data == splitInstallCallbackData(ACTION_SPLIT_RESULT, splitSessionId, attempt)) {
+                handleSplitInstallCallback(context) { onInstallerResult(intent) }
+            } else {
+                Log.d(SPLIT_INSTALL_TAG, "Split installer result ignored: session=$splitSessionId, callback identity mismatch")
+            }
+            return
+        }
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
         val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         val notifyId = intent.getIntExtra(KEY_NOTIFY_ID, -1)
@@ -123,5 +142,26 @@ internal class SessionResultReceiver : BroadcastReceiver() {
         val pendingSessions: MutableMap<Int, OnResult> = mutableMapOf()
         const val KEY_NOTIFY_ID = "notify_id"
         const val KEY_PACKAGE_NAME = "package_name"
+        const val ACTION_SPLIT_RESULT = "com.android.vending.ACTION_SPLIT_INSTALL_RESULT"
+        const val KEY_SPLIT_SESSION_ID = "split_session_id"
+        const val KEY_SPLIT_ATTEMPT = "split_attempt"
+    }
+}
+
+internal fun splitInstallCallbackData(action: String, splitSessionId: Int, attempt: String): Uri = Uri.Builder()
+    .scheme("microg-split-install").authority(action).appendPath(splitSessionId.toString()).appendPath(attempt).build()
+
+@RequiresApi(21)
+internal fun BroadcastReceiver.handleSplitInstallCallback(context: Context, block: suspend SplitInstallManager.() -> Unit) {
+    val pendingResult = goAsync()
+    val appContext = context.applicationContext
+    CoroutineScope(Dispatchers.IO).launch {
+        try {
+            SplitInstallManager(appContext).block()
+        } catch (e: Exception) {
+            Log.w(SPLIT_INSTALL_TAG, "Split install callback failed (${e.javaClass.simpleName})")
+        } finally {
+            pendingResult.finish()
+        }
     }
 }

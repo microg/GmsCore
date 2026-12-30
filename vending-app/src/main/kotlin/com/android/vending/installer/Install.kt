@@ -13,6 +13,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageInstaller.SessionParams
 import android.content.pm.PackageManager
+import android.os.Build.VERSION.SDK_INT
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.PendingIntentCompat
@@ -20,6 +21,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import com.google.android.finsky.splitinstallservice.PackageComponent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.microg.vending.billing.core.HttpClient
 import org.microg.vending.enterprise.CommitingSession
@@ -31,6 +33,82 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.OutputStream
+
+internal fun splitInstallerLabel(attempt: String): String = "microg-split:$attempt"
+
+@RequiresApi(21)
+private fun SessionParams.setDontKillAppReflectively() {
+    try {
+        @SuppressLint("PrivateApi") val method = SessionParams::class.java.getDeclaredMethod(
+                "setDontKillApp", Boolean::class.javaPrimitiveType
+        )
+        method.invoke(this, true)
+    } catch (e: Exception) {
+        Log.w(TAG, "Error setting dontKillApp", e)
+    }
+}
+
+@RequiresApi(21)
+internal fun Context.createSplitInstallerSession(packageName: String, attempt: String): Int {
+    val params = SessionParams(SessionParams.MODE_INHERIT_EXISTING).apply {
+        setAppPackageName(packageName)
+        setAppLabel(splitInstallerLabel(attempt))
+        if (SDK_INT >= 32) setRequireUserAction(SessionParams.USER_ACTION_NOT_REQUIRED)
+        if (SDK_INT >= 34) setDontKillApp(true)
+        else if (SDK_INT >= 31) setDontKillAppReflectively()
+    }
+    return packageManager.packageInstaller.createSession(params)
+}
+
+@RequiresApi(21)
+internal suspend fun Context.stageSplitInstallerSession(nativeId: Int, files: List<File>, removals: List<String>) =
+    withContext(Dispatchers.IO) {
+        require(removals.isEmpty() || SDK_INT >= 24)
+        packageManager.packageInstaller.openSession(nativeId).use { session ->
+            if (SDK_INT >= 24) removals.forEach(session::removeSplit)
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            for (file in files) {
+                ensureActive()
+                val size = file.length()
+                session.openWrite(file.name, 0, size).use { output ->
+                    val copied = file.inputStream().use { input ->
+                        var copied = 0L
+                        while (true) {
+                            ensureActive()
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            copied += read
+                        }
+                        copied
+                    }
+                    if (copied != size) throw IOException("Split APK changed during staging")
+                    session.fsync(output)
+                }
+            }
+        }
+    }
+
+@RequiresApi(21)
+private fun Context.splitInstallerResultIntent(splitSessionId: Int, nativeId: Int, attempt: String, flags: Int): PendingIntent? {
+    val action = SessionResultReceiver.ACTION_SPLIT_RESULT
+    val intent = Intent(this, SessionResultReceiver::class.java).setAction(action)
+        .setData(splitInstallCallbackData(action, splitSessionId, attempt))
+        .putExtra(SessionResultReceiver.KEY_SPLIT_SESSION_ID, splitSessionId)
+        .putExtra(SessionResultReceiver.KEY_SPLIT_ATTEMPT, attempt)
+    return PendingIntentCompat.getBroadcast(this, nativeId, intent, flags, true)
+}
+
+@RequiresApi(21)
+internal fun Context.cancelSplitInstallerResultIntent(splitSessionId: Int, nativeId: Int, attempt: String) {
+    splitInstallerResultIntent(splitSessionId, nativeId, attempt, PendingIntent.FLAG_NO_CREATE)?.cancel()
+}
+
+@RequiresApi(21)
+internal fun Context.commitSplitInstallerSession(nativeId: Int, splitSessionId: Int, attempt: String) {
+    val result = checkNotNull(splitInstallerResultIntent(splitSessionId, nativeId, attempt, PendingIntent.FLAG_UPDATE_CURRENT))
+    packageManager.packageInstaller.openSession(nativeId).use { it.commit(result.intentSender) }
+}
 
 @RequiresApi(21)
 internal suspend fun Context.installPackages(
@@ -118,14 +196,7 @@ private suspend fun Context.installPackagesInternal(
     val key = computeUniqueKey(packageName, componentNames)
     params.setAppLabel(key)
     params.setInstallLocation(PackageInfo.INSTALL_LOCATION_INTERNAL_ONLY)
-    try {
-        @SuppressLint("PrivateApi") val method = SessionParams::class.java.getDeclaredMethod(
-                "setDontKillApp", Boolean::class.javaPrimitiveType
-        )
-        method.invoke(params, true)
-    } catch (e: Exception) {
-        Log.w(TAG, "Error setting dontKillApp", e)
-    }
+    params.setDontKillAppReflectively()
     var sessionId: Int
     var session: PackageInstaller.Session? = null
     try {
