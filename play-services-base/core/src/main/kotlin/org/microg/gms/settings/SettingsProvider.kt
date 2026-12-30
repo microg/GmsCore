@@ -24,6 +24,7 @@ import org.microg.gms.settings.SettingsContract.Exposure
 import org.microg.gms.settings.SettingsContract.GameProfile
 import org.microg.gms.settings.SettingsContract.Gcm
 import org.microg.gms.settings.SettingsContract.Location
+import org.microg.gms.settings.SettingsContract.NearbySharing
 import org.microg.gms.settings.SettingsContract.Profile
 import org.microg.gms.settings.SettingsContract.SafetyNet
 import org.microg.gms.settings.SettingsContract.Vending
@@ -114,6 +115,7 @@ class SettingsProvider : ContentProvider() {
         Gcm.ID -> queryGcm(projection ?: Gcm.PROJECTION)
         Auth.ID -> queryAuth(projection ?: Auth.PROJECTION)
         Exposure.ID -> queryExposure(projection ?: Exposure.PROJECTION)
+        NearbySharing.ID -> queryNearbySharing(projection ?: NearbySharing.PROJECTION)
         SafetyNet.ID -> querySafetyNet(projection ?: SafetyNet.PROJECTION)
         DroidGuard.ID -> queryDroidGuard(projection ?: DroidGuard.PROJECTION)
         Profile.ID -> queryProfile(projection ?: Profile.PROJECTION)
@@ -137,6 +139,7 @@ class SettingsProvider : ContentProvider() {
             Gcm.ID -> updateGcm(values)
             Auth.ID -> updateAuth(values)
             Exposure.ID -> updateExposure(values)
+            NearbySharing.ID -> updateNearbySharing(values)
             SafetyNet.ID -> updateSafetyNet(values)
             DroidGuard.ID -> updateDroidGuard(values)
             Profile.ID -> updateProfile(values)
@@ -285,6 +288,35 @@ class SettingsProvider : ContentProvider() {
             when (key) {
                 Exposure.SCANNER_ENABLED -> editor.putBoolean(key, value as Boolean)
                 Exposure.LAST_CLEANUP -> editor.putLong(key, value as Long)
+                else -> throw IllegalArgumentException("Unknown key: $key")
+            }
+        }
+        editor.apply()
+    }
+
+    private fun queryNearbySharing(p: Array<out String>): Cursor = MatrixCursor(p).addRow(p) { key ->
+        when (key) {
+            NearbySharing.ENABLED -> getSettingsBoolean(key, false)
+            NearbySharing.VISIBILITY -> getSettingsInt(key, 0)
+            NearbySharing.DEVICE_NAME -> getSettingsString(key, null)
+            NearbySharing.FAST_INIT_ENABLED -> getSettingsBoolean(key, true)
+            NearbySharing.PREFER_WIFI_AWARE -> getSettingsBoolean(key, true)
+            else -> throw IllegalArgumentException("Unknown key: $key")
+        }
+    }
+
+    private fun updateNearbySharing(values: ContentValues) {
+        if (values.size() == 0) return
+        val editor = preferences.edit()
+        values.valueSet().forEach { (key, value) ->
+            when (key) {
+                NearbySharing.ENABLED -> editor.putBoolean(key, value as Boolean)
+                NearbySharing.VISIBILITY -> editor.putInt(key, value as Int)
+                NearbySharing.DEVICE_NAME -> (value as? String?).let {
+                    if (it.isNullOrBlank()) editor.remove(key) else editor.putString(key, it)
+                }
+                NearbySharing.FAST_INIT_ENABLED -> editor.putBoolean(key, value as Boolean)
+                NearbySharing.PREFER_WIFI_AWARE -> editor.putBoolean(key, value as Boolean)
                 else -> throw IllegalArgumentException("Unknown key: $key")
             }
         }

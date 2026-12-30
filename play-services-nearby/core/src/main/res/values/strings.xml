@@ -74,4 +74,58 @@ Your identity or test result won&apos;t be shared with other people."</string>
     <string name="pref_exposure_error_nearby_not_granted_description">Tap to grant required permissions to Exposure Notifications</string>
     <string name="exposure_grant_background_location_description">Almost there! You will need to enable background location access by selecting the \'Allow all the time\' option on the next screen. Then press back.</string>
     <string name="exposure_grant_background_location_button">Update Settings</string>
+
+    <!-- Quick Share (Nearby Share) -->
+    <string name="service_name_quick_share">Quick Share</string>
+    <string name="quick_share_tile_subtitle_off">Hidden</string>
+    <string name="quick_share_summary_off">Off</string>
+    <string name="quick_share_enable_switch">Use Quick Share</string>
+    <string name="quick_share_enable_summary">Send and receive files with nearby devices over Bluetooth and Wi-Fi</string>
+    <string name="pref_quick_share_device_name_title">Device name</string>
+    <string name="pref_quick_share_visibility_title">Who can share with you</string>
+    <string name="pref_quick_share_fast_init_title">Show notification when devices are sharing nearby</string>
+    <string name="pref_quick_share_fast_init_summary">Detect nearby BLE Fast Initiation broadcasts</string>
+    <string name="pref_quick_share_wifi_aware_title">Prefer Wi-Fi Aware / Direct upgrade</string>
+    <string name="pref_quick_share_wifi_aware_summary">Automatically switch from Bluetooth to high-speed Wi-Fi for large transfers</string>
+    <string name="pref_quick_share_qr_title">Receive via QR code</string>
+    <string name="pref_quick_share_qr_summary">Generate a Quick Share QR key so a sender can connect even while hidden</string>
+    <string name="pref_quick_share_permissions_title">Grant Bluetooth, Wi-Fi, and notification permissions</string>
+    <string name="pref_quick_share_permissions_summary">Tap to grant required runtime permissions for discovery and receiving</string>
+    <string name="pref_quick_share_permissions_ok">All required runtime permissions granted</string>
+
+    <string name="quick_share_visibility_hidden">No one (Hidden)</string>
+    <string name="quick_share_visibility_contacts">Contacts</string>
+    <string name="quick_share_visibility_everyone">Everyone</string>
+    <string name="quick_share_visibility_your_devices">Your devices</string>
+
+    <string-array name="quick_share_visibility_entries">
+        <item>@string/quick_share_visibility_hidden</item>
+        <item>@string/quick_share_visibility_your_devices</item>
+        <item>@string/quick_share_visibility_contacts</item>
+        <item>@string/quick_share_visibility_everyone</item>
+    </string-array>
+    <string-array name="quick_share_visibility_values">
+        <item>0</item>
+        <item>4</item>
+        <item>1</item>
+        <item>3</item>
+    </string-array>
+
+    <string name="quick_share_send_title">Quick Share</string>
+    <string name="quick_share_send_scanning">Looking for nearby devices…</string>
+    <string name="quick_share_send_no_payload">Nothing to share</string>
+    <string name="quick_share_send_qr_hint">Or enter / paste Quick Share QR link</string>
+    <string name="quick_share_send_apply_qr">Apply QR</string>
+    <string name="quick_share_send_cancel">Cancel</string>
+    <string name="quick_share_send_done">Done</string>
+
+    <string name="quick_share_receive_channel_name">Quick Share transfers</string>
+    <string name="quick_share_receive_foreground_title">Quick Share ready to receive</string>
+    <string name="quick_share_receive_incoming_title"><xliff:g example="Pixel 8">%1$s</xliff:g> wants to share</string>
+    <string name="quick_share_receive_pin_label">PIN: <xliff:g example="8247">%1$s</xliff:g></string>
+    <string name="quick_share_receive_accept">Accept</string>
+    <string name="quick_share_receive_decline">Decline</string>
+    <string name="quick_share_receive_complete">Received via Quick Share</string>
+    <string name="quick_share_receive_failed">Transfer failed</string>
+    <string name="quick_share_qr_dialog_title">Scan with sender camera or Quick Share</string>
 </resources>

@@ -1,0 +1,165 @@
+/*
+ * SPDX-FileCopyrightText: 2022, Google LLC
+ * SPDX-FileCopyrightText: 2025, microG Project Team
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+syntax = "proto2";
+package org.microg.gms.nearby.sharing.proto;
+
+option java_package = "org.microg.gms.nearby.sharing.proto";
+
+message FileMetadata {
+  enum Type {
+    UNKNOWN = 0;
+    IMAGE = 1;
+    VIDEO = 2;
+    ANDROID_APP = 3;
+    AUDIO = 4;
+    DOCUMENT = 5;
+  }
+
+  optional string name = 1;
+  optional Type type = 2 [default = UNKNOWN];
+  optional int64 payload_id = 3;
+  optional int64 size = 4;
+  optional string mime_type = 5 [default = "application/octet-stream"];
+  optional int64 id = 6;
+  optional string parent_folder = 7;
+}
+
+message TextMetadata {
+  enum Type {
+    UNKNOWN = 0;
+    TEXT = 1;
+    URL = 2;
+    ADDRESS = 3;
+    PHONE_NUMBER = 4;
+  }
+
+  optional string text_title = 2;
+  optional Type type = 3 [default = UNKNOWN];
+  optional int64 payload_id = 4;
+  optional int64 size = 5;
+  optional int64 id = 6;
+}
+
+message WifiCredentialsMetadata {
+  enum SecurityType {
+    UNKNOWN_SECURITY_TYPE = 0;
+    OPEN = 1;
+    WPA_PSK = 2;
+    WEP = 3;
+    SAE = 4;
+  }
+
+  optional string ssid = 2;
+  optional SecurityType security_type = 3 [default = UNKNOWN_SECURITY_TYPE];
+  optional int64 payload_id = 4;
+  optional int64 id = 5;
+}
+
+message WifiCredentials {
+  optional string password = 1;
+  optional bool hidden_ssid = 2 [default = false];
+}
+
+message SharingFrame {
+  enum Version {
+    UNKNOWN_VERSION = 0;
+    V1 = 1;
+  }
+
+  optional Version version = 1;
+  optional SharingV1Frame v1 = 2;
+}
+
+message SharingV1Frame {
+  enum FrameType {
+    UNKNOWN_FRAME_TYPE = 0;
+    INTRODUCTION = 1;
+    RESPONSE = 2;
+    PAIRED_KEY_ENCRYPTION = 3;
+    PAIRED_KEY_RESULT = 4;
+    CERTIFICATE_INFO = 5;
+    CANCEL = 6;
+    PROGRESS_UPDATE = 7;
+  }
+
+  optional FrameType type = 1;
+  optional IntroductionFrame introduction = 2;
+  optional SharingConnectionResponseFrame connection_response = 3;
+  optional PairedKeyEncryptionFrame paired_key_encryption = 4;
+  optional PairedKeyResultFrame paired_key_result = 5;
+  optional CertificateInfoFrame certificate_info = 6;
+  optional ProgressUpdateFrame progress_update = 7;
+}
+
+message IntroductionFrame {
+  repeated FileMetadata file_metadata = 1;
+  repeated TextMetadata text_metadata = 2;
+  optional string required_package = 3;
+  repeated WifiCredentialsMetadata wifi_credentials_metadata = 4;
+  optional bool start_transfer = 6;
+  optional bool use_preview_payload = 7;
+}
+
+message SharingConnectionResponseFrame {
+  enum Status {
+    UNKNOWN = 0;
+    ACCEPT = 1;
+    REJECT = 2;
+    NOT_ENOUGH_SPACE = 3;
+    UNSUPPORTED_ATTACHMENT_TYPE = 4;
+    TIMED_OUT = 5;
+  }
+
+  optional Status status = 1;
+}
+
+message PairedKeyEncryptionFrame {
+  optional bytes signed_data = 1;
+  optional bytes secret_id_hash = 2;
+  optional bytes optional_signed_data = 3;
+  optional bytes qr_code_handshake_data = 4;
+}
+
+message PairedKeyResultFrame {
+  enum Status {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    FAIL = 2;
+    UNABLE = 3;
+  }
+
+  optional Status status = 1;
+  optional SharingOsType os_type = 2;
+}
+
+enum SharingOsType {
+  UNKNOWN_OS_TYPE = 0;
+  ANDROID = 1;
+  CHROME_OS = 2;
+  IOS = 3;
+  WINDOWS = 4;
+  MACOS = 5;
+}
+
+message PublicCertificate {
+  optional bytes secret_id = 1;
+  optional bytes authenticity_key = 2;
+  optional bytes public_key = 3;
+  optional int64 start_time = 4;
+  optional int64 end_time = 5;
+  optional bytes encrypted_metadata_bytes = 6;
+  optional bytes metadata_encryption_key_tag = 7;
+}
+
+message CertificateInfoFrame {
+  repeated PublicCertificate public_certificate = 1;
+}
+
+message ProgressUpdateFrame {
+  optional float progress = 1;
+  optional bool start_transfer = 2;
+}
