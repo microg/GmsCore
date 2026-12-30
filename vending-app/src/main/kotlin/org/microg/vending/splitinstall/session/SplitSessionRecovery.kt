@@ -14,6 +14,7 @@ import android.os.Build.VERSION.SDK_INT
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.PendingIntentCompat
+import androidx.core.content.IntentCompat
 import com.android.vending.installer.SessionResultReceiver
 import com.google.android.finsky.splitinstallservice.ERROR_INSUFFICIENT_STORAGE
 import com.google.android.finsky.splitinstallservice.ERROR_INTERNAL
@@ -33,6 +34,7 @@ import org.microg.vending.splitinstall.SplitInstallDatabase
 import org.microg.vending.splitinstall.SplitPhase
 import org.microg.vending.splitinstall.SplitSession
 import org.microg.vending.splitinstall.SplitTaskState
+import org.microg.vending.splitinstall.confirmation.SplitInstallConfirmationActivity
 
 internal const val RESULT_RECHECK = 30_000L
 private const val DEFERRED_CONFIRMATION_TIMEOUT = 120_000L
@@ -62,16 +64,24 @@ internal class SplitSessionRecovery(
         }
         // Success is verified against the installed splits in the result transaction.
         val valid = nativeStatus != PackageInstaller.STATUS_SUCCESS && context.getInstalledSplitSnapshot(before.snapshot.packageName) == before.snapshot
-        val action =
-            if (valid && nativeStatus == PackageInstaller.STATUS_PENDING_USER_ACTION && before.phase == SplitPhase.COMMIT_REQUESTED) intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val action = if (valid && nativeStatus == PackageInstaller.STATUS_PENDING_USER_ACTION && before.phase == SplitPhase.COMMIT_REQUESTED) {
+            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.let { confirmation ->
                 if (before.removal) {
-                    addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                    confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                } else if (SDK_INT < 23) {
+                    confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    confirmation.flags = confirmation.flags and Intent.FLAG_ACTIVITY_MULTIPLE_TASK.inv()
+                    confirmation
                 } else {
-                    // Reopening an install confirmation should reuse its installer task.
-                    flags = flags and Intent.FLAG_ACTIVITY_MULTIPLE_TASK.inv()
+                    // The confirmation Activity supplies the task for the system installer.
+                    confirmation.flags = confirmation.flags and (Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                        Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_CLEAR_TASK).inv()
+                    PendingIntentCompat.getActivity(context, nativeId, confirmation, PendingIntent.FLAG_UPDATE_CURRENT, false)?.let { installer ->
+                        SplitInstallConfirmationActivity.createIntent(context, id, nativeId, attempt, installer)
+                    }
                 }
-            } else null
+            }
+        } else null
         val token = action?.let {
             PendingIntentCompat.getActivity(context, nativeId, it, PendingIntent.FLAG_UPDATE_CURRENT, false)
         }

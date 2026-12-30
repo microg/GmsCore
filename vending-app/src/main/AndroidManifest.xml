@@ -347,6 +347,13 @@
             android:windowSoftInputMode="stateHidden"/>
 
         <activity
+            android:name="org.microg.vending.splitinstall.confirmation.SplitInstallConfirmationActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.App.Translucent"
+            tools:targetApi="23"/>
+
+        <activity
             android:name="org.microg.vending.installer.AppInstallActivity"
             android:exported="true"
             android:excludeFromRecents="true"

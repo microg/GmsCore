@@ -22,6 +22,7 @@ import org.microg.vending.splitinstall.SplitInstallDatabase
 import org.microg.vending.splitinstall.SplitPhase
 import org.microg.vending.splitinstall.SplitSession
 import org.microg.vending.splitinstall.SplitTargetKind
+import org.microg.vending.splitinstall.confirmation.SplitInstallConfirmationActivity
 import org.microg.vending.ui.notifyInstallPrompt
 import org.microg.vending.ui.notifySplitInstallProgress
 import java.util.Collections
@@ -129,8 +130,12 @@ internal class SplitSessionPublisher(private val context: Context) {
         val nativeId = session.nativeId ?: return@synchronized
         val attempt = session.attempt ?: return@synchronized
         if (!shownConfirmations.add(session.id)) return@synchronized
+        val opensConfirmationActivity = SDK_INT >= 23 && current.confirmationKey?.let { key ->
+            runCatching { SplitInstallConfirmationActivity.isConfirmationIntent(Intent.parseUri(key, Intent.URI_INTENT_SCHEME)) }.getOrDefault(false)
+        } == true
         context.notifyInstallPrompt(
-            session.snapshot.packageName, notificationId(session.id), token, context.createSplitInstallDismissIntent(session.id, nativeId, attempt)
+            session.snapshot.packageName, notificationId(session.id), token, context.createSplitInstallDismissIntent(session.id, nativeId, attempt),
+            autoCancel = !opensConfirmationActivity
         )
     }
 
