@@ -1,0 +1,25 @@
+/*
+ * SPDX-FileCopyrightText: 2020, Google LLC
+ * SPDX-FileCopyrightText: 2025, microG Project Team
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+syntax = "proto2";
+package org.microg.gms.nearby.sharing.proto;
+
+option java_package = "org.microg.gms.nearby.sharing.proto";
+
+enum GcmMetadataType {
+  UNKNOWN_GCM_METADATA_TYPE = 0;
+  DEVICE_TO_DEVICE_MESSAGE = 13;
+}
+
+message GcmMetadata {
+  required GcmMetadataType type = 1;
+  optional int32 version = 2 [default = 0];
+}
+
+message DeviceToDeviceMessage {
+  optional bytes message = 1;
+  optional int32 sequence_number = 2;
+}

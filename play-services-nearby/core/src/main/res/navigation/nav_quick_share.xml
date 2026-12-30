@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ SPDX-FileCopyrightText: 2025, microG Project Team
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_quick_share"
+    app:startDestination="@id/quickShareSettingsFragment"
+    tools:ignore="UnusedNavigation">
+
+    <fragment
+        android:id="@+id/quickShareSettingsFragment"
+        android:name="org.microg.gms.nearby.sharing.ui.QuickShareSettingsFragment"
+        android:label="@string/service_name_quick_share">
+        <deepLink
+            app:action="com.google.android.gms.settings.NEARBY_SHARING_SETTINGS"
+            app:uri="x-gms-settings://quick-share" />
+    </fragment>
+</navigation>
