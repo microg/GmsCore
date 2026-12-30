@@ -6,14 +6,16 @@
 package org.microg.gms.cast;
 
 import android.os.RemoteException;
+
 import com.google.android.gms.cast.framework.ISessionProvider;
+import com.google.android.gms.cast.framework.Session;
 import com.google.android.gms.cast.framework.SessionProvider;
 import com.google.android.gms.dynamic.IObjectWrapper;
-import com.google.android.gms.dynamic.ObjectWrapper;
+
 import org.microg.gms.common.Constants;
 
 public class ISessionProviderImpl extends ISessionProvider.Stub {
-    private SessionProvider delegate;
+    private final SessionProvider delegate;
 
     public ISessionProviderImpl(SessionProvider delegate) {
         this.delegate = delegate;
@@ -21,7 +23,8 @@ public class ISessionProviderImpl extends ISessionProvider.Stub {
 
     @Override
     public IObjectWrapper getSession(String sessionId) throws RemoteException {
-        return ObjectWrapper.wrap(delegate.createSession(sessionId));
+        Session session = delegate.createSession(sessionId);
+        return session != null ? session.getWrappedObject() : null;
     }
 
     @Override

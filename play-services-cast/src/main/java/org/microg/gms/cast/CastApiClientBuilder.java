@@ -20,16 +20,16 @@ import android.content.Context;
 import android.os.Looper;
 
 import com.google.android.gms.cast.Cast;
-
 import com.google.android.gms.common.api.Api;
-import org.microg.gms.common.api.ApiClientBuilder;
-import com.google.android.gms.common.internal.ClientSettings;
 import com.google.android.gms.common.api.internal.ConnectionCallbacks;
 import com.google.android.gms.common.api.internal.OnConnectionFailedListener;
+import com.google.android.gms.common.internal.ClientSettings;
+
+import org.microg.gms.common.api.ApiClientBuilder;
 
 public class CastApiClientBuilder implements ApiClientBuilder<Cast.CastOptions> {
     @Override
     public Api.Client build(Cast.CastOptions options, Context context, Looper looper, ClientSettings clientSettings, ConnectionCallbacks callbacks, OnConnectionFailedListener connectionFailedListener) {
-        return new CastClientImpl(context, options, callbacks, connectionFailedListener);
+        return new CastClientImpl(context, looper, options, callbacks, connectionFailedListener);
     }
 }

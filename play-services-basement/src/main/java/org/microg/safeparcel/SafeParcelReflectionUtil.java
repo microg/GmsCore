@@ -237,6 +237,9 @@ public final class SafeParcelReflectionUtil {
             case IntArray:
                 SafeParcelWriter.write(parcel, descriptor.id, (int[]) descriptor.field.get(object), descriptor.mayNull);
                 break;
+            case LongArray:
+                SafeParcelWriter.write(parcel, descriptor.id, (long[]) descriptor.field.get(object), descriptor.mayNull);
+                break;
             case Integer:
                 SafeParcelWriter.write(parcel, descriptor.id, (Integer) descriptor.field.get(object));
                 break;
@@ -351,6 +354,9 @@ public final class SafeParcelReflectionUtil {
             case IntArray:
                 descriptor.field.set(object, SafeParcelReader.readIntArray(parcel, header));
                 break;
+            case LongArray:
+                descriptor.field.set(object, SafeParcelReader.readLongArray(parcel, header));
+                break;
             case Integer: {
                 int i = SafeParcelReader.readInt(parcel, header);
                 if (descriptor.versionCode != -1 && i > descriptor.versionCode) {
@@ -398,7 +404,7 @@ public final class SafeParcelReflectionUtil {
     private enum SafeParcelType {
         Parcelable, Binder, Interface, Bundle,
         StringList, IntegerList, BooleanList, LongList, FloatList, DoubleList, List, Map,
-        ParcelableArray, StringArray, ByteArray, ByteArrayArray, FloatArray, IntArray,
+        ParcelableArray, StringArray, ByteArray, ByteArrayArray, FloatArray, IntArray, LongArray,
         Integer, Long, Short, Boolean, Float, Double, String, Byte;
     }
 
@@ -494,6 +500,7 @@ public final class SafeParcelReflectionUtil {
                     if (byte[].class.isAssignableFrom(component)) return SafeParcelType.ByteArrayArray;
                     if (float.class.isAssignableFrom(component)) return SafeParcelType.FloatArray;
                     if (int.class.isAssignableFrom(component)) return SafeParcelType.IntArray;
+                    if (long.class.isAssignableFrom(component)) return SafeParcelType.LongArray;
                 }
                 if (Bundle.class.isAssignableFrom(clazz))
                     return SafeParcelType.Bundle;

@@ -14,7 +14,12 @@ android {
     buildToolsVersion "$androidBuildVersionTools"
 
     aidlPackagedList "com/google/android/gms/cast/ApplicationMetadata.aidl"
+    aidlPackagedList "com/google/android/gms/cast/ApplicationStatus.aidl"
+    aidlPackagedList "com/google/android/gms/cast/CastDeviceStatus.aidl"
+    aidlPackagedList "com/google/android/gms/cast/JoinOptions.aidl"
     aidlPackagedList "com/google/android/gms/cast/LaunchOptions.aidl"
+    aidlPackagedList "com/google/android/gms/cast/MediaMetadata.aidl"
+    aidlPackagedList "com/google/android/gms/cast/RequestItem.aidl"
 
     buildFeatures {
         aidl = true
@@ -30,6 +35,10 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
 }
 
 apply from: '../gradle/publish-android.gradle'
@@ -37,13 +46,15 @@ apply from: '../gradle/publish-android.gradle'
 description = 'microG implementation of play-services-cast'
 
 dependencies {
-    // Dependencies from play-services-cast:21.2.0
+    // Dependencies from play-services-cast:21.4.0
     api "androidx.core:core:1.0.0"
     api "androidx.mediarouter:mediarouter:1.2.2"
     api project(':play-services-base')
     api project(':play-services-basement')
-    //api project(':play-services-flags')
     api project(':play-services-tasks')
 
     annotationProcessor project(':safe-parcel-processor')
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20230227'
 }

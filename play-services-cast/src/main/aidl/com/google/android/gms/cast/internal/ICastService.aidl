@@ -10,9 +10,10 @@ import com.google.android.gms.cast.internal.IBundleCallback;
 import com.google.android.gms.cast.RequestItem;
 
 interface ICastService {
-    oneway void broadcastPrecacheMessageLegacy(IStatusCallback callback, in String[] arg2, String precacheData) = 0;
-    oneway void broadcastPrecacheMessage(IStatusCallback callback, in String[] arg2, String precacheData, in List<RequestItem> requestItems) = 1;
+    oneway void broadcastPrecacheMessageLegacy(IStatusCallback callback, in String[] appIds, String precacheData) = 0;
+    oneway void broadcastPrecacheMessage(IStatusCallback callback, in String[] appIds, String precacheData, in List<RequestItem> requestItems) = 1;
     oneway void getCxLessStatus(IStatusCallback callback) = 3;
     oneway void getFeatureFlags(IBundleCallback callback, in String[] flags) = 4;
     oneway void getCastStatusCodeDictionary(IBundleCallback callback, in String[] dictionaries) = 5;
+    oneway void getDeviceStatus(IBundleCallback callback, in String[] deviceIds) = 6;
 }

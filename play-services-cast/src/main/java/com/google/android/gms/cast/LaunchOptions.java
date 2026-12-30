@@ -14,14 +14,13 @@ import org.microg.gms.utils.ToStringHelper;
 import org.microg.safeparcel.AutoSafeParcelable;
 
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * An object that holds options that affect how a receiver application is launched. See
  * {@link Cast.CastApi#launchApplication(GoogleApiClient, String, LaunchOptions)}.
  */
 public class LaunchOptions extends AutoSafeParcelable {
-    @Field(1)
-    private int versionCode = 1;
     @Field(2)
     private boolean relaunchIfRunning = false;
     @Field(3)
@@ -31,9 +30,6 @@ public class LaunchOptions extends AutoSafeParcelable {
     @Field(5)
     private CredentialsData credentialsData = null;
 
-    /**
-     * The constructor of {@link LaunchOptions}.
-     */
     public LaunchOptions() {
         Locale locale = Locale.getDefault();
         StringBuilder sb = new StringBuilder(locale.getLanguage());
@@ -46,48 +42,96 @@ public class LaunchOptions extends AutoSafeParcelable {
         language = sb.toString();
     }
 
-    /**
-     * Returns {@code true} if the sender app supports casting to an Android TV app.
-     */
+    public LaunchOptions(boolean relaunchIfRunning, String language, boolean androidReceiverCompatible, CredentialsData credentialsData) {
+        this.relaunchIfRunning = relaunchIfRunning;
+        this.language = language;
+        this.androidReceiverCompatible = androidReceiverCompatible;
+        this.credentialsData = credentialsData;
+    }
+
     public boolean getAndroidReceiverCompatible() {
         return androidReceiverCompatible;
     }
 
-    /**
-     * Returns the {@link CredentialsData}.
-     */
+    public void setAndroidReceiverCompatible(boolean androidReceiverCompatible) {
+        this.androidReceiverCompatible = androidReceiverCompatible;
+    }
+
     public CredentialsData getCredentialsData() {
         return credentialsData;
     }
 
-    /**
-     * Returns the language, or {@code null} if none was specified.
-     */
     public String getLanguage() {
         return language;
     }
 
-    /**
-     * Returns the "relaunch if running" flag.
-     */
     public boolean getRelaunchIfRunning() {
         return relaunchIfRunning;
     }
 
-    /**
-     * Sets the language to be used by the receiver application. If not specified, the sender device's default language is used.
-     *
-     * @param language The language
-     */
     public void setLanguage(String language) {
         this.language = language;
     }
 
-    /**
-     * Sets the "relaunch if running" flag. If the flag is set, the receiver application will be relaunched even if it is already running. The flag is not set by default.
-     */
     public void setRelaunchIfRunning(boolean relaunchIfRunning) {
         this.relaunchIfRunning = relaunchIfRunning;
+    }
+
+    public static final class Builder {
+        private final LaunchOptions options;
+
+        public Builder() {
+            this.options = new LaunchOptions();
+        }
+
+        public Builder(LaunchOptions launchOptions) {
+            this.options = new LaunchOptions(
+                    launchOptions.getRelaunchIfRunning(),
+                    launchOptions.getLanguage(),
+                    launchOptions.getAndroidReceiverCompatible(),
+                    launchOptions.getCredentialsData()
+            );
+        }
+
+        public Builder setRelaunchIfRunning(boolean relaunchIfRunning) {
+            options.setRelaunchIfRunning(relaunchIfRunning);
+            return this;
+        }
+
+        public Builder setLocale(Locale locale) {
+            options.setLanguage(CastMediaControlIntent.languageTagForLocale(locale));
+            return this;
+        }
+
+        public Builder setAndroidReceiverCompatible(boolean compatible) {
+            options.setAndroidReceiverCompatible(compatible);
+            return this;
+        }
+
+        public Builder setCredentialsData(CredentialsData credentialsData) {
+            options.credentialsData = credentialsData;
+            return this;
+        }
+
+        public LaunchOptions build() {
+            return options;
+        }
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (!(obj instanceof LaunchOptions)) return false;
+        LaunchOptions other = (LaunchOptions) obj;
+        return relaunchIfRunning == other.relaunchIfRunning
+                && Objects.equals(language, other.language)
+                && androidReceiverCompatible == other.androidReceiverCompatible
+                && Objects.equals(credentialsData, other.credentialsData);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(relaunchIfRunning, language, androidReceiverCompatible, credentialsData);
     }
 
     @NonNull
@@ -100,5 +144,5 @@ public class LaunchOptions extends AutoSafeParcelable {
                 .end();
     }
 
-    public static Creator<LaunchOptions> CREATOR = new AutoCreator<LaunchOptions>(LaunchOptions.class);
+    public static final Creator<LaunchOptions> CREATOR = new AutoCreator<>(LaunchOptions.class);
 }

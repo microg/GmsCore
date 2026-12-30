@@ -17,13 +17,38 @@
 package com.google.android.gms.cast;
 
 import org.microg.safeparcel.AutoSafeParcelable;
-import org.microg.safeparcel.SafeParceled;
+
+import java.util.Objects;
 
 public class JoinOptions extends AutoSafeParcelable {
-    @SafeParceled(1)
-    private int versionCode = 1;
-    @SafeParceled(2)
-    private int connectionType = 0;
+    public static final int CONNECTION_TYPE_STRONG = 0;
+    public static final int CONNECTION_TYPE_INVISIBLE = 2;
 
-    public static Creator<JoinOptions> CREATOR = new AutoCreator<JoinOptions>(JoinOptions.class);
+    @Field(2)
+    private int connectionType = CONNECTION_TYPE_STRONG;
+
+    public JoinOptions() {
+    }
+
+    public JoinOptions(int connectionType) {
+        this.connectionType = connectionType;
+    }
+
+    public int getConnectionType() {
+        return connectionType;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (!(obj instanceof JoinOptions)) return false;
+        return connectionType == ((JoinOptions) obj).connectionType;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(connectionType);
+    }
+
+    public static final Creator<JoinOptions> CREATOR = new AutoCreator<>(JoinOptions.class);
 }

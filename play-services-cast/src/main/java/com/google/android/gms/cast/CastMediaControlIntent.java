@@ -52,26 +52,12 @@ public final class CastMediaControlIntent {
      */
     public static final int ERROR_CODE_TEMPORARILY_DISCONNECTED = 3;
 
-    /**
-     * The extra that contains the ID of the application to launch for an
-     * {@link android.support.v7.media.MediaContolIntent#ACTION_START_SESSION} request.
-     * The value is expected to be a String.
-     */
     public static final String EXTRA_CAST_APPLICATION_ID = "com.google.android.gms.cast.EXTRA_CAST_APPLICATION_ID";
     public static final String EXTRA_CAST_RELAUNCH_APPLICATION = "com.google.android.gms.cast.EXTRA_CAST_RELAUNCH_APPLICATION";
     public static final String EXTRA_CAST_LANGUAGE_CODE = "com.google.android.gms.cast.EXTRA_CAST_LANGUAGE_CODE";
     public static final String EXTRA_CAST_STOP_APPLICATION_WHEN_SESSION_ENDS = "com.google.android.gms.cast.EXTRA_CAST_STOP_APPLICATION_WHEN_SESSION_ENDS";
     public static final String EXTRA_CUSTOM_DATA = "com.google.android.gms.cast.EXTRA_CUSTOM_DATA";
-
-    /**
-     * The extra that indicates whether debug logging should be enabled for the Cast session. The value is expected to be a boolean.
-     */
     public static final String EXTRA_DEBUG_LOGGING_ENABLED = "com.google.android.gms.cast.EXTRA_DEBUG_LOGGING_ENABLED";
-
-    /**
-     * n error bundle extra for the error code. The value is an integer, and will be one of the {@code ERROR_CODE_*}
-     * constants declared in this class.
-     */
     public static final String EXTRA_ERROR_CODE = "com.google.android.gms.cast.EXTRA_ERROR_CODE";
 
     public static final String CATEGORY_CAST_REMOTE_PLAYBACK = "com.google.android.gms.cast.CATEGORY_CAST_REMOTE_PLAYBACK";
@@ -79,67 +65,105 @@ public final class CastMediaControlIntent {
     private CastMediaControlIntent() {
     }
 
-    /**
-     * Returns a custom control category for discovering Cast devices that support running the specified app, independent of whether the app is running or not.
-     *
-     * @param applicationId The application ID of the receiver application.
-     */
-    public static String categoryForCast(String applicationId) {
-        return CATEGORY_CAST + "/" + applicationId;
+    public static String categoryForCast(String applicationId) throws IllegalArgumentException {
+        if (applicationId == null) {
+            throw new IllegalArgumentException("applicationId cannot be null");
+        }
+        return buildCastCategory(CATEGORY_CAST, applicationId, null);
     }
 
-    /**
-     * Returns true if the given category is a custom control category for cast devices, specific to an application ID.
-     *
-     * @param applicationId The application ID of the receiver application.
-     */
     public static boolean isCategoryForCast(String category) {
         if (category == null) {
             return false;
         }
-        return category.startsWith(CATEGORY_CAST + "/");
+        return category.equals(CATEGORY_CAST) || category.startsWith(CATEGORY_CAST + "/");
     }
 
-    /**
-     * Returns a custom control category for discovering Cast devices meeting both application ID and namespace
-     * restrictions. See {@link #categoryForCast(Collection)} and {@link #categoryForCast(String)} for more details.
-     */
     public static String categoryForCast(String applicationId, Collection<String> namespaces) {
-        return CATEGORY_CAST + "" + applicationId + "/" + TextUtils.join(",", namespaces);
+        if (applicationId == null) {
+            throw new IllegalArgumentException("applicationId cannot be null");
+        }
+        if (namespaces == null) {
+            throw new IllegalArgumentException("namespaces cannot be null");
+        }
+        return buildCastCategory(CATEGORY_CAST, applicationId, namespaces);
     }
 
-    /**
-     * Returns a custom control category for discovering Cast devices currently running an application which supports the specified namespaces. Apps supporting additional namespaces beyond those specified here are still considered supported.
-     */
-    public static String categoryForCast(Collection<String> namespaces) {
-        return CATEGORY_CAST + "//" + TextUtils.join(",", namespaces);
+    public static String categoryForCast(Collection<String> namespaces) throws IllegalArgumentException {
+        if (namespaces == null) {
+            throw new IllegalArgumentException("namespaces cannot be null");
+        }
+        return buildCastCategory(CATEGORY_CAST, null, namespaces);
     }
 
-    /**
-     * Returns a custom control category for discovering Cast devices which support the default Android remote
-     * playback actions using the specified Cast player. If the Default Media Receiver is desired, use
-     * {@link #DEFAULT_MEDIA_RECEIVER_APPLICATION_ID} as the applicationId.
-     *
-     * @param applicationId The application ID of the receiver application.
-     */
-    public static String categoryForRemotePlayback(String applicationId) {
-        return CATEGORY_CAST_REMOTE_PLAYBACK + "/" + applicationId;
+    public static String categoryForRemotePlayback(String applicationId) throws IllegalArgumentException {
+        if (applicationId == null || applicationId.isEmpty()) {
+            throw new IllegalArgumentException("applicationId cannot be null or empty");
+        }
+        return buildCastCategory(CATEGORY_CAST_REMOTE_PLAYBACK, applicationId, null);
     }
 
-    /**
-     * Returns a custom control category for discovering Cast devices which support the Default Media Receiver.
-     */
     public static String categoryForRemotePlayback() {
-        return CATEGORY_CAST_REMOTE_PLAYBACK;
+        return buildCastCategory(CATEGORY_CAST_REMOTE_PLAYBACK, null, null);
     }
 
-    /**
-     * Returns an RFC-5646 language tag string fo the given locale.
-     */
+    private static String buildCastCategory(String baseCategory, String applicationId, Collection<String> namespaces) {
+        StringBuilder sb = new StringBuilder(baseCategory);
+        if (applicationId != null) {
+            String upperAppId = applicationId.toUpperCase(Locale.ROOT);
+            if (!upperAppId.matches("[A-F0-9]+") && !applicationId.matches("[A-Za-z0-9_\\-]+")) {
+                throw new IllegalArgumentException("Invalid application ID: " + applicationId);
+            }
+            sb.append("/").append(applicationId);
+        }
+        if (namespaces != null) {
+            synchronized (namespaces) {
+                if (namespaces.isEmpty() && applicationId == null) {
+                    throw new IllegalArgumentException("Must specify at least one namespace");
+                }
+                if (applicationId == null) {
+                    sb.append("/");
+                }
+                sb.append("/");
+                boolean first = true;
+                for (String ns : namespaces) {
+                    if (ns == null || ns.trim().isEmpty()) {
+                        throw new IllegalArgumentException("Namespaces must not be null or empty");
+                    }
+                    if (!first) {
+                        sb.append(",");
+                    }
+                    first = false;
+                    sb.append(encodeNamespace(ns));
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String encodeNamespace(String namespace) {
+        if (namespace.matches("[A-Za-z0-9_\\-:\\.]+")) {
+            return namespace;
+        }
+        StringBuilder sb = new StringBuilder(namespace.length());
+        for (int i = 0; i < namespace.length(); i++) {
+            char c = namespace.charAt(i);
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == ':' || c == '.') {
+                sb.append(c);
+            } else {
+                sb.append(String.format(Locale.ROOT, "%%%04x", (int) c));
+            }
+        }
+        return sb.toString();
+    }
+
     public static String languageTagForLocale(Locale locale) {
+        if (locale == null) {
+            return null;
+        }
         StringBuilder sb = new StringBuilder(locale.getLanguage());
-        if (!TextUtils.isEmpty(locale.getCountry())) sb.append('-').append(locale.getCountry());
-        if (!TextUtils.isEmpty(locale.getVariant())) sb.append('-').append(locale.getVariant());
+        if (!locale.getCountry().isEmpty()) sb.append('-').append(locale.getCountry());
+        if (!locale.getVariant().isEmpty()) sb.append('-').append(locale.getVariant());
         return sb.toString();
     }
 }

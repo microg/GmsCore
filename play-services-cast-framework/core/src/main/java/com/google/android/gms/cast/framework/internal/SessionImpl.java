@@ -20,7 +20,6 @@ import android.os.Bundle;
 import android.os.RemoteException;
 import android.util.Log;
 
-
 import com.google.android.gms.cast.ApplicationMetadata;
 import com.google.android.gms.cast.CastDevice;
 import com.google.android.gms.cast.framework.ISession;
@@ -28,22 +27,26 @@ import com.google.android.gms.cast.framework.ISessionProxy;
 import com.google.android.gms.dynamic.IObjectWrapper;
 import com.google.android.gms.dynamic.ObjectWrapper;
 
-public class SessionImpl extends ISession.Stub {
-    private static final String TAG = SessionImpl.class.getSimpleName();
+import org.microg.gms.common.Constants;
 
-    private String category;
-    private String sessionId;
-    private ISessionProxy proxy;
+public class SessionImpl extends ISession.Stub {
+    private static final String TAG = "GmsCastSessionImpl";
+
+    private final String category;
+    private volatile String sessionId;
+    private final ISessionProxy proxy;
 
     private CastSessionImpl castSession;
-
     private CastContextImpl castContext;
     private CastDevice castDevice;
     private Bundle routeInfoExtra;
+    private volatile String routeId;
 
-    private boolean mIsConnecting = false;
-    private boolean mIsConnected = false;
-    private String routeId = null;
+    private volatile boolean connecting;
+    private volatile boolean connected;
+    private volatile boolean disconnecting;
+    private volatile boolean resuming;
+    private volatile boolean suspended;
 
     public SessionImpl(String category, String sessionId, ISessionProxy proxy) {
         this.category = category;
@@ -54,46 +57,132 @@ public class SessionImpl extends ISession.Stub {
     public void start(CastContextImpl castContext, CastDevice castDevice, String routeId, Bundle routeInfoExtra) throws RemoteException {
         this.castContext = castContext;
         this.castDevice = castDevice;
-        this.routeInfoExtra = routeInfoExtra;
         this.routeId = routeId;
+        this.routeInfoExtra = routeInfoExtra != null ? new Bundle(routeInfoExtra) : new Bundle();
 
-        this.mIsConnecting = true;
-        this.mIsConnected = false;
-        this.castContext.getSessionManagerImpl().onSessionStarting(this);
-        this.proxy.start(routeInfoExtra);
+        this.connecting = true;
+        this.connected = false;
+        this.disconnecting = false;
+        this.resuming = false;
+        this.suspended = false;
+
+        if (proxy != null) {
+            try {
+                if (proxy.getSupportedVersion() >= 210000000) {
+                    proxy.onStarting(this.routeInfoExtra);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        SessionManagerImpl sm = getSessionManager();
+        if (sm != null) {
+            sm.onSessionStarting(this);
+        }
+        if (proxy != null) {
+            proxy.start(this.routeInfoExtra);
+        }
     }
 
-    public void onApplicationConnectionSuccess(ApplicationMetadata applicationMetadata, String applicationStatus, String sessionId, boolean wasLaunched) {
-        this.mIsConnecting = false;
-        this.mIsConnected = true;
-        this.castContext.getSessionManagerImpl().onSessionStarted(this, sessionId);
-        try {
-            this.castContext.getRouter().selectRouteById(this.getRouteId());
-        } catch (RemoteException ex) {
-            Log.e(TAG, "Error calling selectRouteById: " + ex.getMessage());
+    public void resume(CastContextImpl castContext, CastDevice castDevice, String routeId, Bundle routeInfoExtra) throws RemoteException {
+        this.castContext = castContext;
+        this.castDevice = castDevice;
+        this.routeId = routeId;
+        this.routeInfoExtra = routeInfoExtra != null ? new Bundle(routeInfoExtra) : new Bundle();
+
+        this.resuming = true;
+        this.connecting = false;
+        this.connected = false;
+        this.disconnecting = false;
+
+        if (proxy != null) {
+            try {
+                if (proxy.getSupportedVersion() >= 210000000) {
+                    proxy.onResuming(this.routeInfoExtra);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        SessionManagerImpl sm = getSessionManager();
+        if (sm != null) {
+            sm.onSessionResuming(this, sessionId != null ? sessionId : "");
+        }
+        if (proxy != null) {
+            proxy.resume(this.routeInfoExtra);
+        }
+    }
+
+    public void end(boolean unselectRoute, boolean stopCasting) {
+        if (!connecting && !connected && !resuming && !suspended) {
+            return;
+        }
+        this.disconnecting = true;
+        SessionManagerImpl sm = getSessionManager();
+        if (sm != null) {
+            sm.onSessionEnding(this);
+        }
+        if (proxy != null) {
+            try {
+                proxy.end(stopCasting);
+            } catch (RemoteException e) {
+                Log.w(TAG, "RemoteException calling proxy.end", e);
+                notifySessionEnded(0);
+            }
+        } else {
+            notifySessionEnded(0);
+        }
+
+        if (unselectRoute && castContext != null && castContext.getRouter() != null) {
+            try {
+                castContext.getRouter().selectDefaultRoute();
+            } catch (RemoteException ignored) {
+            }
+        }
+    }
+
+    public void onRouteChanged(Bundle extras) {
+        if (extras == null) return;
+        this.routeInfoExtra = new Bundle(extras);
+        if (proxy != null) {
+            try {
+                if (proxy.getSupportedVersion() >= 220000000) {
+                    proxy.onRouteChanged(this.routeInfoExtra);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    public void onApplicationConnectionSuccess(
+            ApplicationMetadata applicationMetadata,
+            String applicationStatus,
+            String resolvedSessionId,
+            boolean wasLaunched) {
+        if (resuming) {
+            if (resolvedSessionId != null && !resolvedSessionId.isEmpty()) {
+                this.sessionId = resolvedSessionId;
+            }
+            notifySessionResumed(suspended);
+        } else {
+            notifySessionStarted(resolvedSessionId != null ? resolvedSessionId : (this.sessionId != null ? this.sessionId : ""));
+        }
+        if (castContext != null && castContext.getRouter() != null && routeId != null) {
+            try {
+                castContext.getRouter().selectRouteById(routeId);
+            } catch (RemoteException ignored) {
+            }
         }
     }
 
     public void onApplicationConnectionFailure(int statusCode) {
-        this.mIsConnecting = false;
-        this.mIsConnected = false;
-        this.routeId = null;
-        this.castDevice = null;
-        this.routeInfoExtra = null;
-        this.castContext.getSessionManagerImpl().onSessionStartFailed(this, statusCode);
-        try {
-            this.castContext.getRouter().selectDefaultRoute();
-        } catch (RemoteException ex) {
-            Log.e(TAG, "Error calling selectDefaultRoute: " + ex.getMessage());
+        if (resuming) {
+            notifyFailedToResumeSession(statusCode);
+        } else {
+            notifyFailedToStartSession(statusCode);
         }
-        this.castContext = null;
-    }
-
-    public void onRouteSelected(Bundle extras) {
     }
 
     public CastSessionImpl getCastSession() {
-        return this.castSession;
+        return castSession;
     }
 
     public void setCastSession(CastSessionImpl castSession) {
@@ -101,97 +190,164 @@ public class SessionImpl extends ISession.Stub {
     }
 
     public ISessionProxy getSessionProxy() {
-        return this.proxy;
+        return proxy;
     }
 
     public IObjectWrapper getWrappedSession() throws RemoteException {
-        if (this.proxy == null) {
+        if (proxy == null) {
             return ObjectWrapper.wrap(null);
         }
-        return this.proxy.getWrappedSession();
+        return proxy.getWrappedSession();
     }
 
-    @Override
-    public String getCategory() {
-        return this.category;
-    }
-
-    @Override
-    public String getSessionId() {
-        return this.sessionId;
-    }
-
-    @Override
-    public String getRouteId() {
-        return this.routeId;
-    }
-
-    @Override
-    public boolean isConnected() {
-        return this.mIsConnected;
-    }
-
-    @Override
-    public boolean isConnecting() {
-        return this.mIsConnecting;
-    }
-
-    @Override
-    public boolean isDisconnecting() {
-        Log.d(TAG, "unimplemented Method: isDisconnecting");
-        return false;
-    }
-
-    @Override
-    public boolean isDisconnected() {
-        Log.d(TAG, "unimplemented Method: isDisconnected");
-        return false;
-    }
-
-    @Override
-    public boolean isResuming() {
-        Log.d(TAG, "unimplemented Method: isResuming");
-        return false;
-    }
-
-    @Override
-    public boolean isSuspended() {
-        Log.d(TAG, "unimplemented Method: isSuspended");
-        return false;
-    }
-
-    @Override
-    public void notifySessionStarted(String sessionId) {
-        Log.d(TAG, "unimplemented Method: notifySessionStarted");
-    }
-
-    @Override
-    public void notifyFailedToStartSession(int error) {
-        Log.d(TAG, "unimplemented Method: notifyFailedToStartSession");
-    }
-
-    @Override
-    public void notifySessionEnded(int error) {
-        Log.d(TAG, "unimplemented Method: notifySessionEnded");
-    }
-
-    @Override
-    public void notifySessionResumed(boolean wasSuspended) {
-        Log.d(TAG, "unimplemented Method: notifySessionResumed");
-    }
-
-    @Override
-    public void notifyFailedToResumeSession(int error) {
-        Log.d(TAG, "unimplemented Method: notifyFailedToResumeSession");
-    }
-
-    @Override
-    public void notifySessionSuspended(int reason) {
-        Log.d(TAG, "unimplemented Method: notifySessionSuspended");
+    private SessionManagerImpl getSessionManager() {
+        return castContext != null ? (SessionManagerImpl) castContext.getSessionManagerImpl() : null;
     }
 
     @Override
     public IObjectWrapper getWrappedObject() {
         return ObjectWrapper.wrap(this);
+    }
+
+    @Override
+    public String getCategory() {
+        return category;
+    }
+
+    @Override
+    public String getSessionId() {
+        return sessionId;
+    }
+
+    @Override
+    public String getRouteId() {
+        return routeId;
+    }
+
+    @Override
+    public boolean isConnected() {
+        return connected;
+    }
+
+    @Override
+    public boolean isConnecting() {
+        return connecting;
+    }
+
+    @Override
+    public boolean isDisconnecting() {
+        return disconnecting;
+    }
+
+    @Override
+    public boolean isDisconnected() {
+        return !connected && !connecting && !resuming && !disconnecting && !suspended;
+    }
+
+    @Override
+    public boolean isResuming() {
+        return resuming;
+    }
+
+    @Override
+    public boolean isSuspended() {
+        return suspended;
+    }
+
+    @Override
+    public void notifySessionStarted(String startedSessionId) {
+        this.sessionId = startedSessionId;
+        this.connecting = false;
+        this.resuming = false;
+        this.disconnecting = false;
+        this.suspended = false;
+        this.connected = true;
+        SessionManagerImpl sm = getSessionManager();
+        if (sm != null) {
+            sm.onSessionStarted(this, startedSessionId != null ? startedSessionId : "");
+        }
+    }
+
+    @Override
+    public void notifyFailedToStartSession(int error) {
+        this.connecting = false;
+        this.connected = false;
+        this.disconnecting = false;
+        SessionManagerImpl sm = getSessionManager();
+        if (sm != null) {
+            sm.onSessionStartFailed(this, error);
+        }
+        unselectRouteQuietly();
+    }
+
+    @Override
+    public void notifySessionEnded(int error) {
+        boolean wasActive = connected || connecting || disconnecting || suspended || resuming;
+        this.connecting = false;
+        this.connected = false;
+        this.disconnecting = false;
+        this.resuming = false;
+        this.suspended = false;
+        if (wasActive) {
+            SessionManagerImpl sm = getSessionManager();
+            if (sm != null) {
+                sm.onSessionEnded(this, error);
+            }
+        }
+    }
+
+    @Override
+    public void notifySessionResumed(boolean wasSuspended) {
+        this.resuming = false;
+        this.connecting = false;
+        this.disconnecting = false;
+        this.suspended = false;
+        this.connected = true;
+        SessionManagerImpl sm = getSessionManager();
+        if (sm != null) {
+            sm.onSessionResumed(this, wasSuspended);
+        }
+    }
+
+    @Override
+    public void notifyFailedToResumeSession(int error) {
+        this.resuming = false;
+        this.connected = false;
+        this.suspended = false;
+        SessionManagerImpl sm = getSessionManager();
+        if (sm != null) {
+            sm.onSessionResumeFailed(this, error);
+        }
+        unselectRouteQuietly();
+    }
+
+    @Override
+    public void notifySessionSuspended(int reason) {
+        this.connected = false;
+        this.connecting = false;
+        this.suspended = true;
+        SessionManagerImpl sm = getSessionManager();
+        if (sm != null) {
+            sm.onSessionSuspended(this, reason);
+        }
+    }
+
+    @Override
+    public int getSupportedVersion() {
+        return Constants.GMS_VERSION_CODE;
+    }
+
+    @Override
+    public int getCategoryHash() {
+        return category != null ? category.hashCode() : 0;
+    }
+
+    private void unselectRouteQuietly() {
+        if (castContext != null && castContext.getRouter() != null) {
+            try {
+                castContext.getRouter().selectDefaultRoute();
+            } catch (RemoteException ignored) {
+            }
+        }
     }
 }

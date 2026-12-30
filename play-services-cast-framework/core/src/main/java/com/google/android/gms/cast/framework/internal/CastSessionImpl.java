@@ -16,64 +16,107 @@
 
 package com.google.android.gms.cast.framework.internal;
 
-import com.google.android.gms.cast.framework.ICastSession;
-
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.util.Log;
 
 import com.google.android.gms.cast.ApplicationMetadata;
+import com.google.android.gms.cast.CastMediaControlIntent;
+import com.google.android.gms.cast.CastStatusCodes;
 import com.google.android.gms.cast.framework.CastOptions;
 import com.google.android.gms.cast.framework.ICastConnectionController;
-import com.google.android.gms.common.api.Status;
+import com.google.android.gms.cast.framework.ICastSession;
+import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.dynamic.IObjectWrapper;
 import com.google.android.gms.dynamic.ObjectWrapper;
 
 public class CastSessionImpl extends ICastSession.Stub {
-    private static final String TAG = CastSessionImpl.class.getSimpleName();
-    private CastOptions options;
-    private SessionImpl session;
-    private ICastConnectionController controller;
+    private static final String TAG = "GmsCastSessionDelegate";
 
-    public CastSessionImpl(CastOptions options, IObjectWrapper session, ICastConnectionController controller) throws RemoteException {
-        this.options = options;
-        this.session = (SessionImpl) ObjectWrapper.unwrap(session);
+    private final CastOptions options;
+    private final SessionImpl session;
+    private final ICastConnectionController controller;
+    private volatile String receiverSessionId;
+
+    public CastSessionImpl(CastOptions options, IObjectWrapper sessionWrapper, ICastConnectionController controller) {
+        this.options = options != null ? options : new CastOptions.Builder().build();
+        Object unwrapped = sessionWrapper != null ? ObjectWrapper.unwrap(sessionWrapper) : null;
+        this.session = unwrapped instanceof SessionImpl ? (SessionImpl) unwrapped : null;
         this.controller = controller;
-
-        this.session.setCastSession(this);
+        if (this.session != null) {
+            this.session.setCastSession(this);
+        }
     }
 
-    public void launchApplication() throws RemoteException {
-        this.controller.launchApplication(this.options.getReceiverApplicationId(), this.options.getLaunchOptions());
-    }
-
-    @Override
-    public void onConnected(Bundle routeInfoExtra) throws RemoteException {
-        this.controller.launchApplication(this.options.getReceiverApplicationId(), this.options.getLaunchOptions());
-    }
-
-    @Override
-    public void onConnectionSuspended(int reason) {
-        Log.d(TAG, "unimplemented Method: onConnectionSuspended");
+    private String resolveApplicationId() {
+        String appId = options.getReceiverApplicationId();
+        if (appId == null || appId.isEmpty()) {
+            return CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID;
+        }
+        return appId;
     }
 
     @Override
-    public void onConnectionFailed(Status status) {
-        Log.d(TAG, "unimplemented Method: onConnectionFailed");
+    public void onConnected(Bundle connectionHint) throws RemoteException {
+        if (controller == null) return;
+        String appId = resolveApplicationId();
+        if (session != null && session.isResuming()) {
+            String savedSessionId = session.getSessionId();
+            controller.joinApplication(appId, savedSessionId);
+        } else {
+            controller.launchApplication(appId, options.getLaunchOptions());
+        }
     }
 
     @Override
-    public void onApplicationConnectionSuccess(ApplicationMetadata applicationMetadata, String applicationStatus, String sessionId, boolean wasLaunched) {
-        this.session.onApplicationConnectionSuccess(applicationMetadata, applicationStatus, sessionId, wasLaunched);
+    public void onConnectionSuspended(int cause) {
+        if (session != null) {
+            session.notifySessionSuspended(cause);
+        }
+    }
+
+    @Override
+    public void onConnectionFailed(ConnectionResult result) {
+        int errorCode = result != null ? result.getErrorCode() : CastStatusCodes.NETWORK_ERROR;
+        if (session != null) {
+            session.onApplicationConnectionFailure(errorCode);
+        }
+    }
+
+    @Override
+    public void onApplicationConnectionSuccess(
+            ApplicationMetadata applicationMetadata,
+            String applicationStatus,
+            String sessionId,
+            boolean wasLaunched) {
+        this.receiverSessionId = sessionId;
+        if (session != null) {
+            session.onApplicationConnectionSuccess(applicationMetadata, applicationStatus, sessionId, wasLaunched);
+        }
     }
 
     @Override
     public void onApplicationConnectionFailure(int statusCode) {
-        this.session.onApplicationConnectionFailure(statusCode);
+        if (session != null) {
+            session.onApplicationConnectionFailure(statusCode);
+        }
     }
 
     @Override
-    public void disconnectFromDevice(boolean boolean1, int int1) {
-        Log.d(TAG, "unimplemented Method: disconnectFromDevice");
+    public void disconnectFromDevice(boolean stopCasting, int statusCode) {
+        if (controller != null) {
+            try {
+                if (stopCasting) {
+                    controller.stopApplication(receiverSessionId);
+                }
+                controller.onDisconnected(statusCode);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error disconnecting CastConnectionController", e);
+            }
+        }
+        receiverSessionId = null;
+        if (session != null) {
+            session.notifySessionEnded(statusCode);
+        }
     }
 }
