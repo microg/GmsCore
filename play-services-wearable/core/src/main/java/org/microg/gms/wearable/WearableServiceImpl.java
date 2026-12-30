@@ -28,6 +28,7 @@ import android.util.Log;
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.wearable.Asset;
 import com.google.android.gms.wearable.ConnectionConfiguration;
+import com.google.android.gms.wearable.WearableStatusCodes;
 import com.google.android.gms.wearable.internal.*;
 
 import java.io.FileNotFoundException;
@@ -217,11 +218,18 @@ public class WearableServiceImpl extends IWearableService.Stub {
     public void getFdForAsset(IWearableCallbacks callbacks, final Asset asset) throws RemoteException {
         Log.d(TAG, "getFdForAsset " + asset);
         postMain(callbacks, () -> {
-            // TODO: Access control
+            String digest = asset == null ? null : asset.getDigest();
+            // An app may only read assets it put itself or that a peer shared with its app key. A denied
+            // digest is reported the same way as a missing one so the response does not reveal which
+            // assets exist.
+            if (!wearable.hasAssetAccess(packageName, digest)) {
+                callbacks.onGetFdForAssetResponse(new GetFdForAssetResponse(WearableStatusCodes.ASSET_UNAVAILABLE, null));
+                return;
+            }
             try {
-                callbacks.onGetFdForAssetResponse(new GetFdForAssetResponse(0, ParcelFileDescriptor.open(wearable.createAssetFile(asset.getDigest()), ParcelFileDescriptor.MODE_READ_ONLY)));
+                callbacks.onGetFdForAssetResponse(new GetFdForAssetResponse(0, ParcelFileDescriptor.open(wearable.createAssetFile(digest), ParcelFileDescriptor.MODE_READ_ONLY)));
             } catch (FileNotFoundException e) {
-                callbacks.onGetFdForAssetResponse(new GetFdForAssetResponse(8, null));
+                callbacks.onGetFdForAssetResponse(new GetFdForAssetResponse(WearableStatusCodes.ASSET_UNAVAILABLE, null));
             }
         });
     }

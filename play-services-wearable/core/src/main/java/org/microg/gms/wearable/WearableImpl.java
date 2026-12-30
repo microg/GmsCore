@@ -70,6 +70,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.regex.Pattern;
 
 import okio.ByteString;
 
@@ -78,6 +79,8 @@ public class WearableImpl {
     private static final String TAG = "GmsWear";
 
     private static final int WEAR_TCP_PORT = 5601;
+
+    private static final Pattern ASSET_DIGEST_PATTERN = Pattern.compile("[A-Za-z0-9_-]{27}");
 
     private final Context context;
     private final NodeDatabaseHelper nodeDatabase;
@@ -174,10 +177,23 @@ public class WearableImpl {
         return null;
     }
 
+    /**
+     * Asset digests are unpadded, URL safe base64 encoded SHA1 hashes (20 bytes, 27 characters).
+     * Anything else is rejected so a digest can never escape the assets directory.
+     */
+    public static boolean isValidAssetDigest(String digest) {
+        return digest != null && ASSET_DIGEST_PATTERN.matcher(digest).matches();
+    }
+
     public File createAssetFile(String digest) {
+        if (!isValidAssetDigest(digest)) throw new IllegalArgumentException("Invalid asset digest");
         File dir = new File(new File(context.getFilesDir(), "assets"), digest.substring(digest.length() - 2));
         dir.mkdirs();
         return new File(dir, digest + ".asset");
+    }
+
+    public boolean hasAssetAccess(String packageName, String digest) {
+        return isValidAssetDigest(digest) && nodeDatabase.hasAssetAccess(digest, packageName, PackageUtils.firstSignatureDigest(context, packageName));
     }
 
     private File createAssetReceiveTempFile(String name) {
@@ -449,15 +465,17 @@ public class WearableImpl {
 
     public DataItemRecord putData(PutDataRequest request, String packageName) {
         DataItemInternal dataItem = new DataItemInternal(fixHost(request.getUri().getHost(), true), request.getUri().getPath());
+        String signatureDigest = PackageUtils.firstSignatureDigest(context, packageName);
         for (Map.Entry<String, Asset> assetEntry : request.getAssets().entrySet()) {
             Asset asset = prepareAsset(packageName, assetEntry.getValue());
             if (asset != null) {
                 nodeDatabase.putAsset(asset, true);
+                nodeDatabase.allowAssetAccess(asset.getDigest(), packageName, signatureDigest);
                 dataItem.addAsset(assetEntry.getKey(), asset);
             }
         }
         dataItem.data = request.getData();
-        DataItemRecord record = putDataItem(packageName, PackageUtils.firstSignatureDigest(context, packageName), getLocalNodeId(), dataItem);
+        DataItemRecord record = putDataItem(packageName, signatureDigest, getLocalNodeId(), dataItem);
         syncRecordToAll(record);
         return record;
     }
