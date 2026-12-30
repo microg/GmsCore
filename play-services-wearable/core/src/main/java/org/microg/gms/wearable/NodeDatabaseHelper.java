@@ -267,6 +267,24 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
         db.insertWithOnConflict("assetsacls", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
     }
 
+    /**
+     * Whether the given app key may read the asset with the given digest. Access is granted either
+     * by an explicit grant (assets received from a peer name the app keys allowed to read them) or
+     * by the app key owning a data item that references the asset (assets put by the app itself).
+     */
+    public synchronized boolean hasAssetAccess(String digest, String packageName, String signatureDigest) {
+        if (digest == null || packageName == null || signatureDigest == null) return false;
+        String[] params = new String[]{packageName, signatureDigest, digest, packageName, signatureDigest, digest};
+        Cursor cursor = getReadableDatabase().rawQuery("SELECT 1 FROM appKeyAcls WHERE packageName=? AND signatureDigest=? AND assets_digest=? " +
+                "UNION SELECT 1 FROM dataItemsAndAssets WHERE packageName=? AND signatureDigest=? AND assets_digest=? LIMIT 1", params);
+        if (cursor == null) return false;
+        try {
+            return cursor.moveToFirst();
+        } finally {
+            cursor.close();
+        }
+    }
+
     public Cursor listMissingAssets() {
         return getReadableDatabase().query("dataItemsAndAssets", GDIBHAP_FIELDS, "assetsPresent = 0 AND assets_digest NOT NULL", null, null, null, "packageName, signatureDigest, host, path");
     }
