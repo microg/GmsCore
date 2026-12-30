@@ -50,7 +50,7 @@ public class DynamiteContext extends ContextWrapper {
 
     @Override
     public Context getApplicationContext() {
-        return appContext;
+        return appContext != null ? appContext : this;
     }
 
     @RequiresApi(24)

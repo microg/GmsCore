@@ -17,33 +17,92 @@
 package com.google.android.gms.cast;
 
 import org.microg.safeparcel.AutoSafeParcelable;
-import org.microg.safeparcel.SafeParceled;
+
+import java.util.Objects;
 
 public class CastDeviceStatus extends AutoSafeParcelable {
+
+    @Field(2)
+    private double volume = Double.NaN;
+    @Field(3)
+    private boolean mute;
+    @Field(4)
+    private int activeInputState = Cast.ACTIVE_INPUT_STATE_UNKNOWN;
+    @Field(5)
+    private ApplicationMetadata applicationMetadata;
+    @Field(6)
+    private int standbyState = Cast.STANDBY_STATE_UNKNOWN;
+    @Field(7)
+    private EqualizerSettings equalizerSettings;
+    @Field(8)
+    private double stepInterval = 0.05;
 
     public CastDeviceStatus() {
     }
 
     public CastDeviceStatus(double volume, boolean mute, int activeInputState, ApplicationMetadata applicationMetadata, int standbyState) {
+        this(volume, mute, activeInputState, applicationMetadata, standbyState, null, 0.05);
+    }
+
+    public CastDeviceStatus(
+            double volume, boolean mute, int activeInputState,
+            ApplicationMetadata applicationMetadata, int standbyState,
+            EqualizerSettings equalizerSettings, double stepInterval) {
         this.volume = volume;
         this.mute = mute;
         this.activeInputState = activeInputState;
         this.applicationMetadata = applicationMetadata;
         this.standbyState = standbyState;
+        this.equalizerSettings = equalizerSettings;
+        this.stepInterval = stepInterval;
     }
 
-    @SafeParceled(1)
-    private int versionCode = 1;
-    @SafeParceled(2)
-    private double volume;
-    @SafeParceled(3)
-    private boolean mute;
-    @SafeParceled(4)
-    private int activeInputState;
-    @SafeParceled(5)
-    private ApplicationMetadata applicationMetadata;
-    @SafeParceled(6)
-    private int standbyState;
+    public double getVolume() {
+        return volume;
+    }
 
-    public static final Creator<CastDeviceStatus> CREATOR = new AutoCreator<CastDeviceStatus>(CastDeviceStatus.class);
+    public boolean isMute() {
+        return mute;
+    }
+
+    public int getActiveInputState() {
+        return activeInputState;
+    }
+
+    public ApplicationMetadata getApplicationMetadata() {
+        return applicationMetadata;
+    }
+
+    public int getStandbyState() {
+        return standbyState;
+    }
+
+    public EqualizerSettings getEqualizerSettings() {
+        return equalizerSettings;
+    }
+
+    public double getStepInterval() {
+        return stepInterval;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (obj == this) return true;
+        if (!(obj instanceof CastDeviceStatus)) return false;
+        CastDeviceStatus other = (CastDeviceStatus) obj;
+        return Double.compare(volume, other.volume) == 0
+                && mute == other.mute
+                && activeInputState == other.activeInputState
+                && Objects.equals(applicationMetadata, other.applicationMetadata)
+                && standbyState == other.standbyState
+                && Objects.equals(equalizerSettings, other.equalizerSettings)
+                && Double.compare(stepInterval, other.stepInterval) == 0;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(volume, mute, activeInputState, applicationMetadata, standbyState, equalizerSettings, stepInterval);
+    }
+
+    public static final Creator<CastDeviceStatus> CREATOR = new AutoCreator<>(CastDeviceStatus.class);
 }

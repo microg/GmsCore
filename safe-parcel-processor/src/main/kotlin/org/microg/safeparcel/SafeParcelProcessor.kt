@@ -335,6 +335,7 @@ class FieldInfo(val clazz: ClassInfo, val fieldElement: VariableElement) {
             "byte[][]" -> "$variableName = $SafeParcelReader.readByteArrayArray(parcel, header)"
             "float[]" -> "$variableName = $SafeParcelReader.readFloatArray(parcel, header)"
             "int[]" -> "$variableName = $SafeParcelReader.readIntArray(parcel, header)"
+            "long[]" -> "$variableName = $SafeParcelReader.readLongArray(parcel, header)"
             "java.util.List<java.lang.String>", "java.util.ArrayList<java.lang.String>" -> when {
                 !useValueParcel -> "$variableName = $SafeParcelReader.readStringList(parcel, header)"
                 else -> "$variableName = $SafeParcelReader.readList(parcel, header, java.lang.String.class.getClassLoader())"

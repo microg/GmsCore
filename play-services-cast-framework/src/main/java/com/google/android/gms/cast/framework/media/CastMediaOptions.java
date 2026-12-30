@@ -1,40 +1,117 @@
 /*
- * Copyright (C) 2013-2017 microG Project Team
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * SPDX-FileCopyrightText: 2022 microG Project Team
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 package com.google.android.gms.cast.framework.media;
 
+import android.os.IBinder;
+import android.os.RemoteException;
+
+import com.google.android.gms.dynamic.ObjectWrapper;
+
+import org.microg.gms.common.PublicApi;
 import org.microg.safeparcel.AutoSafeParcelable;
-import org.microg.safeparcel.SafeParceled;
 
+@PublicApi
 public class CastMediaOptions extends AutoSafeParcelable {
-
-    @Field(1)
-    private int versionCode = 1;
     @Field(2)
-    public String mediaIntentReceiverClassName;
+    private String mediaIntentReceiverClassName = MediaIntentReceiver.class.getName();
     @Field(3)
-    public String expandedControllerActivityClassName;
+    private String expandedControllerActivityClassName;
     @Field(4)
-    public IImagePicker imagePicker;
+    private IBinder imagePickerBinder;
     @Field(5)
-    public NotificationOptions notificationOptions;
+    private NotificationOptions notificationOptions = new NotificationOptions.Builder().build();
     @Field(6)
-    public boolean bool6;
+    private boolean disableRemoteControlNotification;
     @Field(7)
-    public boolean bool7;
+    private boolean mediaSessionEnabled = true;
 
-    public static Creator<CastMediaOptions> CREATOR = new AutoCreator<CastMediaOptions>(CastMediaOptions.class);
+    public CastMediaOptions() {
+    }
+
+    public String getMediaIntentReceiverClassName() {
+        return mediaIntentReceiverClassName;
+    }
+
+    public String getExpandedControllerActivityClassName() {
+        return expandedControllerActivityClassName;
+    }
+
+    public ImagePicker getImagePicker() {
+        if (imagePickerBinder == null) {
+            return null;
+        }
+        IImagePicker picker = IImagePicker.Stub.asInterface(imagePickerBinder);
+        if (picker == null) {
+            return null;
+        }
+        try {
+            Object unwrapped = ObjectWrapper.unwrap(picker.getWrappedClientObject());
+            if (unwrapped instanceof ImagePicker) {
+                return (ImagePicker) unwrapped;
+            }
+        } catch (RemoteException ignored) {
+        }
+        return null;
+    }
+
+    public NotificationOptions getNotificationOptions() {
+        return notificationOptions;
+    }
+
+    public boolean getMediaSessionEnabled() {
+        return mediaSessionEnabled;
+    }
+
+    public boolean isRemoteControlNotificationDisabled() {
+        return disableRemoteControlNotification;
+    }
+
+    public static final class Builder {
+        private String mediaIntentReceiverClassName = MediaIntentReceiver.class.getName();
+        private String expandedControllerActivityClassName;
+        private ImagePicker imagePicker;
+        private NotificationOptions notificationOptions = new NotificationOptions.Builder().build();
+        private boolean mediaSessionEnabled = true;
+
+        public Builder setMediaIntentReceiverClassName(String className) {
+            this.mediaIntentReceiverClassName = className;
+            return this;
+        }
+
+        public Builder setExpandedControllerActivityClassName(String className) {
+            this.expandedControllerActivityClassName = className;
+            return this;
+        }
+
+        public Builder setImagePicker(ImagePicker imagePicker) {
+            this.imagePicker = imagePicker;
+            return this;
+        }
+
+        public Builder setNotificationOptions(NotificationOptions notificationOptions) {
+            this.notificationOptions = notificationOptions;
+            return this;
+        }
+
+        public Builder setMediaSessionEnabled(boolean mediaSessionEnabled) {
+            this.mediaSessionEnabled = mediaSessionEnabled;
+            return this;
+        }
+
+        public CastMediaOptions build() {
+            CastMediaOptions options = new CastMediaOptions();
+            options.mediaIntentReceiverClassName = this.mediaIntentReceiverClassName;
+            options.expandedControllerActivityClassName = this.expandedControllerActivityClassName;
+            options.imagePickerBinder = this.imagePicker != null ? this.imagePicker.getImpl().asBinder() : null;
+            options.notificationOptions = this.notificationOptions;
+            options.disableRemoteControlNotification = (this.notificationOptions == null);
+            options.mediaSessionEnabled = this.mediaSessionEnabled;
+            return options;
+        }
+    }
+
+    public static final Creator<CastMediaOptions> CREATOR = new AutoCreator<>(CastMediaOptions.class);
 }

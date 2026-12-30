@@ -305,6 +305,16 @@ public final class SafeParcelReader {
         return arr;
     }
 
+    public static long[] readLongArray(Parcel parcel, int header) {
+        int size = readSize(parcel, header);
+        if (size == 0)
+            return null;
+        int start = parcel.dataPosition();
+        long[] arr = parcel.createLongArray();
+        parcel.setDataPosition(start + size);
+        return arr;
+    }
+
     public static Bundle readBundle(Parcel parcel, int header, ClassLoader classLoader) {
         int size = readSize(parcel, header);
         if (size == 0)

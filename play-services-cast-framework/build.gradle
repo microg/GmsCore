@@ -23,6 +23,16 @@ android {
         targetSdkVersion androidTargetSdk
     }
 
+    aidlPackagedList "com/google/android/gms/cast/framework/CastOptions.aidl",
+            "com/google/android/gms/cast/framework/media/CastMediaOptions.aidl",
+            "com/google/android/gms/cast/framework/media/NotificationOptions.aidl",
+            "com/google/android/gms/cast/framework/media/ImageHints.aidl",
+            "com/google/android/gms/cast/framework/media/NotificationAction.aidl"
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
@@ -34,7 +44,6 @@ apply from: '../gradle/publish-android.gradle'
 description = 'microG implementation of play-services-cast-framework'
 
 dependencies {
-    // Dependencies from play-services-cast-framework:21.2.0
     api 'androidx.appcompat:appcompat:1.0.0'
     api 'androidx.collection:collection:1.0.0'
     api 'androidx.concurrent:concurrent-futures:1.1.0'
@@ -43,12 +52,12 @@ dependencies {
     api 'androidx.media:media:1.6.0'
     api 'androidx.mediarouter:mediarouter:1.3.0'
     api 'androidx.recyclerview:recyclerview:1.0.0'
-    // com.google.android.datatransport:transport-api:3.0.0
-    // com.google.android.datatransport:transport-backend-cct:3.1.3
-    // com.google.android.datatransport:transport-runtime:3.1.3
     api project(':play-services-base')
     api project(':play-services-basement')
     api project(':play-services-cast')
     api project(':play-services-tasks')
     api 'com.google.guava:listenablefuture:1.0'
+
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.json:json:20230227"
 }

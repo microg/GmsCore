@@ -185,6 +185,18 @@ public final class SafeParcelWriter {
         }
     }
 
+    public static void write(Parcel parcel, int fieldId, long[] val, boolean mayNull) {
+        if (val == null) {
+            if (mayNull) {
+                writeHeader(parcel, fieldId, 0);
+            }
+        } else {
+            int start = writeObjectHeader(parcel, fieldId);
+            parcel.writeLongArray(val);
+            finishObjectHeader(parcel, start);
+        }
+    }
+
     public static void write(Parcel parcel, int fieldId, String[] val, boolean mayNull) {
         if (val == null) {
             if (mayNull) {

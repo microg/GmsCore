@@ -179,7 +179,7 @@ public enum GmsService {
     MOBILE_DATA_PLAN(158),
     SMARTDEVICE_WIFI_HELPER(159),
     MOBSTORE_FILE(160, "com.google.android.mobstore.service.START"),
-    CAST_API(161),
+    CAST_API(161, "com.google.android.gms.cast.service.BIND_CAST_DEVICE_CONTROLLER_SERVICE"),
     CURATOR(162),
     USER_LOCATION(163, "com.google.android.gms.userlocation.service.START"),
     MOBILE_DATA_HUB_LISTENER(164),

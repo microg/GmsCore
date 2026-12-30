@@ -16,312 +16,337 @@
 
 package org.microg.gms.cast;
 
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collections;
-
 import android.content.Context;
-import android.net.Uri;
 import android.os.Bundle;
-import android.os.Parcel;
+import android.os.Parcelable;
 import android.os.RemoteException;
-import android.util.Base64;
 import android.util.Log;
 
 import com.google.android.gms.cast.ApplicationMetadata;
 import com.google.android.gms.cast.ApplicationStatus;
 import com.google.android.gms.cast.CastDevice;
 import com.google.android.gms.cast.CastDeviceStatus;
+import com.google.android.gms.cast.CastStatusCodes;
 import com.google.android.gms.cast.JoinOptions;
 import com.google.android.gms.cast.LaunchOptions;
 import com.google.android.gms.cast.internal.ICastDeviceController;
 import com.google.android.gms.cast.internal.ICastDeviceControllerListener;
-import com.google.android.gms.common.api.CommonStatusCodes;
-import com.google.android.gms.common.api.Status;
-import com.google.android.gms.common.images.WebImage;
 import com.google.android.gms.common.internal.BinderWrapper;
-import com.google.android.gms.common.internal.GetServiceRequest;
 
-import su.litvak.chromecast.api.v2.Application;
-import su.litvak.chromecast.api.v2.ChromeCast;
-import su.litvak.chromecast.api.v2.Namespace;
-import su.litvak.chromecast.api.v2.ChromeCastConnectionEventListener;
-import su.litvak.chromecast.api.v2.ChromeCastSpontaneousEventListener;
-import su.litvak.chromecast.api.v2.ChromeCastRawMessageListener;
-import su.litvak.chromecast.api.v2.ChromeCastConnectionEvent;
-import su.litvak.chromecast.api.v2.ChromeCastSpontaneousEvent;
-import su.litvak.chromecast.api.v2.ChromeCastRawMessage;
-import su.litvak.chromecast.api.v2.AppEvent;
-
-public class CastDeviceControllerImpl extends ICastDeviceController.Stub implements
-    ChromeCastConnectionEventListener,
-    ChromeCastSpontaneousEventListener,
-    ChromeCastRawMessageListener,
-    ICastDeviceControllerListener
-{
+public class CastDeviceControllerImpl extends ICastDeviceController.Stub implements CastReceiverBackend.Callback {
     private static final String TAG = "GmsCastDeviceController";
 
-    private Context context;
-    private String packageName;
-    private CastDevice castDevice;
-    boolean notificationEnabled;
-    long castFlags;
-    ICastDeviceControllerListener listener;
+    private final Context context;
+    private final String packageName;
+    private final CastDevice castDevice;
+    private final boolean notificationEnabled;
+    private final long castFlags;
+    private final boolean connectionlessClient;
+    private final CastReceiverBackend backend;
 
-    ChromeCast chromecast;
-
-    String sessionId = null;
+    private volatile ICastDeviceControllerListener listener;
+    private volatile boolean connectRequested;
 
     public CastDeviceControllerImpl(Context context, String packageName, Bundle extras) {
+        this(context, packageName, extras, null);
+    }
+
+    public CastDeviceControllerImpl(
+            Context context,
+            String packageName,
+            Bundle extras,
+            CastReceiverBackend customBackend) {
         this.context = context;
-        this.packageName = packageName;
+        this.packageName = packageName != null ? packageName : (context != null ? context.getPackageName() : "com.google.android.gms");
 
-        extras.setClassLoader(BinderWrapper.class.getClassLoader());
-        this.castDevice = CastDevice.getFromBundle(extras);
-        this.notificationEnabled = extras.getBoolean("com.google.android.gms.cast.EXTRA_CAST_FRAMEWORK_NOTIFICATION_ENABLED");
-        this.castFlags = extras.getLong("com.google.android.gms.cast.EXTRA_CAST_FLAGS");
-        BinderWrapper listenerWrapper = (BinderWrapper)extras.get("listener");
-        if (listenerWrapper != null) {
-            this.listener = ICastDeviceControllerListener.Stub.asInterface(listenerWrapper.binder);
+        Bundle safeExtras = extras != null ? new Bundle(extras) : new Bundle();
+        safeExtras.setClassLoader(CastDeviceControllerImpl.class.getClassLoader());
+
+        this.castDevice = CastDevice.getFromBundle(safeExtras);
+        this.notificationEnabled = safeExtras.getBoolean("com.google.android.gms.cast.EXTRA_CAST_FRAMEWORK_NOTIFICATION_ENABLED", false);
+        this.castFlags = safeExtras.getLong("com.google.android.gms.cast.EXTRA_CAST_FLAGS", 0L);
+        this.connectionlessClient = safeExtras.containsKey("connectionless_client_record_id");
+
+        Parcelable rawListener = safeExtras.getParcelable("listener");
+        if (rawListener instanceof BinderWrapper) {
+            BinderWrapper wrapper = (BinderWrapper) rawListener;
+            if (wrapper.binder != null) {
+                this.listener = ICastDeviceControllerListener.Stub.asInterface(wrapper.binder);
+            }
         }
 
-        this.chromecast = new ChromeCast(this.castDevice.getAddress());
-        this.chromecast.registerListener(this);
-        this.chromecast.registerRawMessageListener(this);
-        this.chromecast.registerConnectionListener(this);
-    }
+        if (customBackend != null) {
+            this.backend = customBackend;
+        } else {
+            this.backend = createBackendForDevice(this.castDevice, this.packageName);
+        }
 
-    @Override
-    public void connectionEventReceived(ChromeCastConnectionEvent event) {
-        if (!event.isConnected()) {
-            this.onDisconnected(CommonStatusCodes.SUCCESS);
+        // Classic Cast.API clients pass listener in GetServiceRequest extras and expect immediate connection;
+        // connectionless Cast.API_CXLESS clients call registerListener() followed by connect().
+        if (!this.connectionlessClient && this.listener != null && this.backend != null) {
+            this.connectRequested = true;
+            this.backend.connect();
         }
     }
 
-    protected ApplicationMetadata createMetadataFromApplication(Application app) {
-        if (app == null) {
+    private CastReceiverBackend createBackendForDevice(CastDevice device, String senderPkg) {
+        if (device == null) {
             return null;
         }
-        ApplicationMetadata metadata = new ApplicationMetadata();
-        metadata.applicationId = app.id;
-        metadata.name = app.name;
-        Log.d(TAG, "unimplemented: ApplicationMetadata.images");
-        Log.d(TAG, "unimplemented: ApplicationMetadata.senderAppLaunchUri");
-        metadata.images = new ArrayList<WebImage>();
-        metadata.namespaces = new ArrayList<String>();
-        for(Namespace namespace : app.namespaces) {
-            metadata.namespaces.add(namespace.name);
+        CastDeviceRegistry.DiscoveredDevice discovered = CastDeviceRegistry.getInstance().resolveForCastDevice(device);
+        if (discovered != null && discovered.protocol != CastDeviceRegistry.Protocol.CAST_V2) {
+            return new RokuDialReceiverBackend(discovered, senderPkg, this);
         }
-        metadata.senderAppIdentifier = this.context.getPackageName();
-        return metadata;
+        String id = device.getDeviceId();
+        if (id != null && id.startsWith("roku-")) {
+            int port = device.getServicePort() > 0 ? device.getServicePort() : 8060;
+            String baseUrl = "http://" + device.getAddress() + ":" + port;
+            CastDeviceRegistry.DiscoveredDevice synthetic = new CastDeviceRegistry.DiscoveredDevice(
+                    id, CastDeviceRegistry.Protocol.ROKU_ECP, device, baseUrl, null, baseUrl + "/query/device-info");
+            return new RokuDialReceiverBackend(synthetic, senderPkg, this);
+        }
+        if (id != null && id.startsWith("dial-")) {
+            int port = device.getServicePort() > 0 ? device.getServicePort() : 8008;
+            String appUrl = "http://" + device.getAddress() + ":" + port + "/ws/apps";
+            CastDeviceRegistry.DiscoveredDevice synthetic = new CastDeviceRegistry.DiscoveredDevice(
+                    id, CastDeviceRegistry.Protocol.DIAL, device, null, appUrl, null);
+            return new RokuDialReceiverBackend(synthetic, senderPkg, this);
+        }
+        return new CastV2ReceiverBackend(device, senderPkg, this);
     }
 
     @Override
-    public void spontaneousEventReceived(ChromeCastSpontaneousEvent event) {
-        switch (event.getType()) {
-            case MEDIA_STATUS:
-                break;
-            case STATUS:
-                su.litvak.chromecast.api.v2.Status status = (su.litvak.chromecast.api.v2.Status)event.getData();
-                Application app = status.getRunningApp();
-                ApplicationMetadata metadata = this.createMetadataFromApplication(app);
-                if (app != null) {
-                    this.onApplicationStatusChanged(new ApplicationStatus(app.statusText));
-                }
-                int activeInputState = status.activeInput ? 1 : 0;
-                int standbyState = status.standBy ? 1 : 0;
-                this.onDeviceStatusChanged(new CastDeviceStatus(status.volume.level, status.volume.muted, activeInputState, metadata, standbyState));
-                break;
-            case APPEVENT:
-                break;
-            case CLOSE:
-                this.onApplicationDisconnected(CommonStatusCodes.SUCCESS);
-                break;
-            default:
-                break;
+    public void connect() {
+        connectRequested = true;
+        if (backend == null) {
+            onConnected(CastStatusCodes.INTERNAL_ERROR);
+            return;
         }
-    }
-
-    @Override
-    public void rawMessageReceived(ChromeCastRawMessage message, Long requestId) {
-        switch (message.getPayloadType()) {
-            case STRING:
-                String response = message.getPayloadUtf8();
-                if (requestId == null) {
-                    this.onTextMessageReceived(message.getNamespace(), response);
-                } else {
-                    this.onSendMessageSuccess(response, requestId);
-                    this.onTextMessageReceived(message.getNamespace(), response);
-                }
-                break;
-            case BINARY:
-                byte[] payload = message.getPayloadBinary();
-                this.onBinaryMessageReceived(message.getNamespace(), payload);
-                break;
-        }
+        backend.connect();
     }
 
     @Override
     public void disconnect() {
-        try {
-            this.chromecast.disconnect();
-        } catch (IOException e) {
-            Log.e(TAG, "Error disconnecting chromecast: " + e.getMessage());
-            return;
+        connectRequested = false;
+        if (backend != null) {
+            backend.disconnect();
         }
     }
 
     @Override
-    public void sendMessage(String namespace, String message, long requestId) {
-        try {
-            this.chromecast.sendRawRequest(namespace, message, requestId);
-        } catch (IOException e) {
-            Log.w(TAG, "Error sending cast message: " + e.getMessage());
-            this.onSendMessageFailure("", requestId, CommonStatusCodes.NETWORK_ERROR);
-            return;
+    public void registerListener(ICastDeviceControllerListener newListener) {
+        this.listener = newListener;
+    }
+
+    @Override
+    public void unregisterListener() {
+        this.listener = null;
+    }
+
+    @Override
+    public void leaveApplication() {
+        if (backend != null) {
+            backend.leaveApplication();
         }
     }
 
     @Override
     public void stopApplication(String sessionId) {
-        try {
-            this.chromecast.stopSession(sessionId);
-        } catch (IOException e) {
-            Log.w(TAG, "Error sending cast message: " + e.getMessage());
+        if (backend != null) {
+            backend.stopApplication(sessionId);
+        }
+    }
+
+    @Override
+    public void requestStatus() {
+        if (backend != null) {
+            backend.requestStatus();
+        }
+    }
+
+    @Override
+    public void setVolume(double volume, double expectedVolume, boolean expectedMute) {
+        if (backend != null) {
+            backend.setVolume(volume);
+        }
+    }
+
+    @Override
+    public void setMute(boolean mute, double expectedVolume, boolean expectedMute) {
+        if (backend != null) {
+            backend.setMute(mute);
+        }
+    }
+
+    @Override
+    public void sendMessage(String namespace, String message, long requestId) {
+        if (backend == null) {
+            onSendMessageFailure(namespace, requestId, CastStatusCodes.NOT_ALLOWED);
             return;
         }
-        this.sessionId = null;
+        backend.sendMessage(namespace, message, requestId);
     }
 
     @Override
     public void registerNamespace(String namespace) {
-        Log.d(TAG, "unimplemented Method: registerNamespace");
+        if (backend != null) {
+            backend.registerNamespace(namespace);
+        }
     }
 
     @Override
     public void unregisterNamespace(String namespace) {
-        Log.d(TAG, "unimplemented Method: unregisterNamespace");
+        if (backend != null) {
+            backend.unregisterNamespace(namespace);
+        }
     }
 
     @Override
     public void launchApplication(String applicationId, LaunchOptions launchOptions) {
-        Application app = null;
-        try {
-            app = this.chromecast.launchApp(applicationId);
-        } catch (IOException e) {
-            Log.w(TAG, "Error launching cast application: " + e.getMessage());
-            this.onApplicationConnectionFailure(CommonStatusCodes.NETWORK_ERROR);
+        if (backend == null) {
+            onApplicationConnectionFailure(CastStatusCodes.INTERNAL_ERROR);
             return;
         }
-        this.sessionId = app.sessionId;
-
-        ApplicationMetadata metadata = this.createMetadataFromApplication(app);
-        this.onApplicationConnectionSuccess(metadata, app.statusText, app.sessionId, true);
+        backend.launchApplication(applicationId, launchOptions != null ? launchOptions : new LaunchOptions());
     }
 
     @Override
     public void joinApplication(String applicationId, String sessionId, JoinOptions joinOptions) {
-        Log.d(TAG, "unimplemented Method: joinApplication");
-        this.launchApplication(applicationId, new LaunchOptions());
+        if (backend == null) {
+            onApplicationConnectionFailure(CastStatusCodes.INTERNAL_ERROR);
+            return;
+        }
+        backend.joinApplication(applicationId, sessionId, joinOptions != null ? joinOptions : new JoinOptions());
     }
 
-    public void onDisconnected(int reason) {
-        if (this.listener != null) {
+    @Override
+    public void onConnected(int statusCode) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
             try {
-                this.listener.onDisconnected(reason);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onDisconnected: " + ex.getMessage());
+                target.onConnectedWithResult(statusCode);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onConnectedWithResult", e);
             }
         }
     }
 
-    public void onApplicationConnectionSuccess(ApplicationMetadata applicationMetadata, String applicationStatus, String sessionId, boolean wasLaunched) {
-        if (this.listener != null) {
+    @Override
+    public void onDisconnected(int statusCode) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
             try {
-                this.listener.onApplicationConnectionSuccess(applicationMetadata, applicationStatus, sessionId, wasLaunched);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onApplicationConnectionSuccess: " + ex.getMessage());
+                target.onDisconnected(statusCode);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onDisconnected", e);
             }
         }
     }
 
+    @Override
+    public void onApplicationConnectionSuccess(ApplicationMetadata metadata, String applicationStatus, String sessionId, boolean wasLaunched) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
+            try {
+                target.onApplicationConnectionSuccess(metadata, applicationStatus, sessionId, wasLaunched);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onApplicationConnectionSuccess", e);
+            }
+        }
+    }
+
+    @Override
     public void onApplicationConnectionFailure(int statusCode) {
-        if (this.listener != null) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
             try {
-                this.listener.onApplicationConnectionFailure(statusCode);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onApplicationConnectionFailure: " + ex.getMessage());
+                target.onApplicationConnectionFailure(statusCode);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onApplicationConnectionFailure", e);
             }
         }
     }
 
+    @Override
+    public void onApplicationDisconnected(int statusCode) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
+            try {
+                target.onApplicationDisconnected(statusCode);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onApplicationDisconnected", e);
+            }
+        }
+    }
+
+    @Override
+    public void onApplicationStatusChanged(ApplicationStatus status) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
+            try {
+                target.onApplicationStatusChanged(status);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onApplicationStatusChanged", e);
+            }
+        }
+    }
+
+    @Override
+    public void onDeviceStatusChanged(CastDeviceStatus status) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
+            try {
+                target.onDeviceStatusChanged(status);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onDeviceStatusChanged", e);
+            }
+        }
+    }
+
+    @Override
     public void onTextMessageReceived(String namespace, String message) {
-        if (this.listener != null) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
             try {
-                this.listener.onTextMessageReceived(namespace, message);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onTextMessageReceived: " + ex.getMessage());
+                target.onTextMessageReceived(namespace, message);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onTextMessageReceived", e);
             }
         }
     }
 
-    public void onBinaryMessageReceived(String namespace, byte[] data) {
-        if (this.listener != null) {
+    @Override
+    public void onBinaryMessageReceived(String namespace, byte[] payload) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
             try {
-                this.listener.onBinaryMessageReceived(namespace, data);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onBinaryMessageReceived: " + ex.getMessage());
+                target.onBinaryMessageReceived(namespace, payload);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onBinaryMessageReceived", e);
             }
         }
     }
 
-    public void onApplicationDisconnected(int paramInt) {
-        Log.d(TAG, "unimplemented Method: onApplicationDisconnected");
-        if (this.listener != null) {
+    @Override
+    public void onSendMessageSuccess(String namespace, long requestId) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
             try {
-                this.listener.onApplicationDisconnected(paramInt);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onApplicationDisconnected: " + ex.getMessage());
+                target.onSendMessageSuccess(namespace, requestId);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onSendMessageSuccess", e);
             }
         }
     }
 
-    public void onSendMessageFailure(String response, long requestId, int statusCode) {
-        if (this.listener != null) {
+    @Override
+    public void onSendMessageFailure(String namespace, long requestId, int statusCode) {
+        ICastDeviceControllerListener target = this.listener;
+        if (target != null) {
             try {
-                this.listener.onSendMessageFailure(response, requestId, statusCode);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onSendMessageFailure: " + ex.getMessage());
-            }
-        }
-    }
-
-    public void onSendMessageSuccess(String response, long requestId) {
-        if (this.listener != null) {
-            try {
-                this.listener.onSendMessageSuccess(response, requestId);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onSendMessageSuccess: " + ex.getMessage());
-            }
-        }
-    }
-
-    public void onApplicationStatusChanged(ApplicationStatus applicationStatus) {
-        if (this.listener != null) {
-            try {
-                this.listener.onApplicationStatusChanged(applicationStatus);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onApplicationStatusChanged: " + ex.getMessage());
-            }
-        }
-    }
-
-    public void onDeviceStatusChanged(CastDeviceStatus deviceStatus) {
-        if (this.listener != null) {
-            try {
-                this.listener.onDeviceStatusChanged(deviceStatus);
-            } catch (RemoteException ex) {
-                Log.e(TAG, "Error calling onDeviceStatusChanged: " + ex.getMessage());
+                target.onSendMessageFailure(namespace, requestId, statusCode);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Error delivering onSendMessageFailure", e);
             }
         }
     }

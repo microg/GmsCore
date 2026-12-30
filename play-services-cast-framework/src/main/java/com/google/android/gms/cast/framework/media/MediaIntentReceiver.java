@@ -12,187 +12,138 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.view.KeyEvent;
+
+import com.google.android.gms.cast.MediaSeekOptions;
 import com.google.android.gms.cast.framework.CastContext;
 import com.google.android.gms.cast.framework.CastSession;
 import com.google.android.gms.cast.framework.Session;
 import com.google.android.gms.cast.framework.SessionManager;
 
+import org.microg.gms.common.PublicApi;
+
+@PublicApi
 public class MediaIntentReceiver extends BroadcastReceiver {
-    /**
-     * The action for ending the current session and disconnecting from the receiver app.
-     */
     public static final String ACTION_DISCONNECT = "com.google.android.gms.cast.framework.action.DISCONNECT";
-    /**
-     * The action for forwarding the current item. When building an Intent with this action, use {@link #EXTRA_SKIP_STEP_MS} to set the
-     * time to forward in milliseconds.
-     */
     public static final String ACTION_FORWARD = "com.google.android.gms.cast.framework.action.FORWARD";
-    /**
-     * The action for rewinding the current item. When building an Intent with this action, use {@link #EXTRA_SKIP_STEP_MS} to set the
-     * time to rewind in milliseconds.
-     */
     public static final String ACTION_REWIND = "com.google.android.gms.cast.framework.action.REWIND";
-    /**
-     * The action for skipping to the next item in the queue.
-     */
     public static final String ACTION_SKIP_NEXT = "com.google.android.gms.cast.framework.action.SKIP_NEXT";
-    /**
-     * The action for skipping to the previous item in the queue.
-     */
     public static final String ACTION_SKIP_PREV = "com.google.android.gms.cast.framework.action.SKIP_PREV";
-    /**
-     * The action for ending the current session and stopping the receiver app.
-     */
     public static final String ACTION_STOP_CASTING = "com.google.android.gms.cast.framework.action.STOP_CASTING";
-    /**
-     * The action for toggling remote media playback.
-     */
     public static final String ACTION_TOGGLE_PLAYBACK = "com.google.android.gms.cast.framework.action.TOGGLE_PLAYBACK";
-    /**
-     * The extra key for specifying how much the currently playing item should be forwarded or rewinded to handle
-     * {@link #ACTION_FORWARD} and {@link #ACTION_REWIND}.
-     */
     public static final String EXTRA_SKIP_STEP_MS = "googlecast-extra_skip_step_ms";
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        SessionManager sessionManager = CastContext.getSharedInstance(context).getSessionManager();
+        if (intent == null || intent.getAction() == null) return;
+        SessionManager sessionManager;
+        try {
+            sessionManager = CastContext.getSharedInstance(context).getSessionManager();
+        } catch (Exception e) {
+            return;
+        }
         Session currentSession = sessionManager.getCurrentSession();
-        if (intent.getAction() != null && currentSession != null) {
-            switch (intent.getAction()) {
-                case ACTION_TOGGLE_PLAYBACK:
-                    onReceiveActionTogglePlayback(currentSession);
-                    break;
-                case ACTION_SKIP_NEXT:
-                    onReceiveActionSkipNext(currentSession);
-                    break;
-                case ACTION_SKIP_PREV:
-                    onReceiveActionSkipPrev(currentSession);
-                    break;
-                case ACTION_FORWARD:
-                    onReceiveActionForward(currentSession, intent.getLongExtra(EXTRA_SKIP_STEP_MS, 0));
-                    break;
-                case ACTION_REWIND:
-                    onReceiveActionRewind(currentSession, intent.getLongExtra(EXTRA_SKIP_STEP_MS, 0));
-                    break;
-                case ACTION_STOP_CASTING:
-                    sessionManager.endCurrentSession(true);
-                    break;
-                case ACTION_DISCONNECT:
-                    sessionManager.endCurrentSession(false);
-                    break;
-                case Intent.ACTION_MEDIA_BUTTON:
-                    onReceiveActionMediaButton(currentSession, intent);
-                    break;
-                default:
-                    onReceiveOtherAction(context, intent.getAction(), intent);
-                    break;
-            }
+        if (currentSession == null) return;
+
+        switch (intent.getAction()) {
+            case ACTION_TOGGLE_PLAYBACK:
+                onReceiveActionTogglePlayback(currentSession);
+                break;
+            case ACTION_SKIP_NEXT:
+                onReceiveActionSkipNext(currentSession);
+                break;
+            case ACTION_SKIP_PREV:
+                onReceiveActionSkipPrev(currentSession);
+                break;
+            case ACTION_FORWARD:
+                onReceiveActionForward(currentSession, intent.getLongExtra(EXTRA_SKIP_STEP_MS, 0));
+                break;
+            case ACTION_REWIND:
+                onReceiveActionRewind(currentSession, intent.getLongExtra(EXTRA_SKIP_STEP_MS, 0));
+                break;
+            case ACTION_STOP_CASTING:
+                sessionManager.endCurrentSession(true);
+                break;
+            case ACTION_DISCONNECT:
+                sessionManager.endCurrentSession(false);
+                break;
+            case Intent.ACTION_MEDIA_BUTTON:
+                onReceiveActionMediaButton(currentSession, intent);
+                break;
+            default:
+                onReceiveOtherAction(context, intent.getAction(), intent);
+                break;
         }
     }
 
-    /**
-     * Called when {@link #ACTION_FORWARD} is received. The default implementation forwards the current playing item by
-     * {@code forwardStepMs} if {@code currentSession} is a {@link CastSession}. Subclasses can override this method to change the behavior
-     * or handle other type of {@link Session}. Subclasses should call through to super to let the SDK handle the action if
-     * {@code currentSession} is a {@link CastSession}
-     *
-     * @param currentSession The current {@link Session}.
-     * @param forwardStepMs  Time to forward in milliseconds.
-     */
     protected void onReceiveActionForward(Session currentSession, long forwardStepMs) {
         if (!(currentSession instanceof CastSession)) return;
-        // TODO Seek forwardStepMs
+        RemoteMediaClient client = getRemoteMediaClient((CastSession) currentSession);
+        if (client == null || client.isPlayingAd()) return;
+        long targetPos = Math.max(0L, client.getApproximateStreamPosition() + forwardStepMs);
+        client.seek(new MediaSeekOptions.Builder().setPosition(targetPos).build());
     }
 
-    /**
-     * Called when {@link Intent#ACTION_MEDIA_BUTTON} is received. The default implementation toggles playback state if
-     * {@code currentSession} is a {@link CastSession}. Subclasses can override this method to change the behavior or handle other type
-     * of {@link Session}. Subclasses should call through to super to let the SDK handle the action if {@code currentSession} is a
-     * {@link CastSession}
-     *
-     * @param currentSession The current {@link Session}.
-     * @param intent         The Intent of this action.
-     */
     protected void onReceiveActionMediaButton(Session currentSession, Intent intent) {
-        if (!(currentSession instanceof CastSession)) return;
+        if (!(currentSession instanceof CastSession) || intent == null) return;
         if (intent.hasExtra(Intent.EXTRA_KEY_EVENT)) {
             KeyEvent keyEvent = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
-            if (keyEvent.getAction() == KeyEvent.ACTION_DOWN && keyEvent.getKeyCode() == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-                // TODO Toggle Playback
+            if (keyEvent != null && keyEvent.getAction() == KeyEvent.ACTION_DOWN) {
+                int code = keyEvent.getKeyCode();
+                if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                        || code == KeyEvent.KEYCODE_MEDIA_PLAY
+                        || code == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+                    togglePlayback((CastSession) currentSession);
+                }
             }
         }
     }
 
-    /**
-     * Called when {@link #ACTION_REWIND} is received. The default implementation forwards the current playing item by
-     * {@code rewindStepMs} if {@code currentSession} is a {@link CastSession}. Subclasses can override this method to change the behavior or
-     * handle other type of {@link Session}. Subclasses should call through to super to let the SDK handle the action if
-     * {@code currentSession} is a {@link CastSession}
-     *
-     * @param currentSession The current {@link Session}.
-     * @param rewindStepMs   Time to rewind in milliseconds.
-     */
     protected void onReceiveActionRewind(Session currentSession, long rewindStepMs) {
         if (!(currentSession instanceof CastSession)) return;
-        // TODO Seek -rewindStepMs
+        RemoteMediaClient client = getRemoteMediaClient((CastSession) currentSession);
+        if (client == null || client.isPlayingAd()) return;
+        long targetPos = Math.max(0L, client.getApproximateStreamPosition() - rewindStepMs);
+        client.seek(new MediaSeekOptions.Builder().setPosition(targetPos).build());
     }
 
-    /**
-     * Called when {@link #ACTION_SKIP_NEXT} is received. The default implementation plays the next item in the queue if
-     * {@code currentSession} is a {@link CastSession} and there is a next item. Subclasses can override this method to change the
-     * behavior or handle other type of {@link Session}. Subclasses should call through to super to let the SDK handle the action if
-     * {@code currentSession} is a {@link CastSession}
-     *
-     * @param currentSession The current {@link Session}.
-     */
     protected void onReceiveActionSkipNext(Session currentSession) {
         if (!(currentSession instanceof CastSession)) return;
-        // TODO Queue next
+        RemoteMediaClient client = getRemoteMediaClient((CastSession) currentSession);
+        if (client != null && !client.isPlayingAd()) {
+            client.queueNext(null);
+        }
     }
 
-    /**
-     * Called when {@link #ACTION_SKIP_PREV} is received. The default implementation plays the previous item in the queue if
-     * {@code currentSession} is a {@link CastSession} and there is a previous item. Subclasses can override this method to change the
-     * behavior or handle other type of {@link Session}. Subclasses should call through to super to let the SDK handle the action if
-     * {@code currentSession} is a {@link CastSession}
-     *
-     * @param currentSession The current {@link Session}.
-     */
     protected void onReceiveActionSkipPrev(Session currentSession) {
         if (!(currentSession instanceof CastSession)) return;
-        // TODO Queue prev
+        RemoteMediaClient client = getRemoteMediaClient((CastSession) currentSession);
+        if (client != null && !client.isPlayingAd()) {
+            client.queuePrev(null);
+        }
     }
 
-    /**
-     * Called when {@link #ACTION_TOGGLE_PLAYBACK} is received. The default implementation toggles playback state if
-     * {@code currentSession} is a {@link CastSession}. Subclasses can override this method to change the
-     * behavior or handle other type of {@link Session}. Subclasses should call through to super to let the SDK handle the action if
-     * {@code currentSession} is a {@link CastSession}
-     *
-     * @param currentSession The current {@link Session}.
-     */
     protected void onReceiveActionTogglePlayback(Session currentSession) {
         if (!(currentSession instanceof CastSession)) return;
-        // TODO Toggle Playback
+        togglePlayback((CastSession) currentSession);
     }
 
-    /**
-     * @deprecated Override {@link #onReceiveOtherAction(Context, String, Intent)} instead.
-     */
     @Deprecated
     protected void onReceiveOtherAction(String action, Intent intent) {
         onReceiveOtherAction(null, action, intent);
     }
 
-    /**
-     * Called when other type of actions are received. The default implementation does nothing.
-     *
-     * @param context The Context in which the receiver is running.
-     * @param action  The action.
-     * @param intent  The Intent of this action.
-     */
     protected void onReceiveOtherAction(Context context, String action, Intent intent) {
+    }
 
+    private static void togglePlayback(CastSession castSession) {
+        RemoteMediaClient client = getRemoteMediaClient(castSession);
+        if (client != null) {
+            client.togglePlayback();
+        }
+    }
+
+    private static RemoteMediaClient getRemoteMediaClient(CastSession castSession) {
+        if (castSession == null || !castSession.isConnected()) return null;
+        return castSession.getRemoteMediaClient();
     }
 }

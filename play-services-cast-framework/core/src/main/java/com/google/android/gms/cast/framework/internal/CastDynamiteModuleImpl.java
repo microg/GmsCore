@@ -16,9 +16,9 @@
 
 package com.google.android.gms.cast.framework.internal;
 
-import android.content.Context;
 import android.os.RemoteException;
-import android.util.Log;
+
+import androidx.annotation.Keep;
 
 import com.google.android.gms.cast.framework.CastOptions;
 import com.google.android.gms.cast.framework.ICastConnectionController;
@@ -28,50 +28,89 @@ import com.google.android.gms.cast.framework.IReconnectionService;
 import com.google.android.gms.cast.framework.ISession;
 import com.google.android.gms.cast.framework.ISessionProxy;
 import com.google.android.gms.cast.framework.media.CastMediaOptions;
-import com.google.android.gms.cast.framework.internal.CastContextImpl;
-import com.google.android.gms.cast.framework.internal.CastSessionImpl;
-import com.google.android.gms.cast.framework.internal.MediaRouterCallbackImpl;
-import com.google.android.gms.cast.framework.internal.SessionImpl;
 import com.google.android.gms.cast.framework.media.IMediaNotificationService;
 import com.google.android.gms.cast.framework.media.internal.IFetchBitmapTask;
 import com.google.android.gms.cast.framework.media.internal.IFetchBitmapTaskProgressPublisher;
 import com.google.android.gms.dynamic.IObjectWrapper;
 
+import org.microg.gms.common.Constants;
+
 import java.util.Map;
 
+@Keep
 public class CastDynamiteModuleImpl extends ICastDynamiteModule.Stub {
-    private static final String TAG = CastDynamiteModuleImpl.class.getSimpleName();
 
     @Override
-    public ICastContext newCastContextImpl(IObjectWrapper context, CastOptions options, IMediaRouter router, Map sessionProviders) throws RemoteException {
+    @SuppressWarnings("unchecked")
+    public ICastContext newCastContextImpl(
+            IObjectWrapper context,
+            CastOptions options,
+            IMediaRouter router,
+            Map sessionProviders) throws RemoteException {
         return new CastContextImpl(context, options, router, sessionProviders);
     }
 
     @Override
-    public ISession newSessionImpl(String category, String sessionId, ISessionProxy proxy) throws RemoteException {
+    public ISession newSessionImpl(String category, String sessionId, ISessionProxy proxy) {
         return new SessionImpl(category, sessionId, proxy);
     }
 
     @Override
-    public ICastSession newCastSessionImpl(CastOptions options, IObjectWrapper session, ICastConnectionController controller) throws RemoteException {
+    public ICastSession newCastSessionImpl(
+            CastOptions options,
+            IObjectWrapper session,
+            ICastConnectionController controller) {
         return new CastSessionImpl(options, session, controller);
     }
 
     @Override
-    public IMediaNotificationService newMediaNotificationServiceImpl(IObjectWrapper service, IObjectWrapper castContext, IObjectWrapper resources, CastMediaOptions options) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: newMediaNotificationServiceImpl");
-        return null;
+    public IMediaNotificationService newMediaNotificationServiceImpl(
+            IObjectWrapper service,
+            IObjectWrapper castContext,
+            IObjectWrapper resources,
+            CastMediaOptions options) {
+        return new MediaNotificationServiceImpl(service, castContext, resources, options);
     }
 
     @Override
-    public IReconnectionService newReconnectionServiceImpl(IObjectWrapper service, IObjectWrapper sessionManager, IObjectWrapper discoveryManager) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: newReconnectionServiceImpl");
-        return null;
+    public IReconnectionService newReconnectionServiceImpl(
+            IObjectWrapper service,
+            IObjectWrapper sessionManager,
+            IObjectWrapper discoveryManager) {
+        return new ReconnectionServiceImpl(service, sessionManager, discoveryManager);
     }
 
     @Override
-    public IFetchBitmapTask newFetchBitmapTaskImpl(IObjectWrapper asyncTask, IFetchBitmapTaskProgressPublisher progressPublisher, int i1, int i2, boolean b1, long l1, int i3, int i4, int i5) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: newFetchBitmapTaskImpl");
-        return null;
+    public IFetchBitmapTask newFetchBitmapTaskImpl(
+            IObjectWrapper asyncTask,
+            IFetchBitmapTaskProgressPublisher progressPublisher,
+            int width,
+            int height,
+            boolean filter,
+            long maxBytes,
+            int i3,
+            int i4,
+            int i5) {
+        return new FetchBitmapTaskImpl(null, asyncTask, progressPublisher, width, height, filter, maxBytes);
+    }
+
+    @Override
+    public IFetchBitmapTask newFetchBitmapTaskImplV2(
+            IObjectWrapper context,
+            IObjectWrapper asyncTask,
+            IFetchBitmapTaskProgressPublisher progressPublisher,
+            int width,
+            int height,
+            boolean filter,
+            long maxBytes,
+            int i3,
+            int i4,
+            int i5) {
+        return new FetchBitmapTaskImpl(context, asyncTask, progressPublisher, width, height, filter, maxBytes);
+    }
+
+    @Override
+    public int getVersion() {
+        return Constants.GMS_VERSION_CODE;
     }
 }

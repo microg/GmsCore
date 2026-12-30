@@ -29,71 +29,26 @@ import org.microg.gms.cast.CastApiImpl;
 import org.microg.gms.common.PublicApi;
 
 import java.io.IOException;
+import java.util.UUID;
 
 @PublicApi
 public final class Cast {
 
-    /**
-     * A constant indicating that the Google Cast device is not the currently active video input.
-     */
     public static final int ACTIVE_INPUT_STATE_NO = 0;
-
-    /**
-     * A constant indicating that it is not known (and/or not possible to know) whether the Google Cast device is
-     * the currently active video input. Active input state can only be reported when the Google Cast device is
-     * connected to a TV or AVR with CEC support.
-     */
     public static final int ACTIVE_INPUT_STATE_UNKNOWN = -1;
-
-    /**
-     * A constant indicating that the Google Cast device is the currently active video input.
-     */
     public static final int ACTIVE_INPUT_STATE_YES = 1;
 
-    /**
-     * A boolean extra for the connection hint bundle passed to
-     * {@link GoogleApiClient.ConnectionCallbacks#onConnected(Bundle)} that indicates that the connection was
-     * re-established, but the receiver application that was in use at the time of the connection loss is no longer
-     * running on the receiver.
-     */
     public static final String EXTRA_APP_NO_LONGER_RUNNING = "com.google.android.gms.cast.EXTRA_APP_NO_LONGER_RUNNING";
 
-    /**
-     * The maximum raw message length (in bytes) that is supported by a Cast channel.
-     */
     public static final int MAX_MESSAGE_LENGTH = 65536;
-
-    /**
-     * The maximum length (in characters) of a namespace name.
-     */
     public static final int MAX_NAMESPACE_LENGTH = 128;
 
-    /**
-     * A constant indicating that the Google Cast device is not currently in standby.
-     */
     public static final int STANDBY_STATE_NO = 0;
-
-    /**
-     * A constant indicating that it is not known (and/or not possible to know) whether the Google Cast device is
-     * currently in standby. Standby state can only be reported when the Google Cast device is connected to a TV or
-     * AVR with CEC support.
-     */
     public static final int STANDBY_STATE_UNKNOWN = -1;
-
-    /**
-     * A constant indicating that the Google Cast device is currently in standby.
-     */
     public static final int STANDBY_STATE_YES = 1;
 
+    public static final Api<CastOptions> API = new Api<>(new CastApiClientBuilder());
 
-    /**
-     * Token to pass to {@link GoogleApiClient.Builder#addApi(Api)} to enable the Cast features.
-     */
-    public static final Api<CastOptions> API = new Api<CastOptions>(new CastApiClientBuilder());
-
-    /**
-     * An implementation of the CastApi interface. The interface is used to interact with a cast device.
-     */
     public static final Cast.CastApi CastApi = new CastApiImpl();
 
     private Cast() {
@@ -157,12 +112,44 @@ public final class Cast {
     public static class CastOptions implements Api.ApiOptions.HasOptions {
         private final CastDevice castDevice;
         private final Listener castListener;
-        private final boolean verboseLoggingEnabled;
+        private final int castFlags;
+        private final Bundle extras;
+        private final String clientRecordId;
 
         public CastOptions(CastDevice castDevice, Listener castListener, boolean verboseLoggingEnabled) {
+            this(castDevice, castListener, verboseLoggingEnabled ? 1 : 0, null);
+        }
+
+        public CastOptions(CastDevice castDevice, Listener castListener, int castFlags, Bundle extras) {
             this.castDevice = castDevice;
             this.castListener = castListener;
-            this.verboseLoggingEnabled = verboseLoggingEnabled;
+            this.castFlags = castFlags;
+            this.extras = extras;
+            this.clientRecordId = UUID.randomUUID().toString();
+        }
+
+        public CastDevice getCastDevice() {
+            return castDevice;
+        }
+
+        public Listener getCastListener() {
+            return castListener;
+        }
+
+        public int getCastFlags() {
+            return castFlags;
+        }
+
+        public boolean isVerboseLoggingEnabled() {
+            return (castFlags & 1) != 0;
+        }
+
+        public Bundle getExtras() {
+            return extras;
+        }
+
+        public String getClientRecordId() {
+            return clientRecordId;
         }
 
         @Deprecated
@@ -173,19 +160,35 @@ public final class Cast {
         public static class Builder {
             private final CastDevice castDevice;
             private final Listener castListener;
-            private boolean verboseLoggingEnabled;
+            private int castFlags;
+            private Bundle extras;
 
             public Builder(CastDevice castDevice, Listener castListener) {
+                if (castDevice == null) {
+                    throw new NullPointerException("CastDevice parameter cannot be null");
+                }
+                if (castListener == null) {
+                    throw new NullPointerException("CastListener parameter cannot be null");
+                }
                 this.castDevice = castDevice;
                 this.castListener = castListener;
             }
 
             public CastOptions build() {
-                return new CastOptions(castDevice, castListener, verboseLoggingEnabled);
+                return new CastOptions(castDevice, castListener, castFlags, extras);
             }
 
             public Builder setVerboseLoggingEnabled(boolean verboseLoggingEnabled) {
-                this.verboseLoggingEnabled = verboseLoggingEnabled;
+                if (verboseLoggingEnabled) {
+                    this.castFlags |= 1;
+                } else {
+                    this.castFlags &= ~1;
+                }
+                return this;
+            }
+
+            public Builder setExtras(Bundle extras) {
+                this.extras = extras;
                 return this;
             }
         }
@@ -193,27 +196,24 @@ public final class Cast {
 
     public static class Listener {
         public void onActiveInputStateChanged(int activeInputState) {
-
         }
 
         public void onApplicationDisconnected(int statusCode) {
-
         }
 
         public void onApplicationMetadataChanged(ApplicationMetadata applicationMetadata) {
-
         }
 
         public void onApplicationStatusChanged() {
+        }
 
+        public void onDeviceNameChanged() {
         }
 
         public void onStandbyStateChanged(int standbyState) {
-
         }
 
         public void onVolumeChanged() {
-
         }
     }
 

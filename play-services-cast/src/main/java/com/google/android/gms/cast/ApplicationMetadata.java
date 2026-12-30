@@ -22,34 +22,41 @@ import com.google.android.gms.common.images.WebImage;
 
 import org.microg.gms.common.PublicApi;
 import org.microg.safeparcel.AutoSafeParcelable;
-import org.microg.safeparcel.SafeParceled;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 @PublicApi
 public class ApplicationMetadata extends AutoSafeParcelable {
 
-    @SafeParceled(1)
-    private int versionCode = 1;
-    @SafeParceled(2)
+    @Field(2)
     public String applicationId;
-    @SafeParceled(3)
+    @Field(3)
     public String name;
-    @SafeParceled(value = 4, subClass = WebImage.class)
-    public List<WebImage> images;
-    @SafeParceled(value = 5, subClass = String.class)
-    public List<String> namespaces;
-    @SafeParceled(6)
+    @Field(value = 4, subClass = WebImage.class)
+    public List<WebImage> images = new ArrayList<>();
+    @Field(value = 5, subClass = String.class)
+    public List<String> namespaces = new ArrayList<>();
+    @Field(6)
     public String senderAppIdentifier;
-    @SafeParceled(7)
+    @Field(7)
     public Uri senderAppLaunchUri;
+    @Field(8)
+    public String iconUrl;
+    @Field(9)
+    public String applicationType;
+
+    public ApplicationMetadata() {
+    }
 
     public String getApplicationId() {
         return applicationId;
     }
 
     public List<WebImage> getImages() {
-        return images;
+        return images != null ? images : Collections.emptyList();
     }
 
     public String getName() {
@@ -60,26 +67,63 @@ public class ApplicationMetadata extends AutoSafeParcelable {
         return senderAppIdentifier;
     }
 
+    public Uri getSenderAppLaunchUri() {
+        return senderAppLaunchUri;
+    }
+
+    public String getIconUrl() {
+        return iconUrl;
+    }
+
+    public List<String> getSupportedNamespaces() {
+        return namespaces != null ? Collections.unmodifiableList(namespaces) : Collections.emptyList();
+    }
+
     public boolean isNamespaceSupported(String namespace) {
-        return namespaces.contains(namespace);
+        return namespaces != null && namespaces.contains(namespace);
+    }
+
+    public boolean areNamespacesSupported(List<String> requiredNamespaces) {
+        return namespaces != null && requiredNamespaces != null && namespaces.containsAll(requiredNamespaces);
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (obj == this) return true;
+        if (!(obj instanceof ApplicationMetadata)) return false;
+        ApplicationMetadata other = (ApplicationMetadata) obj;
+        return Objects.equals(applicationId, other.applicationId)
+                && Objects.equals(name, other.name)
+                && Objects.equals(images, other.images)
+                && Objects.equals(namespaces, other.namespaces)
+                && Objects.equals(senderAppIdentifier, other.senderAppIdentifier)
+                && Objects.equals(senderAppLaunchUri, other.senderAppLaunchUri)
+                && Objects.equals(iconUrl, other.iconUrl);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(applicationId, name, images, namespaces, senderAppIdentifier, senderAppLaunchUri);
     }
 
     @Override
     public String toString() {
-        final StringBuilder sb = new StringBuilder("ApplicationMetadata{");
+        StringBuilder sb = new StringBuilder("ApplicationMetadata{");
         sb.append("applicationId='").append(applicationId).append("'");
         sb.append(", name='").append(name).append("'");
-        sb.append(", images=").append(images.toString());
+        if (images != null) {
+            sb.append(", images=").append(images);
+        }
         if (namespaces != null) {
-            sb.append(", namespaces=").append(namespaces.toString());
+            sb.append(", namespaces=").append(namespaces);
         }
         sb.append(", senderAppIdentifier='").append(senderAppIdentifier).append("'");
         if (senderAppLaunchUri != null) {
-            sb.append(", senderAppLaunchUri='").append(senderAppLaunchUri.toString()).append("'");
+            sb.append(", senderAppLaunchUri='").append(senderAppLaunchUri).append("'");
         }
         sb.append('}');
         return sb.toString();
     }
 
-    public static final Creator<ApplicationMetadata> CREATOR = new AutoCreator<ApplicationMetadata>(ApplicationMetadata.class);
+    public static final Creator<ApplicationMetadata> CREATOR = new AutoCreator<>(ApplicationMetadata.class);
 }
