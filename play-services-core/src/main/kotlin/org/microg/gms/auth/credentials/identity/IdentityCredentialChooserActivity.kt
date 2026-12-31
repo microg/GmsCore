@@ -6,9 +6,11 @@
 package org.microg.gms.auth.credentials.identity
 
 import android.content.Intent
+import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.os.Parcelable
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.os.BundleCompat
 import androidx.credentials.PasswordCredential
@@ -246,6 +248,11 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
     }
 
     private fun finishWithCredential(type: String, credentialData: Bundle) {
+        if (SDK_INT >= 34) {
+            setResult(RESULT_OK, buildApi34CredentialResultIntent(type, credentialData))
+            finish()
+            return
+        }
         val responseBundle = Bundle().apply {
             if (isCreatePath) {
                 putString(PROVIDER_EXTRA_CREATE_RESPONSE_TYPE, type)
@@ -261,13 +268,51 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
         finish()
     }
 
+    @RequiresApi(34)
+    private fun buildApi34CredentialResultIntent(type: String, credentialData: Bundle): Intent =
+        if (isCreatePath) {
+            Intent().putExtra(
+                EXTRA_CREATE_RESPONSE_BUNDLE,
+                android.credentials.CreateCredentialResponse(credentialData)
+            )
+        } else {
+            Intent().putExtra(
+                EXTRA_GET_RESPONSE_BUNDLE,
+                android.credentials.GetCredentialResponse(android.credentials.Credential(type, credentialData))
+            )
+        }
+
     private fun finishWithGetException(e: androidx.credentials.exceptions.GetCredentialException) {
+        if (SDK_INT >= 34) {
+            setResult(RESULT_OK, buildApi34GetExceptionIntent(e))
+            finish()
+            return
+        }
         finishWithExceptionBundle(EXTRA_GET_EXCEPTION_BUNDLE, e.type, e.message ?: e.javaClass.simpleName)
     }
 
     private fun finishWithCreateException(e: androidx.credentials.exceptions.CreateCredentialException) {
+        if (SDK_INT >= 34) {
+            setResult(RESULT_OK, buildApi34CreateExceptionIntent(e))
+            finish()
+            return
+        }
         finishWithExceptionBundle(EXTRA_CREATE_EXCEPTION_BUNDLE, e.type, e.message ?: e.javaClass.simpleName)
     }
+
+    @RequiresApi(34)
+    private fun buildApi34GetExceptionIntent(e: androidx.credentials.exceptions.GetCredentialException): Intent =
+        Intent().putExtra(
+            EXTRA_GET_EXCEPTION_BUNDLE,
+            android.credentials.GetCredentialException(e.type, e.message)
+        )
+
+    @RequiresApi(34)
+    private fun buildApi34CreateExceptionIntent(e: androidx.credentials.exceptions.CreateCredentialException): Intent =
+        Intent().putExtra(
+            EXTRA_CREATE_EXCEPTION_BUNDLE,
+            android.credentials.CreateCredentialException(e.type, e.message)
+        )
 
     private fun finishWithExceptionBundle(extraKey: String, type: String, message: String) {
         val bundle = Bundle().apply {
