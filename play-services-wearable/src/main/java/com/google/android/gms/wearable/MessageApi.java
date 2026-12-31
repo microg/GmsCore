@@ -16,6 +16,8 @@
 
 package com.google.android.gms.wearable;
 
+import android.net.Uri;
+
 import com.google.android.gms.common.api.GoogleApiClient;
 import com.google.android.gms.common.api.PendingResult;
 import com.google.android.gms.common.api.Result;
@@ -23,66 +25,33 @@ import com.google.android.gms.common.api.Status;
 
 import org.microg.gms.common.PublicApi;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+
 @PublicApi
 public interface MessageApi {
-
-    /**
-     * A value returned by {@link SendMessageResult#getRequestId()} when
-     * {@link #sendMessage(GoogleApiClient, String, String, byte[])} fails.
-     */
+    String ACTION_MESSAGE_RECEIVED = "com.google.android.gms.wearable.MESSAGE_RECEIVED";
+    int FILTER_LITERAL = 0;
+    int FILTER_PREFIX = 1;
     int UNKNOWN_REQUEST_ID = -1;
 
-    /**
-     * Registers a listener to be notified of received messages. Calls to this method should
-     * balanced with {@link #removeListener(GoogleApiClient, MessageListener)} to avoid leaking
-     * resources.
-     * <p/>
-     * Callers wishing to be notified of events in the background should use {@link WearableListenerService}.
-     */
     PendingResult<Status> addListener(GoogleApiClient client, MessageListener listener);
 
-    /**
-     * Removes a message listener which was previously added through
-     * {@link #addListener(GoogleApiClient, MessageListener)}.
-     */
+    PendingResult<Status> addListener(GoogleApiClient client, MessageListener listener, Uri uri, @FilterType int filterType);
+
     PendingResult<Status> removeListener(GoogleApiClient client, MessageListener listener);
 
-    /**
-     * Sends {@code byte[]} data to the specified node.
-     *
-     * @param nodeId identifier for a particular node on the Android Wear network. Valid targets
-     *               may be obtained through {@link NodeApi#getConnectedNodes(GoogleApiClient)}
-     *               or from the host in {@link DataItem#getUri()}.
-     * @param path   identifier used to specify a particular endpoint at the receiving node
-     * @param data   small array of information to pass to the target node. Generally not larger
-     *               than 100k
-     */
-    PendingResult<SendMessageResult> sendMessage(GoogleApiClient client, String nodeId,
-                                                 String path, byte[] data);
+    PendingResult<SendMessageResult> sendMessage(GoogleApiClient client, String nodeId, String path, byte[] data);
 
-    /**
-     * Used with {@link MessageApi#addListener(GoogleApiClient, MessageListener)} to receive
-     * message events.
-     * <p/>
-     * Callers wishing to be notified of events in the background should use
-     * {@link WearableListenerService}.
-     */
+    @Retention(RetentionPolicy.SOURCE)
+    @interface FilterType {
+    }
+
     interface MessageListener {
-        /**
-         * Notification that a message has been received.
-         */
         void onMessageReceived(MessageEvent messageEvent);
     }
 
-    /**
-     * Contains the request id assigned to the message. On failure, the id will be
-     * {@link MessageApi#UNKNOWN_REQUEST_ID} and the status will be unsuccessful.
-     */
     interface SendMessageResult extends Result {
-        /**
-         * @return an ID used to identify the sent message. If {@link #getStatus()} is not
-         * successful, this value will be {@link MessageApi#UNKNOWN_REQUEST_ID}.
-         */
         int getRequestId();
     }
 }

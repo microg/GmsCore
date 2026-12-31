@@ -1550,17 +1550,10 @@
                 <action android:name="com.google.android.gms.vehicle.info.service.START" />
                 <action android:name="com.google.android.gms.walletp2p.service.firstparty.BIND" />
                 <action android:name="com.google.android.gms.walletp2p.service.zeroparty.BIND" />
-                <action android:name="com.google.android.gms.wearable.BIND" />
-                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
-                <action android:name="com.google.android.gms.wearable.NODE_CHANGED" />
                 <action android:name="com.google.android.mdd.service.START" />
                 <action android:name="com.google.android.mdh.service.START" />
                 <action android:name="com.google.android.mdh.service.listener.START" />
                 <action android:name="com.google.android.mobstore.service.START" />
-
-                <action
-                    android:name="com.google.android.gms.wearable.BIND_LISTENER"
-                    tools:ignore="WearableBindListener" />
             </intent-filter>
         </service>
     </application>

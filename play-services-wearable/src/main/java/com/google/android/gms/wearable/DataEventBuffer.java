@@ -16,34 +16,67 @@
 
 package com.google.android.gms.wearable;
 
+import com.google.android.gms.common.api.CommonStatusCodes;
 import com.google.android.gms.common.api.Result;
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.common.data.AbstractDataBuffer;
-import com.google.android.gms.common.data.DataBuffer;
 import com.google.android.gms.common.data.DataHolder;
+import com.google.android.gms.wearable.internal.DataEventRef;
 
 import org.microg.gms.common.PublicApi;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Data structure holding references to a set of events.
  */
 @PublicApi
 public class DataEventBuffer extends AbstractDataBuffer<DataEvent> implements Result {
-    private Status status;
+    private final Status status;
+    private List<Integer> entityOffsets;
 
     @PublicApi(exclude = true)
     public DataEventBuffer(DataHolder dataHolder) {
         super(dataHolder);
-        status = new Status(dataHolder.getStatusCode());
+        this.status = new Status(dataHolder != null ? dataHolder.getStatusCode() : CommonStatusCodes.INTERNAL_ERROR);
+    }
+
+    private synchronized void ensureIndexed() {
+        if (entityOffsets != null) return;
+        entityOffsets = new ArrayList<Integer>();
+        if (dataHolder == null || dataHolder.getCount() == 0) return;
+        String lastPath = null;
+        int totalRows = dataHolder.getCount();
+        for (int row = 0; row < totalRows; row++) {
+            int win = dataHolder.getWindowIndex(row);
+            String path = dataHolder.getString("path", row, win);
+            if (row == 0 || (path != null ? !path.equals(lastPath) : lastPath != null)) {
+                entityOffsets.add(row);
+                lastPath = path;
+            }
+        }
+    }
+
+    @Override
+    public int getCount() {
+        ensureIndexed();
+        return entityOffsets.size();
     }
 
     @Override
     public DataEvent get(int position) {
-        return null;
+        ensureIndexed();
+        if (position < 0 || position >= entityOffsets.size()) {
+            throw new IndexOutOfBoundsException("Position " + position + " out of bounds for count " + entityOffsets.size());
+        }
+        int startRow = entityOffsets.get(position);
+        int endRow = (position + 1 < entityOffsets.size()) ? entityOffsets.get(position + 1) : dataHolder.getCount();
+        return new DataEventRef(dataHolder, startRow, endRow - startRow);
     }
 
     @Override
     public Status getStatus() {
-        return null;
+        return status;
     }
 }

@@ -1,17 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 package com.google.android.gms.wearable.internal;
@@ -29,13 +18,36 @@ public class ChannelParcelable extends AutoSafeParcelable {
     @SafeParceled(4)
     public String path;
 
-    private ChannelParcelable() {
+    protected ChannelParcelable() {
     }
 
     public ChannelParcelable(String token, String nodeId, String path) {
         this.token = token;
         this.nodeId = nodeId;
         this.path = path;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof ChannelParcelable)) return false;
+        ChannelParcelable that = (ChannelParcelable) o;
+        return (token != null ? token.equals(that.token) : that.token == null)
+                && (nodeId != null ? nodeId.equals(that.nodeId) : that.nodeId == null)
+                && (path != null ? path.equals(that.path) : that.path == null);
+    }
+
+    @Override
+    public int hashCode() {
+        int res = token != null ? token.hashCode() : 0;
+        res = 31 * res + (nodeId != null ? nodeId.hashCode() : 0);
+        res = 31 * res + (path != null ? path.hashCode() : 0);
+        return res;
+    }
+
+    @Override
+    public String toString() {
+        return "ChannelImpl{token='" + token + "', nodeId='" + nodeId + "', path='" + path + "'}";
     }
 
     public static final Creator<ChannelParcelable> CREATOR = new AutoCreator<ChannelParcelable>(ChannelParcelable.class);

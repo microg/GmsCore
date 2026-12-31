@@ -16,7 +16,8 @@
 
 package org.microg.gms.wearable.databundle;
 
-import android.util.SparseArray;
+import java.util.HashMap;
+import java.util.Map;
 
 import com.google.android.gms.wearable.Asset;
 import com.google.android.gms.wearable.DataMap;
@@ -79,7 +80,7 @@ public class DataBundleUtil {
     }
 
 
-    private static SparseArray<TypeHelper> typeHelperByCode;
+    private static Map<Integer, TypeHelper> typeHelperByCode;
 
     private static void rememberTypeReader(TypeHelper typeHelper) {
         typeHelperByCode.put(typeHelper.type, typeHelper);
@@ -526,7 +527,7 @@ public class DataBundleUtil {
     };
 
     static {
-        typeHelperByCode = new SparseArray<TypeHelper>();
+        typeHelperByCode = new HashMap<Integer, TypeHelper>();
         rememberTypeReader(BYTEARRAY);
         rememberTypeReader(STRING);
         rememberTypeReader(DOUBLE);
@@ -544,7 +545,7 @@ public class DataBundleUtil {
         rememberTypeReader(FLOATARRAY);
     }
 
-    static class AssetAnnotatedDataBundle {
+    public static class AssetAnnotatedDataBundle {
         private DataBundle dataBundle;
         private List<Asset> assets;
 

@@ -18,68 +18,70 @@ package com.google.android.gms.wearable;
 
 import android.net.Uri;
 
-import com.google.android.gms.wearable.internal.PutDataRequest;
-
 import org.microg.gms.common.PublicApi;
+import org.microg.gms.wearable.databundle.DataBundleUtil;
+
+import java.util.List;
 
 /**
  * PutDataMapRequest is a DataMap-aware version of {@link PutDataRequest}.
  */
 @PublicApi
 public class PutDataMapRequest {
+    private final PutDataRequest putDataRequest;
+    private final DataMap dataMap;
 
-    private DataMapItem dataMapItem;
-
-    private PutDataMapRequest(DataMapItem dataMapItem) {
-        this.dataMapItem = dataMapItem;
+    private PutDataMapRequest(PutDataRequest putDataRequest, DataMap sourceMap) {
+        this.putDataRequest = putDataRequest;
+        this.dataMap = new DataMap();
+        if (sourceMap != null) {
+            this.dataMap.putAll(sourceMap);
+        }
     }
 
-    /**
-     * Creates a {@link PutDataRequest} containing the data and assets in this
-     * {@link PutDataMapRequest}.
-     */
     public PutDataRequest asPutDataRequest() {
-        // TODO
-        return PutDataRequest.create((Uri) null);
+        DataBundleUtil.AssetAnnotatedDataBundle bundle = DataBundleUtil.createDataBundle(dataMap);
+        putDataRequest.setData(bundle.getData());
+        List<Asset> assets = bundle.getAssets();
+        for (int i = 0; i < assets.size(); i++) {
+            Asset asset = assets.get(i);
+            if (asset == null) {
+                throw new IllegalStateException("asset cannot be null: key index=" + i);
+            }
+            putDataRequest.putAsset(Integer.toString(i), asset);
+        }
+        return putDataRequest;
     }
 
-    /**
-     * Creates a {@link PutDataMapRequest} with the provided, complete, path.
-     */
     public static PutDataMapRequest create(String path) {
-        // TODO
-        return new PutDataMapRequest(null);
+        return new PutDataMapRequest(PutDataRequest.create(path), null);
     }
 
-    /**
-     * Creates a {@link PutDataMapRequest} from a {@link DataMapItem} using the provided source.
-     */
     public static PutDataMapRequest createFromDataMapItem(DataMapItem source) {
-        return new PutDataMapRequest(source);
+        if (source == null) {
+            throw new IllegalArgumentException("source must not be null");
+        }
+        return new PutDataMapRequest(PutDataRequest.create(source.getUri()), source.getDataMap());
     }
 
-    /**
-     * Creates a {@link PutDataMapRequest} with a randomly generated id prefixed with the provided
-     * path.
-     */
     public static PutDataMapRequest createWithAutoAppendedId(String pathPrefix) {
-        // TODO
-        return new PutDataMapRequest(null);
+        return new PutDataMapRequest(PutDataRequest.createWithAutoAppendedId(pathPrefix), null);
     }
 
-    /**
-     * @return the structured data associated with this data item.
-     */
     public DataMap getDataMap() {
-        return dataMapItem.getDataMap();
+        return dataMap;
     }
 
-    /**
-     * @return a {@link Uri} for the pending data item. If this is a modification of an existing
-     * data item, {@link Uri#getHost()} will return the id of the node that originally created it.
-     * Otherwise, a new data item will be created with the requesting device's node.
-     */
     public Uri getUri() {
-        return dataMapItem.getUri();
+        return putDataRequest.getUri();
+    }
+
+    public boolean isUrgent() {
+        return putDataRequest.isUrgent();
+    }
+
+    public PutDataMapRequest setUrgent() {
+        putDataRequest.setUrgent();
+        return this;
     }
 }

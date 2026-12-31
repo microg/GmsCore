@@ -19,21 +19,19 @@ package com.google.android.gms.wearable;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 
-import com.google.android.gms.wearable.internal.PutDataRequest;
-
 import org.microg.gms.common.PublicApi;
 import org.microg.safeparcel.AutoSafeParcelable;
 import org.microg.safeparcel.SafeParceled;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+
+import okio.ByteString;
 
 /**
  * An asset is a binary blob shared between data items that is replicated across the wearable
  * network on demand.
- * <p/>
- * It may represent an asset not yet added with the Android Wear network. DataItemAssets
- * are representations of an asset after it has been added to the network through a
- * {@link PutDataRequest}.
  */
 @PublicApi
 public class Asset extends AutoSafeParcelable {
@@ -60,16 +58,30 @@ public class Asset extends AutoSafeParcelable {
         this.uri = uri;
     }
 
+    @PublicApi(exclude = true)
+    public static String calculateDigest(byte[] bytes) {
+        try {
+            byte[] sha1 = MessageDigest.getInstance("SHA-1").digest(bytes);
+            String base64Url = ByteString.of(sha1).base64Url();
+            int pad = base64Url.indexOf('=');
+            return pad >= 0 ? base64Url.substring(0, pad) : base64Url;
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-1 unavailable", e);
+        }
+    }
+
     /**
      * Creates an Asset using a byte array.
      */
     public static Asset createFromBytes(byte[] assetData) {
-        return null;
+        if (assetData == null) {
+            throw new IllegalArgumentException("Asset data cannot be null");
+        }
+        return new Asset(assetData, calculateDigest(assetData), null, null);
     }
 
     /**
-     * Creates an Asset using a file descriptor. The FD should be closed after being successfully
-     * sent in a putDataItem request.
+     * Creates an Asset using a file descriptor.
      */
     public static Asset createFromFd(ParcelFileDescriptor fd) {
         if (fd == null) {
@@ -89,31 +101,28 @@ public class Asset extends AutoSafeParcelable {
     }
 
     /**
-     * Creates an Asset using a content URI. Google Play services must have permission to read this
-     * Uri.
+     * Creates an Asset using a content URI.
      */
     public static Asset createFromUri(Uri uri) {
-        return null;
+        if (uri == null) {
+            throw new IllegalArgumentException("Asset uri cannot be null");
+        }
+        return new Asset(null, null, null, uri);
     }
 
-    /**
-     * @return the digest associated with the asset data. A digest is a content identifier used to
-     * identify the asset across devices.
-     */
+    @PublicApi(exclude = true)
+    public byte[] getData() {
+        return data;
+    }
+
     public String getDigest() {
         return digest;
     }
 
-    /**
-     * @return the file descriptor referencing the asset.
-     */
     public ParcelFileDescriptor getFd() {
         return fd;
     }
 
-    /**
-     * @return the uri referencing the asset data.
-     */
     public Uri getUri() {
         return uri;
     }
@@ -129,12 +138,11 @@ public class Asset extends AutoSafeParcelable {
         if (digest != null ? !digest.equals(asset.digest) : asset.digest != null) return false;
         if (fd != null ? !fd.equals(asset.fd) : asset.fd != null) return false;
         return !(uri != null ? !uri.equals(asset.uri) : asset.uri != null);
-
     }
 
     @Override
     public int hashCode() {
-        return Arrays.hashCode(new Object[]{data, digest, fd, uri});
+        return Arrays.hashCode(new Object[]{Arrays.hashCode(data), digest, fd, uri});
     }
 
     @Override

@@ -14,16 +14,19 @@ import com.google.android.gms.wearable.internal.GetChannelOutputStreamResponse;
 import com.google.android.gms.wearable.internal.GetCloudSyncOptInOutDoneResponse;
 import com.google.android.gms.wearable.internal.GetCloudSyncOptInStatusResponse;
 import com.google.android.gms.wearable.internal.GetCloudSyncSettingResponse;
+import com.google.android.gms.wearable.internal.GetCompanionPackageForNodeResponse;
 import com.google.android.gms.wearable.internal.GetConfigResponse;
 import com.google.android.gms.wearable.internal.GetConfigsResponse;
 import com.google.android.gms.wearable.internal.GetConnectedNodesResponse;
 import com.google.android.gms.wearable.internal.GetDataItemResponse;
 import com.google.android.gms.wearable.internal.GetFdForAssetResponse;
 import com.google.android.gms.wearable.internal.GetLocalNodeResponse;
+import com.google.android.gms.wearable.internal.GetNodeIdResponse;
 import com.google.android.gms.wearable.internal.OpenChannelResponse;
 import com.google.android.gms.wearable.internal.PutDataResponse;
 import com.google.android.gms.wearable.internal.RemoveLocalCapabilityResponse;
 import com.google.android.gms.wearable.internal.SendMessageResponse;
+import com.google.android.gms.wearable.internal.SendRequestResponse;
 import com.google.android.gms.wearable.internal.StorageInfoResponse;
 
 interface IWearableCallbacks {
@@ -36,7 +39,7 @@ interface IWearableCallbacks {
     void onGetCloudSyncSettingResponse(in GetCloudSyncSettingResponse response) = 28;
     void onGetCloudSyncOptInStatusResponse(in GetCloudSyncOptInStatusResponse response) = 29;
 
-    // Data
+    // Data & Messages
     void onPutDataResponse(in PutDataResponse response) = 2;
     void onGetDataItemResponse(in GetDataItemResponse response) = 3;
     void onDataItemChanged(in DataHolder dataHolder) = 4;
@@ -45,10 +48,14 @@ interface IWearableCallbacks {
     void onGetFdForAssetResponse(in GetFdForAssetResponse response) = 7;
     void onGetLocalNodeResponse(in GetLocalNodeResponse response) = 8;
     void onGetConnectedNodesResponse(in GetConnectedNodesResponse response) = 9;
+    void onSendRequestResponse(in SendRequestResponse response) = 33;
+    void onGetCompanionPackageForNodeResponse(in GetCompanionPackageForNodeResponse response) = 36;
+    void onGetNodeIdResponse(in GetNodeIdResponse response) = 38;
 
     // Channels
     void onOpenChannelResponse(in OpenChannelResponse response) = 13;
     void onCloseChannelResponse(in CloseChannelResponse response) = 14;
+    void onCloseChannelWithErrorResponse(in CloseChannelResponse response) = 15;
     void onGetChannelInputStreamResponse(in GetChannelInputStreamResponse response) = 16;
     void onGetChannelOutputStreamResponse(in GetChannelOutputStreamResponse response) = 17;
     void onChannelReceiveFileResponse(in ChannelReceiveFileResponse response) = 18;

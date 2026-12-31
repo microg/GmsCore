@@ -1,3 +1,3 @@
 package com.google.android.gms.wearable.internal;
 
-parcelable PutDataRequest;
+parcelable GetCompanionPackageForNodeResponse;

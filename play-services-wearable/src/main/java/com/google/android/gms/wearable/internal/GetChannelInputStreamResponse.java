@@ -1,26 +1,29 @@
 /*
  * Copyright (C) 2019 microG Project Team
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 package com.google.android.gms.wearable.internal;
 
+import android.os.ParcelFileDescriptor;
+
 import org.microg.safeparcel.AutoSafeParcelable;
-import org.microg.safeparcel.SafeParceled;
 
 public class GetChannelInputStreamResponse extends AutoSafeParcelable {
-    @SafeParceled(1)
+    @Field(1)
     private int versionCode = 1;
-    public static final Creator<GetChannelInputStreamResponse> CREATOR = new AutoCreator<GetChannelInputStreamResponse>(GetChannelInputStreamResponse.class);
+    @Field(2)
+    public int statusCode;
+    @Field(3)
+    public ParcelFileDescriptor fileDescriptor;
+
+    public GetChannelInputStreamResponse() {
+    }
+
+    public GetChannelInputStreamResponse(int statusCode, ParcelFileDescriptor fileDescriptor) {
+        this.statusCode = statusCode;
+        this.fileDescriptor = fileDescriptor;
+    }
+
+    public static final Creator<GetChannelInputStreamResponse> CREATOR = findCreator(GetChannelInputStreamResponse.class);
 }

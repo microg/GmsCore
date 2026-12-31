@@ -1,17 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 package com.google.android.gms.wearable.internal;
@@ -21,9 +10,6 @@ import com.google.android.gms.wearable.Node;
 import org.microg.safeparcel.AutoSafeParcelable;
 import org.microg.safeparcel.SafeParceled;
 
-/**
- * Parcelable implementation of the {@link com.google.android.gms.wearable.Node} interface.
- */
 public class NodeParcelable extends AutoSafeParcelable implements Node {
     @SafeParceled(1)
     private int versionCode = 1;
@@ -50,24 +36,23 @@ public class NodeParcelable extends AutoSafeParcelable implements Node {
     }
 
     public NodeParcelable(String nodeId, String displayName) {
-        this(nodeId, displayName, 0, false);
+        this(nodeId, displayName, 1, true);
     }
 
     public NodeParcelable(Node node) {
-        this(node.getId(), node.getDisplayName(), 0, node.isNearby());
+        this(node.getId(), node.getDisplayName(), node.isNearby() ? 1 : 2, node.isNearby());
+    }
+
+    public int getHopCount() {
+        return hops;
     }
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-
+        if (!(o instanceof NodeParcelable)) return false;
         NodeParcelable that = (NodeParcelable) o;
-
-        if (!nodeId.equals(that.nodeId)) return false;
-        if (!displayName.equals(that.displayName)) return false;
-
-        return true;
+        return nodeId != null ? nodeId.equals(that.nodeId) : that.nodeId == null;
     }
 
     @Override
@@ -87,12 +72,12 @@ public class NodeParcelable extends AutoSafeParcelable implements Node {
 
     @Override
     public int hashCode() {
-        return nodeId.hashCode();
+        return nodeId != null ? nodeId.hashCode() : 0;
     }
 
     @Override
     public String toString() {
-        return "NodeParcelable{" + displayName + ", id=" + displayName + ", hops=" + hops + ", isNearby=" + isNearby + "}";
+        return "NodeParcelable{" + displayName + ", id=" + nodeId + ", hops=" + hops + ", isNearby=" + isNearby + "}";
     }
 
     public static final Creator<NodeParcelable> CREATOR = new AutoCreator<NodeParcelable>(NodeParcelable.class);

@@ -326,6 +326,22 @@ object SettingsContract {
         )
     }
 
+    object Wearable {
+        const val ID = "wearable"
+        fun getContentUri(context: Context) = Uri.withAppendedPath(getAuthorityUri(context), ID)
+        fun getContentType(context: Context) = "vnd.android.cursor.item/vnd.${getAuthority(context)}.$ID"
+
+        const val TOS_ACCEPTED = "wearable_tos_accepted"
+        const val NOTIFICATION_SYNC_ENABLED = "wearable_notification_sync_enabled"
+        const val MEDIA_CONTROLS_ENABLED = "wearable_media_controls_enabled"
+
+        val PROJECTION = arrayOf(
+            TOS_ACCEPTED,
+            NOTIFICATION_SYNC_ENABLED,
+            MEDIA_CONTROLS_ENABLED,
+        )
+    }
+
     private fun <T> withoutCallingIdentity(f: () -> T): T {
         val identity = Binder.clearCallingIdentity()
         try {

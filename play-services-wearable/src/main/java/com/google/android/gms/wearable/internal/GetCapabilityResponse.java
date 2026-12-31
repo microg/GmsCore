@@ -23,15 +23,15 @@ public class GetCapabilityResponse extends AutoSafeParcelable {
     @SafeParceled(1)
     private int versionCode = 1;
     @SafeParceled(2)
-    private int status;
+    public int statusCode;
     @SafeParceled(3)
-    private CapabilityInfoParcelable capabilityInfo;
+    public CapabilityInfoParcelable capabilityInfo;
 
-    private GetCapabilityResponse() {
+    public GetCapabilityResponse() {
     }
 
-    public GetCapabilityResponse(int status, CapabilityInfoParcelable capabilityInfo) {
-        this.status = status;
+    public GetCapabilityResponse(int statusCode, CapabilityInfoParcelable capabilityInfo) {
+        this.statusCode = statusCode;
         this.capabilityInfo = capabilityInfo;
     }
 

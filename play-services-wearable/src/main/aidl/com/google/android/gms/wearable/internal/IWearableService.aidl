@@ -2,13 +2,13 @@ package com.google.android.gms.wearable.internal;
 
 import com.google.android.gms.wearable.Asset;
 import com.google.android.gms.wearable.ConnectionConfiguration;
+import com.google.android.gms.wearable.MessageOptions;
+import com.google.android.gms.wearable.PutDataRequest;
 import com.google.android.gms.wearable.internal.AddListenerRequest;
 import com.google.android.gms.wearable.internal.AncsNotificationParcelable;
-import com.google.android.gms.wearable.internal.PutDataRequest;
 import com.google.android.gms.wearable.internal.RemoveListenerRequest;
 import com.google.android.gms.wearable.internal.IChannelStreamCallbacks;
 import com.google.android.gms.wearable.internal.IWearableCallbacks;
-import com.google.android.gms.wearable.internal.IWearableService;
 
 interface IWearableService {
     // Configs
@@ -27,13 +27,19 @@ interface IWearableService {
     void deleteDataItems(IWearableCallbacks callbacks, in Uri uri) = 10;
     void deleteDataItemsWithFilter(IWearableCallbacks callbacks, in Uri uri, int typeFilter) = 40;
 
+    // Messages & RPC
     void sendMessage(IWearableCallbacks callbacks, String targetNodeId, String path, in byte[] data) = 11;
+    void sendRequest(IWearableCallbacks callbacks, String targetNodeId, String path, in byte[] data) = 57;
+    void sendMessageWithOptions(IWearableCallbacks callbacks, String targetNodeId, String path, in byte[] data, in MessageOptions options) = 58;
     void getFdForAsset(IWearableCallbacks callbacks, in Asset asset) = 12;
 
+    // Nodes
     void getLocalNode(IWearableCallbacks callbacks) = 13;
     void getConnectedNodes(IWearableCallbacks callbacks) = 14;
+    void getCompanionPackageForNode(IWearableCallbacks callbacks, String nodeId) = 62;
+    void getNodeId(IWearableCallbacks callbacks, String packageName) = 66;
 
-    // Capabilties
+    // Capabilities
     void getConnectedCapability(IWearableCallbacks callbacks, String capability, int nodeFilter) = 41;
     void getAllCapabilities(IWearableCallbacks callbacks, int nodeFilter) = 42;
     void addLocalCapability(IWearableCallbacks callbacks, String capability) = 45;
@@ -55,26 +61,26 @@ interface IWearableService {
     void doAncsNegativeAction(IWearableCallbacks callbacks, int i) = 28;
 
     // Channels
-    void openChannel(IWearableCallbacks callbacks, String s1, String s2) = 30;
-    void closeChannel(IWearableCallbacks callbacks, String s) = 31;
-    void closeChannelWithError(IWearableCallbacks callbacks, String s, int errorCode) = 32;
-    void getChannelInputStream(IWearableCallbacks callbacks, IChannelStreamCallbacks channelCallbacks, String s) = 33;
-    void getChannelOutputStream(IWearableCallbacks callbacks, IChannelStreamCallbacks channelCallbacks, String s) = 34;
-    void writeChannelInputToFd(IWearableCallbacks callbacks, String s, in ParcelFileDescriptor fd) = 37;
-    void readChannelOutputFromFd(IWearableCallbacks callbacks, String s, in ParcelFileDescriptor fd, long l1, long l2) = 38;
+    void openChannel(IWearableCallbacks callbacks, String nodeId, String path) = 30;
+    void closeChannel(IWearableCallbacks callbacks, String token) = 31;
+    void closeChannelWithError(IWearableCallbacks callbacks, String token, int errorCode) = 32;
+    void getChannelInputStream(IWearableCallbacks callbacks, IChannelStreamCallbacks channelCallbacks, String token) = 33;
+    void getChannelOutputStream(IWearableCallbacks callbacks, IChannelStreamCallbacks channelCallbacks, String token) = 34;
+    void writeChannelInputToFd(IWearableCallbacks callbacks, String token, in ParcelFileDescriptor fd) = 37;
+    void readChannelOutputFromFd(IWearableCallbacks callbacks, String token, in ParcelFileDescriptor fd, long startOffset, long length) = 38;
 
     void syncWifiCredentials(IWearableCallbacks callbacks) = 36;
 
     // Cloud Sync
     void optInCloudSync(IWearableCallbacks callbacks, boolean enable) = 47;
-    void getCloudSyncOptInDone(IWearableCallbacks callbacks) = 48; // deprecated
+    void getCloudSyncOptInDone(IWearableCallbacks callbacks) = 48;
     void setCloudSyncSetting(IWearableCallbacks callbacks, boolean enable) = 49;
     void getCloudSyncSetting(IWearableCallbacks callbacks) = 50;
     void getCloudSyncOptInStatus(IWearableCallbacks callbacks) = 51;
 
     void sendRemoteCommand(IWearableCallbacks callbacks, byte b) = 52;
 
-    // deprecated Connection
+    // Deprecated Connection
     void putConnection(IWearableCallbacks callbacks, in ConnectionConfiguration config) = 1;
     void getConnection(IWearableCallbacks callbacks) = 2;
     void enableConnection(IWearableCallbacks callbacks) = 3;
