@@ -20,23 +20,16 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
-import com.google.android.gms.fido.Fido.FIDO2_KEY_CREDENTIAL_EXTRA
 import com.google.android.gms.fido.fido2.api.common.AttestationConveyancePreference
-import com.google.android.gms.fido.fido2.api.common.AuthenticatorAssertionResponse
-import com.google.android.gms.fido.fido2.api.common.AuthenticatorAttestationResponse
 import com.google.android.gms.fido.fido2.api.common.AuthenticatorSelectionCriteria
 import com.google.android.gms.fido.fido2.api.common.BrowserPublicKeyCredentialCreationOptions
 import com.google.android.gms.fido.fido2.api.common.BrowserPublicKeyCredentialRequestOptions
-import com.google.android.gms.fido.fido2.api.common.PublicKeyCredential
 import com.google.android.gms.fido.fido2.api.common.PublicKeyCredentialCreationOptions
-import com.google.android.gms.fido.fido2.api.common.PublicKeyCredentialDescriptor
 import com.google.android.gms.fido.fido2.api.common.PublicKeyCredentialRequestOptions
-import com.google.android.gms.fido.fido2.api.common.PublicKeyCredentialUserEntity
 import com.google.android.gms.fido.fido2.api.common.UserVerificationRequirement
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.microg.gms.fido.core.hybrid.controller.HybridAuthenticatorController
 import org.microg.gms.fido.core.hybrid.model.QrCodeData
-import org.microg.gms.fido.core.protocol.AttestationObject
 import org.microg.gms.fido.core.protocol.msgs.AuthenticatorGetAssertionRequest
 import org.microg.gms.fido.core.protocol.msgs.AuthenticatorGetAssertionResponse
 import org.microg.gms.fido.core.protocol.msgs.AuthenticatorGetInfoRequest
@@ -121,14 +114,12 @@ class HybridAuthenticateActivity : AppCompatActivity() {
             hybridAuthenticatorController = hybridAuthenticatorController ?: HybridAuthenticatorController(this@HybridAuthenticateActivity)
             try {
                 hybridAuthenticatorController?.startAuth(qrCodeData!!, handleAuthenticator = {
-                    runCatching {
-                        when (it) {
-                            is AuthenticatorMakeCredentialRequest -> handleMakeCredential(it)
-                            is AuthenticatorGetAssertionRequest -> handleGetAssertion(it)
-                            is AuthenticatorGetInfoRequest -> handleGetInfo(it)
-                            else -> null
-                        }
-                    }.getOrNull()
+                    when (it) {
+                        is AuthenticatorMakeCredentialRequest -> handleMakeCredential(it)
+                        is AuthenticatorGetAssertionRequest -> handleGetAssertion(it)
+                        is AuthenticatorGetInfoRequest -> handleGetInfo(it)
+                        else -> null
+                    }
                 }, completed = {
                     if (it) finishWithSuccess() else finishWithError("auth error")
                 })
@@ -172,16 +163,7 @@ class HybridAuthenticateActivity : AppCompatActivity() {
             waitingLauncher.launch(intent)
         }
 
-        val resultBytes = result.data?.getByteArrayExtra(FIDO2_KEY_CREDENTIAL_EXTRA) ?: throw RuntimeException("No result")
-        val publicKeyCredential = PublicKeyCredential.deserializeFromBytes(resultBytes)
-        val response = publicKeyCredential.response as? AuthenticatorAttestationResponse? ?: throw RuntimeException("Invalid result")
-        val attestationObject = AttestationObject.decode(response.attestationObject)
-
-        return AuthenticatorMakeCredentialResponse(
-            authData = attestationObject.authData,
-            fmt = attestationObject.fmt,
-            attStmt = attestationObject.attStmt
-        )
+        return HybridAuthenticatorResultParser.toMakeCredentialResponse(result)
     }
 
     private suspend fun handleGetAssertion(request: AuthenticatorGetAssertionRequest): AuthenticatorGetAssertionResponse {
@@ -207,19 +189,7 @@ class HybridAuthenticateActivity : AppCompatActivity() {
             waitingLauncher.launch(intent)
         }
 
-        val resultBytes = result.data?.getByteArrayExtra(FIDO2_KEY_CREDENTIAL_EXTRA) ?: throw RuntimeException("No result")
-        val publicKeyCredential = PublicKeyCredential.deserializeFromBytes(resultBytes)
-        val response = publicKeyCredential.response as? AuthenticatorAssertionResponse? ?: throw RuntimeException("Invalid result")
-        val userEntity = result.data?.getStringExtra(AuthenticatorActivity.KEY_USER_JSON)?.let { PublicKeyCredentialUserEntity.parseJson(it) }?:
-            response.userHandle?.let { PublicKeyCredentialUserEntity(it,  "", null, "") }
-
-        return AuthenticatorGetAssertionResponse(
-            credential = PublicKeyCredentialDescriptor("public-key", response.keyHandle, null),
-            authData = response.authenticatorData,
-            signature = response.signature,
-            user = userEntity,
-            numberOfCredentials = 1
-        )
+        return HybridAuthenticatorResultParser.toGetAssertionResponse(result)
     }
 
     private fun handleGetInfo(request: AuthenticatorGetInfoRequest): AuthenticatorGetInfoResponse {

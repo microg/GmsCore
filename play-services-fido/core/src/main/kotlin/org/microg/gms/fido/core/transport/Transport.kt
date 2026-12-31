@@ -10,5 +10,6 @@ enum class Transport {
     NFC,
     USB,
     SCREEN_LOCK,
-    HYBRID
+    HYBRID,
+    CREDENTIAL_MANAGER
 }

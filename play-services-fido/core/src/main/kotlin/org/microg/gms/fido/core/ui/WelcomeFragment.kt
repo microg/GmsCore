@@ -37,6 +37,10 @@ class WelcomeFragment : AuthenticatorActivityFragment() {
                         startTransportHandling(Transport.SCREEN_LOCK)
                         return@OnClickListener
                     }
+                    Transport.CREDENTIAL_MANAGER -> {
+                        startTransportHandling(Transport.CREDENTIAL_MANAGER)
+                        return@OnClickListener
+                    }
                 }
             } ?: R.id.openTransportSelectionFragment
             findNavController().navigate(next, arguments.withIsFirst(false))

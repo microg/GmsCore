@@ -36,6 +36,7 @@ import org.microg.gms.fido.core.transport.Transport.*
 import org.microg.gms.fido.core.transport.TransportHandler
 import org.microg.gms.fido.core.transport.TransportHandlerCallback
 import org.microg.gms.fido.core.transport.bluetooth.BluetoothTransportHandler
+import org.microg.gms.fido.core.transport.credentialmanager.CredentialManagerTransportSupport
 import org.microg.gms.fido.core.transport.hybrid.HybridTransportHandler
 import org.microg.gms.fido.core.transport.nfc.NfcTransportHandler
 import org.microg.gms.fido.core.transport.screenlock.ScreenLockTransportHandler
@@ -81,7 +82,7 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
             if (SDK_INT >= 21) HybridTransportHandler(this, this) else null,
             if (SDK_INT >= 21) UsbTransportHandler(this, this) else null,
             if (SDK_INT >= 23) ScreenLockTransportHandler(this, this) else null
-        )
+        ) + CredentialManagerTransportSupport.transportHandlers(this, source == SOURCE_HYBRID, this)
     }
 
     lateinit var callerPackage: String
@@ -281,7 +282,7 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
     fun finishWithSuccessResponse(response: AuthenticatorResponse, transport: Transport, user: PublicKeyCredentialUserEntity? = null) {
         Log.d(TAG, "Finish with success response: $response")
 
-        val shouldPersist = transport != HYBRID
+        val shouldPersist = CredentialManagerTransportSupport.shouldPersistKnownRegistration(transport)
         if (options is BrowserRequestOptions && shouldPersist) {
             database.insertPrivileged(callerPackage, callerSignature)
         }
@@ -460,7 +461,7 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
 
         const val KEY_CALLER = "caller"
 
-        val IMPLEMENTED_TRANSPORTS = setOf(USB, SCREEN_LOCK, NFC, HYBRID)
+        val IMPLEMENTED_TRANSPORTS = CredentialManagerTransportSupport.implementedTransports()
         val INSTANT_SUPPORTED_TRANSPORTS = setOf(SCREEN_LOCK)
     }
 }

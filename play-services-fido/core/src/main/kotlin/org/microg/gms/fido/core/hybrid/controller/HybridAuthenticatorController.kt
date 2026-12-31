@@ -39,6 +39,7 @@ import org.microg.gms.fido.core.protocol.msgs.Ctap2CommandCode
 import org.microg.gms.fido.core.protocol.msgs.Ctap2Request
 import org.microg.gms.fido.core.protocol.msgs.Ctap2Response
 import org.microg.gms.fido.core.transport.CtapStatus
+import org.microg.gms.fido.core.transport.CtapStatusException
 import java.io.ByteArrayInputStream
 import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
@@ -292,6 +293,11 @@ class HybridAuthenticatorController(context: Context) {
                 val responseBytes = byteArrayOf(0) + response.encodePayloadAsCbor().EncodeToBytes()
                 ws?.sendCtapResponse(responseBytes)
                 return responseBytes
+            } catch (e: CtapStatusException) {
+                // Return the specific CTAP status (e.g. user cancellation) instead of a generic failure.
+                Log.d(TAG, "CTAP error: ${e.status.fullDescription()}")
+                ws?.sendCtapResponse(byteArrayOf(e.status.code))
+                return null
             } catch (e: Exception) {
                 Log.w(TAG, "error handling request: ", e)
                 ws?.sendCtapResponse(byteArrayOf(CtapStatus.CTAP1_ERR_OTHER.code))

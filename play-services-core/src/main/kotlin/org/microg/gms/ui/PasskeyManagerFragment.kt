@@ -149,6 +149,7 @@ private fun transportLabelRes(transport: Transport): Int = when (transport) {
     Transport.NFC -> R.string.pref_passkey_manager_transport_nfc
     Transport.BLUETOOTH -> R.string.pref_passkey_manager_transport_bluetooth
     Transport.HYBRID -> R.string.pref_passkey_manager_transport_hybrid
+    Transport.CREDENTIAL_MANAGER -> R.string.pref_passkey_manager_transport_credential_manager
 }
 
 private fun truncateCredentialId(id: String): String {

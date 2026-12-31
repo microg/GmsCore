@@ -474,6 +474,7 @@ Please set up a password, PIN, or pattern lock screen."</string>
     <string name="pref_passkey_manager_transport_nfc">NFC</string>
     <string name="pref_passkey_manager_transport_bluetooth">Bluetooth</string>
     <string name="pref_passkey_manager_transport_hybrid">Hybrid</string>
+    <string name="pref_passkey_manager_transport_credential_manager">Credential Manager</string>
     <string name="pref_passkey_manager_credential_id_format_internal">ID: %1$s</string>
 
     <!-- In-app reach -->

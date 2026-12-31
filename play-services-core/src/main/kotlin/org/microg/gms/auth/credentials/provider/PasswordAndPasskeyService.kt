@@ -80,7 +80,10 @@ open class PasswordAndPasskeyService : CredentialProviderService() {
     private fun handlePublicKeyCredentialRequest(
         option: BeginGetPublicKeyCredentialOption,
         request: BeginGetCredentialRequest
-    ): List<CredentialEntry> = runCatching {
+    ): List<CredentialEntry> = if (CredentialProviderSelfCallGuard.isSelfGet(request, packageName)) {
+        // Avoid listing microG's own entries while microG queries Credential Manager.
+        emptyList()
+    } else runCatching {
         val options = JSONObject(option.requestJson).parsePublicKeyCredentialRequestOptions()
 
         var entries = Database(this).getKnownRegistrationInfo(options.rpId)
@@ -153,7 +156,10 @@ open class PasswordAndPasskeyService : CredentialProviderService() {
     private fun handleCreatePublicKeyCredential(
         request: BeginCreatePublicKeyCredentialRequest,
         callback: OutcomeReceiver<BeginCreateCredentialResponse, CreateCredentialException>
-    ) = runCatching {
+    ) = if (CredentialProviderSelfCallGuard.isSelfCreate(request, packageName)) {
+        // Avoid recursive creation when microG forwards a hybrid request to Credential Manager.
+        callback.onResult(BeginCreateCredentialResponse.Builder().build())
+    } else runCatching {
         val options = JSONObject(request.requestJson).parsePublicKeyCredentialCreationOptions()
 
         val pendingIntent = getPendingIntent(request.requestJson.hashCode())
