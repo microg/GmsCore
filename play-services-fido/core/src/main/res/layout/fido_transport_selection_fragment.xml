@@ -5,6 +5,7 @@
   -->
 
 <layout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools">
 
     <data>
@@ -35,6 +36,10 @@
 
         <variable
             name="onHybridClick"
+            type="android.view.View.OnClickListener" />
+
+        <variable
+            name="onCredentialManagerClick"
             type="android.view.View.OnClickListener" />
     </data>
 
@@ -226,6 +231,12 @@
                     android:background="?attr/colorPrimary" />
             </LinearLayout>
         </LinearLayout>
+
+        <include
+            android:id="@+id/credentialManagerOption"
+            layout="@layout/fido_transport_credential_manager_option"
+            app:data="@{data}"
+            app:onCredentialManagerClick="@{onCredentialManagerClick}" />
 
         <LinearLayout
             android:layout_width="match_parent"
