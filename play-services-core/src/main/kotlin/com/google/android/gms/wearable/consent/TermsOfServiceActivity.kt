@@ -1,18 +1,18 @@
-/**
- * SPDX-FileCopyrightText: 2025 microG Project Team
+/*
+ * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
  */
-
 package com.google.android.gms.wearable.consent
 
+import android.app.Activity
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
 
-class TermsOfServiceActivity : AppCompatActivity() {
-
+/** Completes the companion's mandatory setup step without an additional microG agreement. */
+class TermsOfServiceActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setResult(RESULT_CANCELED)
+        // Optional opt-ins remain off in getConsentStatus; account transfer authorizes separately.
+        setResult(RESULT_OK)
         finish()
     }
 }

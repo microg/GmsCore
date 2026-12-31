@@ -118,10 +118,7 @@ fun <T> Resolution.initiateFromBackgroundBlocking(context: Context, account: Acc
     when (this) {
         CryptAuthSyncKeys -> {
             Log.d(TAG, "Resolving account error by performing cryptauth sync keys call.")
-            runBlocking {
-                context.sendDeviceScreenlockState(account)
-            }
-            return retryFunction.run()
+            return if (runBlocking { context.sendDeviceScreenlockState(account) }) retryFunction.run() else null
         }
         is NoResolution -> {
             Log.w(TAG, "This account cannot be used with microG due to $reason")
@@ -148,10 +145,7 @@ fun <T> Resolution.initiateFromForegroundBlocking(context: Context, account: Acc
     when (this) {
         CryptAuthSyncKeys -> {
             Log.d(TAG, "Resolving account error by performing cryptauth sync keys call.")
-            runBlocking {
-                context.sendDeviceScreenlockState(account)
-            }
-            return retryFunction.run()
+            return if (runBlocking { context.sendDeviceScreenlockState(account) }) retryFunction.run() else null
         }
         is NoResolution -> {
             Log.w(TAG, "This account cannot be used with microG due to $reason")

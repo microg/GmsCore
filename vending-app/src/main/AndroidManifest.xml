@@ -92,6 +92,14 @@
             android:theme="@style/Theme.Dialog.NoActionBar"
             tools:targetApi="23" />
 
+        <!-- Wear OS companion setup launches the remote watch app chooser and waits for its result. -->
+        <activity android:name="com.google.android.finsky.activities.PlayRemoteSetupActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.finsky.PLAY_REMOTE_SETUP" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name="com.android.vending.licensing.LicensingService"
             android:permission="com.android.vending.CHECK_LICENSE"

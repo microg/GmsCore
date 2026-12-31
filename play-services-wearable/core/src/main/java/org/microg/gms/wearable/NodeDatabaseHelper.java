@@ -88,7 +88,16 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
             selection = "packageName = ? AND signatureDigest = ? AND host = ? AND path LIKE ?";
         }
         selection += " AND deleted=0 AND assetsPresent !=0";
-        return getReadableDatabase().rawQuery("SELECT host AS host,path AS path,data AS data,\'\' AS tags,assetname AS asset_key,assets_digest AS asset_id FROM dataItemsAndAssets WHERE " + selection, params);
+        Cursor cursor = getReadableDatabase().rawQuery("SELECT host AS host,path AS path,data AS data,\'\' AS tags,assetname AS asset_key,assets_digest AS asset_id FROM dataItemsAndAssets WHERE " + selection, params);
+        final int pathColumn = cursor.getColumnIndexOrThrow("path");
+        final int hostColumn = cursor.getColumnIndexOrThrow("host");
+        return new android.database.CursorWrapper(cursor) {
+            @Override public String getString(int column) {
+                if (column != pathColumn) return super.getString(column);
+                return new android.net.Uri.Builder().scheme("wear").authority(super.getString(hostColumn))
+                        .path(super.getString(pathColumn)).build().toString();
+            }
+        };
     }
 
     public synchronized Cursor getDataItemsByHostAndPath(String packageName, String signatureDigest, String host, String path) {
@@ -181,10 +190,9 @@ public class NodeDatabaseHelper extends SQLiteOpenHelper {
                 assetValues.put("assetname", asset.getKey());
                 db.insertWithOnConflict("assetrefs", "assetname", assetValues, SQLiteDatabase.CONFLICT_IGNORE);
             }
+            // Like stock GmsCore, an item without asset references is ready on creation; assetsReadyStatus has no row then.
             Cursor status = db.query("assetsReadyStatus", new String[]{"nowReady"}, "dataitems_id=?", new String[]{key}, null, null, null);
-            if (status.moveToNext()) {
-                record.assetsAreReady = status.getLong(0) != 0;
-            }
+            record.assetsAreReady = !status.moveToNext() || status.getLong(0) != 0;
             status.close();
         } else {
             record.assetsAreReady = false;

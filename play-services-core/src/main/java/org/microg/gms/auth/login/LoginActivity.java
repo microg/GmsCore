@@ -56,6 +56,7 @@ import org.microg.gms.auth.AuthManager;
 import org.microg.gms.auth.AuthRequest;
 import org.microg.gms.auth.AuthResponse;
 import org.microg.gms.checkin.CheckinManager;
+import org.microg.gms.cryptauth.EnrollmentAccountReceiver;
 import org.microg.gms.checkin.LastCheckinInfo;
 import org.microg.gms.common.Constants;
 import org.microg.gms.common.HttpFormClient;
@@ -372,6 +373,7 @@ public class LoginActivity extends AssistantActivity {
 
     private void saveAccount(Account account, AuthResponse response) {
         if (accountManager.addAccountExplicitly(account, response.token, null)) {
+            accountManager.setUserData(account, EnrollmentAccountReceiver.GENERATION_USERDATA, EnrollmentAccountReceiver.newGeneration());
             accountManager.setAuthToken(account, "SID", response.Sid);
             accountManager.setAuthToken(account, "LSID", response.LSid);
             accountManager.setUserData(account, "flags", "1");

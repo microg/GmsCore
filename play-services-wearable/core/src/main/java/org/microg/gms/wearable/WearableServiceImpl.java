@@ -18,7 +18,9 @@ package org.microg.gms.wearable;
 
 import android.content.Context;
 import android.net.Uri;
+import android.os.BadParcelableException;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
@@ -28,20 +30,33 @@ import android.util.Log;
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.wearable.Asset;
 import com.google.android.gms.wearable.ConnectionConfiguration;
+import com.google.android.gms.wearable.MessageOptions;
 import com.google.android.gms.wearable.internal.*;
 
 import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 public class WearableServiceImpl extends IWearableService.Stub {
     private static final String TAG = "GmsWearSvcImpl";
+    private static final String SERVICE_DESCRIPTOR = "com.google.android.gms.wearable.internal.IWearableService";
+    private static final String CALLBACKS_DESCRIPTOR = "com.google.android.gms.wearable.internal.IWearableCallbacks";
+    private static final int TRANSACTION_SEND_REQUEST = 58;
+    private static final int TRANSACTION_SEND_REQUEST_WITH_OPTIONS = 60;
+    private static final int TRANSACTION_RPC_RESPONSE = 34;
 
     private final Context context;
     private final String packageName;
     private final WearableImpl wearable;
     private final Handler mainHandler;
+    // RpcResponse callbacks are synchronous transactions into the client; never block the main looper on them.
+    private final ThreadPoolExecutor rpcCallbackExecutor = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(), runnable -> new Thread(runnable, "GmsWearRpcCallbacks"));
     private final CapabilityManager capabilities;
 
     public WearableServiceImpl(Context context, WearableImpl wearable, String packageName) {
@@ -50,6 +65,7 @@ public class WearableServiceImpl extends IWearableService.Stub {
         this.packageName = packageName;
         this.capabilities = new CapabilityManager(context, wearable, packageName);
         this.mainHandler = new Handler(context.getMainLooper());
+        this.rpcCallbackExecutor.allowCoreThreadTimeOut(true);
     }
 
     private void postMain(IWearableCallbacks callbacks, RemoteExceptionRunnable runnable) {
@@ -213,6 +229,40 @@ public class WearableServiceImpl extends IWearableService.Stub {
         });
     }
 
+    private void sendRequest(IBinder callbacks, String targetNodeId, String path, byte[] data, MessageOptions options) {
+        if (options == null) {
+            postRpcResponse(callbacks, 8, -1, new byte[0]);
+            return;
+        }
+        if (targetNodeId == null) {
+            postRpcResponse(callbacks, 4000, -1, new byte[0]);
+            return;
+        }
+        wearable.sendRequest(packageName, targetNodeId, path, data, options.priority,
+                (status, requestId, response) -> postRpcResponse(callbacks, status, requestId, response));
+    }
+
+    private void postRpcResponse(IBinder callbacks, int status, int requestId, byte[] response) {
+        rpcCallbackExecutor.execute(() -> {
+            Parcel data = Parcel.obtain();
+            Parcel reply = Parcel.obtain();
+            try {
+                data.writeInterfaceToken(CALLBACKS_DESCRIPTOR);
+                data.writeInt(1);
+                new RpcResponse(status, requestId, response).writeToParcel(data, 0);
+                if (!callbacks.transact(TRANSACTION_RPC_RESPONSE, data, reply, 0)) {
+                    throw new RemoteException("RpcResponse callback transaction is not implemented");
+                }
+                reply.readException();
+            } catch (RemoteException | RuntimeException e) {
+                Log.w(TAG, "Unable to deliver RpcResponse", e);
+            } finally {
+                reply.recycle();
+                data.recycle();
+            }
+        });
+    }
+
     @Override
     public void getFdForAsset(IWearableCallbacks callbacks, final Asset asset) throws RemoteException {
         Log.d(TAG, "getFdForAsset " + asset);
@@ -228,18 +278,19 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public void optInCloudSync(IWearableCallbacks callbacks, boolean enable) throws RemoteException {
-        callbacks.onStatus(Status.SUCCESS);
+        callbacks.onStatus(new Status(com.google.android.gms.common.api.CommonStatusCodes.API_NOT_CONNECTED));
     }
 
     @Override
     @Deprecated
     public void getCloudSyncOptInDone(IWearableCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getCloudSyncOptInDone");
+        callbacks.onGetCloudSyncOptInOutDoneResponse(new GetCloudSyncOptInOutDoneResponse(
+                com.google.android.gms.common.api.CommonStatusCodes.API_NOT_CONNECTED, false));
     }
 
     @Override
     public void setCloudSyncSetting(IWearableCallbacks callbacks, boolean enable) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: setCloudSyncSetting");
+        callbacks.onStatus(new Status(com.google.android.gms.common.api.CommonStatusCodes.API_NOT_CONNECTED));
     }
 
     @Override
@@ -249,7 +300,14 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public void getCloudSyncOptInStatus(IWearableCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getCloudSyncOptInStatus");
+        callbacks.onGetCloudSyncOptInStatusResponse(new GetCloudSyncOptInStatusResponse(
+                com.google.android.gms.common.api.CommonStatusCodes.API_NOT_CONNECTED, false, false));
+    }
+
+    @Override
+    public void getConsentStatus(IWearableCallbacks callbacks) throws RemoteException {
+        // Local setup has no additional microG agreement gate. This does not enable optional opt-ins.
+        callbacks.onConsentResponse(new ConsentResponse(0, true));
     }
 
     @Override
@@ -281,21 +339,14 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public void getConnectedCapability(IWearableCallbacks callbacks, String capability, int nodeFilter) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getConnectedCapability " + capability + ", " + nodeFilter);
-        postMain(callbacks, () -> {
-            List<NodeParcelable> nodes = new ArrayList<>();
-            for (String host : capabilities.getNodesForCapability(capability)) {
-                nodes.add(new NodeParcelable(host, host));
-            }
-            CapabilityInfoParcelable capabilityInfo = new CapabilityInfoParcelable(capability, nodes);
-            callbacks.onGetCapabilityResponse(new GetCapabilityResponse(0, capabilityInfo));
-        });
+        Log.d(TAG, "getConnectedCapability: " + capability + ", " + nodeFilter);
+        postMain(callbacks, () -> callbacks.onGetCapabilityResponse(new GetCapabilityResponse(0, capabilities.getCapability(capability, nodeFilter))));
     }
 
     @Override
     public void getAllCapabilities(IWearableCallbacks callbacks, int nodeFilter) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getConnectedCapaibilties: " + nodeFilter);
-        callbacks.onGetAllCapabilitiesResponse(new GetAllCapabilitiesResponse());
+        Log.d(TAG, "getAllCapabilities: " + nodeFilter);
+        postMain(callbacks, () -> callbacks.onGetAllCapabilitiesResponse(new GetAllCapabilitiesResponse(0, capabilities.getAllCapabilities(nodeFilter))));
     }
 
     @Override
@@ -323,7 +374,7 @@ public class WearableServiceImpl extends IWearableService.Stub {
     @Override
     public void addListener(IWearableCallbacks callbacks, AddListenerRequest request) throws RemoteException {
         if (request.listener != null) {
-            wearable.addListener(packageName, request.listener, request.intentFilters);
+            wearable.addListener(packageName, request.listener, request.intentFilters, request.channelTokenString);
         }
         callbacks.onStatus(Status.SUCCESS);
     }
@@ -379,8 +430,8 @@ public class WearableServiceImpl extends IWearableService.Stub {
     }
 
     @Override
-    public void openChannel(IWearableCallbacks callbacks, String s1, String s2) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: openChannel; " + s1 + ", " + s2);
+    public void openChannel(IWearableCallbacks callbacks, String nodeId, String path) throws RemoteException {
+        postNetwork(callbacks, () -> wearable.openChannel(packageName, nodeId, path, callbacks));
     }
 
     /*
@@ -388,39 +439,74 @@ public class WearableServiceImpl extends IWearableService.Stub {
      */
 
     @Override
-    public void closeChannel(IWearableCallbacks callbacks, String s) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: closeChannel: " + s);
+    public void closeChannel(IWearableCallbacks callbacks, String token) throws RemoteException {
+        closeChannelWithError(callbacks, token, 0);
     }
 
     @Override
-    public void closeChannelWithError(IWearableCallbacks callbacks, String s, int errorCode) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: closeChannelWithError:" + s + ", " + errorCode);
-
+    public void closeChannelWithError(IWearableCallbacks callbacks, String token, int errorCode) throws RemoteException {
+        postNetwork(callbacks, () -> callbacks.onCloseChannelResponse(new CloseChannelResponse(wearable.closeChannel(packageName, token, errorCode))));
     }
 
     @Override
-    public void getChannelInputStream(IWearableCallbacks callbacks, IChannelStreamCallbacks channelCallbacks, String s) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getChannelInputStream: " + s);
+    public void getChannelInputStream(IWearableCallbacks callbacks, IChannelStreamCallbacks channelCallbacks, String token) throws RemoteException {
+        postNetwork(callbacks, () -> {
+            ParcelFileDescriptor fd = null;
+            try {
+                fd = wearable.channelInput(packageName, token, channelCallbacks);
+                callbacks.onGetChannelInputStreamResponse(new GetChannelInputStreamResponse(0, fd));
+            } catch (IOException e) {
+                callbacks.onGetChannelInputStreamResponse(new GetChannelInputStreamResponse(13, null));
+            } finally {
+                if (fd != null) try { fd.close(); } catch (IOException ignored) {}
+            }
+        });
     }
 
     @Override
-    public void getChannelOutputStream(IWearableCallbacks callbacks, IChannelStreamCallbacks channelCallbacks, String s) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: getChannelOutputStream: " + s);
+    public void getChannelOutputStream(IWearableCallbacks callbacks, IChannelStreamCallbacks channelCallbacks, String token) throws RemoteException {
+        postNetwork(callbacks, () -> {
+            ParcelFileDescriptor fd = null;
+            try {
+                fd = wearable.channelOutput(packageName, token, channelCallbacks);
+                callbacks.onGetChannelOutputStreamResponse(new GetChannelOutputStreamResponse(0, fd));
+            } catch (IOException e) {
+                callbacks.onGetChannelOutputStreamResponse(new GetChannelOutputStreamResponse(13, null));
+            } finally {
+                if (fd != null) try { fd.close(); } catch (IOException ignored) {}
+            }
+        });
     }
 
     @Override
-    public void writeChannelInputToFd(IWearableCallbacks callbacks, String s, ParcelFileDescriptor fd) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: writeChannelInputToFd: " + s);
+    public void writeChannelInputToFd(IWearableCallbacks callbacks, String token, ParcelFileDescriptor fd) throws RemoteException {
+        postNetwork(callbacks, () -> {
+            try {
+                wearable.receiveChannelFile(packageName, token, fd);
+                callbacks.onChannelReceiveFileResponse(new ChannelReceiveFileResponse(0));
+            } catch (IOException e) {
+                if (fd != null) try { fd.close(); } catch (IOException ignored) {}
+                callbacks.onChannelReceiveFileResponse(new ChannelReceiveFileResponse(13));
+            }
+        });
     }
 
     @Override
-    public void readChannelOutputFromFd(IWearableCallbacks callbacks, String s, ParcelFileDescriptor fd, long l1, long l2) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: readChannelOutputFromFd: " + s + ", " + l1 + ", " + l2);
+    public void readChannelOutputFromFd(IWearableCallbacks callbacks, String token, ParcelFileDescriptor fd, long offset, long length) throws RemoteException {
+        postNetwork(callbacks, () -> {
+            try {
+                wearable.sendChannelFile(packageName, token, fd, offset, length);
+                callbacks.onChannelSendFileResponse(new ChannelSendFileResponse(0));
+            } catch (IOException e) {
+                if (fd != null) try { fd.close(); } catch (IOException ignored) {}
+                callbacks.onChannelSendFileResponse(new ChannelSendFileResponse(13));
+            }
+        });
     }
 
     @Override
     public void syncWifiCredentials(IWearableCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "unimplemented Method: syncWifiCredentials");
+        callbacks.onStatus(new Status(com.google.android.gms.common.api.CommonStatusCodes.API_NOT_CONNECTED));
     }
 
     /*
@@ -471,7 +557,28 @@ public class WearableServiceImpl extends IWearableService.Stub {
 
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+        int start = data.dataPosition();
         if (super.onTransact(code, data, reply, flags)) return true;
+        if (code == TRANSACTION_SEND_REQUEST || code == TRANSACTION_SEND_REQUEST_WITH_OPTIONS) {
+            // The generated stub consumes the descriptor even for unrecognized transactions.
+            data.setDataPosition(start);
+            data.enforceInterface(SERVICE_DESCRIPTOR);
+            IBinder callbacks = data.readStrongBinder();
+            if (callbacks == null) {
+                throw new IllegalArgumentException("Missing sendRequest callback");
+            }
+            String targetNodeId = data.readString();
+            String path = data.readString();
+            byte[] payload = data.createByteArray();
+            MessageOptions options = code == TRANSACTION_SEND_REQUEST ? new MessageOptions(0)
+                    : (data.readInt() == 0 ? null : MessageOptions.CREATOR.createFromParcel(data));
+            if (data.dataAvail() != 0) {
+                throw new BadParcelableException("Unexpected trailing sendRequest arguments");
+            }
+            sendRequest(callbacks, targetNodeId, path, payload, options);
+            reply.writeNoException();
+            return true;
+        }
         Log.d(TAG, "onTransact [unknown]: " + code + ", " + data + ", " + flags);
         return false;
     }

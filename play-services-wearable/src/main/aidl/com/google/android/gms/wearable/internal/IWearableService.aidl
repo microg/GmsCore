@@ -71,6 +71,7 @@ interface IWearableService {
     void setCloudSyncSetting(IWearableCallbacks callbacks, boolean enable) = 49;
     void getCloudSyncSetting(IWearableCallbacks callbacks) = 50;
     void getCloudSyncOptInStatus(IWearableCallbacks callbacks) = 51;
+    void getConsentStatus(IWearableCallbacks callbacks) = 64;
 
     void sendRemoteCommand(IWearableCallbacks callbacks, byte b) = 52;
 

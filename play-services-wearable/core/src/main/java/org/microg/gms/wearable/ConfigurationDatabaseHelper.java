@@ -91,7 +91,7 @@ public class ConfigurationDatabaseHelper extends SQLiteOpenHelper {
         }
         contentValues.put("connectionType", config.type);
         contentValues.put("role", config.role);
-        contentValues.put("connectionEnabled", true);
+        contentValues.put("connectionEnabled", config.enabled);
         contentValues.put("nodeId", config.nodeId);
         if (oldNodeId == null) {
             getWritableDatabase().insert(TABLE_NAME, null, contentValues);
@@ -116,6 +116,10 @@ public class ConfigurationDatabaseHelper extends SQLiteOpenHelper {
 
     public void setEnabledState(String name, boolean enabled) {
         getWritableDatabase().execSQL("UPDATE connectionConfigurations SET connectionEnabled=? WHERE name=?", new String[]{enabled ? "1" : "0", name});
+    }
+
+    public void setNodeId(String name, String nodeId) {
+        getWritableDatabase().execSQL("UPDATE connectionConfigurations SET nodeId=? WHERE name=?", new String[]{nodeId, name == null ? NULL_STRING : name});
     }
 
     public int deleteConfiguration(String name) {
