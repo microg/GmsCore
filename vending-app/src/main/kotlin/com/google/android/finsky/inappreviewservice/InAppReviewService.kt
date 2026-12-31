@@ -45,11 +45,12 @@ class InAppReviewServiceImpl(val context: Context) : IInAppReviewService.Stub() 
         }.let {
             PendingIntentCompat.getActivity(context, 0, it, FLAG_UPDATE_CURRENT, false)
         }
-        val bundle = Bundle()
-        bundle.putBoolean("is_review_no_op", false)
-        bundle.putParcelable("confirmation_intent", pendingIntent)
+        val result = Bundle().apply {
+            putBoolean("is_review_no_op", true)
+            putParcelable("confirmation_intent", pendingIntent)
+        }
         try {
-            callback?.onResult(bundle)
+            callback?.onResult(result)
         } catch (e: Exception) {
             Log.w(TAG, "Exception on in-app review service", e)
         }
