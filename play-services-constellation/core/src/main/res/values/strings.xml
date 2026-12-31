@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2026 microG Project Team
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+<resources>
+    <string name="phone_number_verification_title">Phone number verification</string>
+    <string name="phone_number_verification_summary">Allow Google apps such as Google Messages to verify this device\'s SIM phone number for RCS and messaging features.</string>
+    <string name="phone_number_verification_last_use_category">Recent verification</string>
+    <string name="phone_number_verification_result_success">Verified</string>
+    <string name="phone_number_verification_result_failure">Verification failed</string>
+</resources>
