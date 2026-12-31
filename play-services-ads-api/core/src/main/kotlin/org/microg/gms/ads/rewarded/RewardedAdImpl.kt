@@ -30,7 +30,12 @@ class RewardedAdImpl(context: Context?, str: String?, adapterCreator: IAdapterCr
     private fun load(request: AdRequestParcel, callback: IRewardedAdLoadCallback, interstitial: Boolean) {
         Handler(Looper.getMainLooper()).post {
             try {
-                callback.onAdLoadError(AdErrorParcel().apply { code = CommonStatusCodes.INTERNAL_ERROR; message = "Not supported" })
+                callback.onAdLoadError(AdErrorParcel().apply {
+                    code = CommonStatusCodes.INTERNAL_ERROR
+                    message = "Not supported"
+                    domain = "com.google.android.gms.ads"
+                    responseInfo = ResponseInfoImpl()
+                })
             } catch (e: RemoteException) {
                 Log.w(TAG, e)
             }
@@ -105,4 +110,3 @@ class RewardedAdImpl(context: Context?, str: String?, adapterCreator: IAdapterCr
         Log.d(TAG, "setImmersiveMode($enabled)")
     }
 }
-
