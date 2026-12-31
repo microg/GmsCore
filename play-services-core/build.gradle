@@ -163,10 +163,6 @@ android {
         }
     }
 
-    testOptions {
-        unitTests.includeAndroidResources = true
-    }
-
     lintOptions {
         disable 'MissingTranslation', 'GetLocales', 'InvalidPackage', 'BatteryLife', 'ImpliedQuantity', 'MissingQuantity', 'InvalidWakeLockTag', 'UniquePermission', 'ProtectedPermissions', 'AppLinkUrlError'
         // FIXME: Requires newer kotlin
