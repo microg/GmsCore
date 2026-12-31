@@ -286,6 +286,12 @@ class DeviceOrientationManager(private val context: Context, override val lifecy
         else handlerThread?.looper?.quit()
         context.getSystemService<SensorManager>()?.unregisterListener(this)
         started = false
+        synchronized(appOpsLock) {
+            for (oldAppOp in currentAppOps) {
+                context.finishAppOp(AppOpsManager.OPSTR_MONITOR_LOCATION, oldAppOp)
+            }
+            currentAppOps = emptySet()
+        }
     }
 
     fun dump(writer: PrintWriter) {
