@@ -210,6 +210,7 @@ class LocationRequestManager(private val context: Context, override val lifecycl
     }
 
     private fun updateAppOps() {
+        var highPowerChanged = false
         synchronized(appOpsLock) {
             val newAppOps = mutableMapOf<ClientIdentity, Boolean>()
             val merged = binderRequests.values + pendingIntentRequests.values
@@ -222,6 +223,10 @@ class LocationRequestManager(private val context: Context, override val lifecycl
                 }
             }
             Log.d(TAG, "Updating app ops for location requests, change attribution to: ${newAppOps.keys.map { it.packageName }.joinToString().takeIf { it.isNotEmpty() } ?: "none"}")
+
+            val oldHighPower = currentAppOps.filterValues { it }.keys
+            val newHighPower = newAppOps.filterValues { it }.keys
+            highPowerChanged = oldHighPower != newHighPower
 
             for (oldAppOp in currentAppOps) {
                 context.finishAppOp(AppOpsManager.OPSTR_MONITOR_LOCATION, oldAppOp.key)
@@ -236,6 +241,13 @@ class LocationRequestManager(private val context: Context, override val lifecycl
                 }
             }
             currentAppOps = newAppOps
+        }
+        if (highPowerChanged && SDK_INT <= 30) {
+            try {
+                context.sendBroadcast(Intent(HIGH_POWER_REQUEST_CHANGE_ACTION))
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not send $HIGH_POWER_REQUEST_CHANGE_ACTION broadcast", e)
+            }
         }
     }
 
@@ -306,6 +318,7 @@ class LocationRequestManager(private val context: Context, override val lifecycl
         binderRequests.clear()
         pendingIntentRequests.clear()
         recalculateRequests()
+        updateAppOps()
     }
 
     fun start() {
@@ -340,6 +353,7 @@ class LocationRequestManager(private val context: Context, override val lifecycl
             if (SDK_INT >= 29) Manifest.permission.ACCESS_BACKGROUND_LOCATION else null
         )
         const val CACHE_TYPE = 1
+        private const val HIGH_POWER_REQUEST_CHANGE_ACTION = "android.location.HIGH_POWER_REQUEST_CHANGE"
 
         private class LocationRequestHolderParcelable(
             val clientIdentity: ClientIdentity,
