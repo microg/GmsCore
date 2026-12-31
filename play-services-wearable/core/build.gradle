@@ -5,6 +5,7 @@
 
 apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
+apply plugin: 'com.squareup.wire'
 apply plugin: 'maven-publish'
 apply plugin: 'signing'
 
@@ -14,7 +15,14 @@ dependencies {
     implementation project(':play-services-location')
     implementation project(':play-services-wearable')
 
-    implementation "org.microg:wearable:$wearableVersion"
+    implementation "com.squareup.wire:wire-runtime:$wireVersion"
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+wire {
+    java {
+    }
 }
 
 android {
@@ -35,6 +43,10 @@ android {
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
     }
 
     lintOptions {

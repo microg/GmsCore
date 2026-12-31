@@ -1,17 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 package org.microg.gms.wearable;
@@ -21,104 +10,163 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.text.TextUtils;
 
 import com.google.android.gms.wearable.ConnectionConfiguration;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 public class ConfigurationDatabaseHelper extends SQLiteOpenHelper {
 
     public static final String NULL_STRING = "NULL_STRING";
     public static final String TABLE_NAME = "connectionConfigurations";
     public static final String BY_NAME = "name=?";
+    private static final int VERSION = 3;
 
     public ConfigurationDatabaseHelper(Context context) {
-        super(context, "connectionconfig.db", null, 2);
+        this(context, "connectionconfig.db");
+    }
+
+    public ConfigurationDatabaseHelper(Context context, String dbName) {
+        super(context, dbName, null, VERSION);
     }
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE connectionConfigurations (_id INTEGER PRIMARY KEY AUTOINCREMENT,androidId TEXT,name TEXT NOT NULL,pairedBtAddress TEXT NOT NULL,connectionType INTEGER NOT NULL,role INTEGER NOT NULL,connectionEnabled INTEGER NOT NULL,nodeId TEXT, UNIQUE(name) ON CONFLICT REPLACE);");
+        db.execSQL("CREATE TABLE connectionConfigurations (" +
+                "_id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                "androidId TEXT," +
+                "name TEXT NOT NULL," +
+                "pairedBtAddress TEXT NOT NULL," +
+                "connectionType INTEGER NOT NULL," +
+                "role INTEGER NOT NULL," +
+                "connectionEnabled INTEGER NOT NULL," +
+                "nodeId TEXT," +
+                "peerNodeId TEXT," +
+                "packageName TEXT," +
+                "dataItemSyncEnabled INTEGER NOT NULL DEFAULT 1," +
+                "UNIQUE(name) ON CONFLICT REPLACE);");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 3) {
+            try {
+                db.execSQL("ALTER TABLE connectionConfigurations ADD COLUMN peerNodeId TEXT;");
+            } catch (Exception ignored) {
+            }
+            try {
+                db.execSQL("ALTER TABLE connectionConfigurations ADD COLUMN packageName TEXT;");
+            } catch (Exception ignored) {
+            }
+            try {
+                db.execSQL("ALTER TABLE connectionConfigurations ADD COLUMN dataItemSyncEnabled INTEGER NOT NULL DEFAULT 1;");
+            } catch (Exception ignored) {
+            }
+        }
+    }
 
+    private static String nullableColumn(Cursor cursor, String columnName) {
+        int idx = cursor.getColumnIndex(columnName);
+        if (idx < 0 || cursor.isNull(idx)) return null;
+        String v = cursor.getString(idx);
+        return NULL_STRING.equals(v) ? null : v;
     }
 
     private static ConnectionConfiguration configFromCursor(final Cursor cursor) {
-        String name = cursor.getString(cursor.getColumnIndexOrThrow("name"));
-        String pairedBtAddress = cursor.getString(cursor.getColumnIndexOrThrow("pairedBtAddress"));
+        String name = nullableColumn(cursor, "name");
+        String pairedBtAddress = nullableColumn(cursor, "pairedBtAddress");
         int connectionType = cursor.getInt(cursor.getColumnIndexOrThrow("connectionType"));
         int role = cursor.getInt(cursor.getColumnIndexOrThrow("role"));
-        int enabled = cursor.getInt(cursor.getColumnIndexOrThrow("connectionEnabled"));
-        String nodeId = cursor.getString(cursor.getColumnIndexOrThrow("nodeId"));
-        if (NULL_STRING.equals(name)) name = null;
-        if (NULL_STRING.equals(pairedBtAddress)) pairedBtAddress = null;
-        return new ConnectionConfiguration(name, pairedBtAddress, connectionType, role, enabled > 0, nodeId);
+        boolean enabled = cursor.getInt(cursor.getColumnIndexOrThrow("connectionEnabled")) > 0;
+        String nodeId = nullableColumn(cursor, "nodeId");
+        String peerNodeId = nullableColumn(cursor, "peerNodeId");
+        String packageName = nullableColumn(cursor, "packageName");
+        int syncIdx = cursor.getColumnIndex("dataItemSyncEnabled");
+        boolean dataItemSyncEnabled = syncIdx < 0 || cursor.getInt(syncIdx) > 0;
+
+        ConnectionConfiguration cfg = new ConnectionConfiguration(name, pairedBtAddress, connectionType, role, enabled, false, peerNodeId, true, nodeId, packageName);
+        cfg.dataItemSyncEnabled = dataItemSyncEnabled;
+        return cfg;
     }
 
-    public ConnectionConfiguration getConfiguration(String name) {
+    public synchronized ConnectionConfiguration getConfiguration(String name) {
+        if (name == null) return null;
         Cursor cursor = getReadableDatabase().query(TABLE_NAME, null, BY_NAME, new String[]{name}, null, null, null);
         ConnectionConfiguration config = null;
         if (cursor != null) {
-            if (cursor.moveToNext())
-                config = configFromCursor(cursor);
-            cursor.close();
+            try {
+                if (cursor.moveToNext()) {
+                    config = configFromCursor(cursor);
+                }
+            } finally {
+                cursor.close();
+            }
         }
         return config;
     }
 
-    public void putConfiguration(ConnectionConfiguration config) {
+    public synchronized void putConfiguration(ConnectionConfiguration config) {
         putConfiguration(config, null);
     }
 
-    public void putConfiguration(ConnectionConfiguration config, String oldNodeId) {
+    public synchronized void putConfiguration(ConnectionConfiguration config, String oldNodeId) {
+        if (config == null) return;
         ContentValues contentValues = new ContentValues();
-        if (config.name != null) {
-            contentValues.put("name", config.name);
-        } else if (config.role == 2) {
-            contentValues.put("name", "server");
+        String effectiveName;
+        if (!TextUtils.isEmpty(config.name)) {
+            effectiveName = config.name;
+        } else if (config.role == ConnectionConfiguration.ROLE_SERVER) {
+            effectiveName = "server";
+        } else if (!TextUtils.isEmpty(config.address)) {
+            effectiveName = config.address;
         } else {
-            contentValues.put("name", "NULL_STRING");
+            effectiveName = NULL_STRING;
         }
-        if (config.address != null) {
-            contentValues.put("pairedBtAddress", config.address);
-        } else {
-            contentValues.put("pairedBtAddress", "NULL_STRING");
-        }
+        contentValues.put("name", effectiveName);
+        contentValues.put("pairedBtAddress", config.address != null ? config.address : NULL_STRING);
         contentValues.put("connectionType", config.type);
         contentValues.put("role", config.role);
-        contentValues.put("connectionEnabled", true);
+        contentValues.put("connectionEnabled", config.enabled ? 1 : 0);
         contentValues.put("nodeId", config.nodeId);
+        contentValues.put("peerNodeId", config.peerNodeId);
+        contentValues.put("packageName", config.packageName);
+        contentValues.put("dataItemSyncEnabled", config.dataItemSyncEnabled ? 1 : 0);
         if (oldNodeId == null) {
-            getWritableDatabase().insert(TABLE_NAME, null, contentValues);
+            getWritableDatabase().insertWithOnConflict(TABLE_NAME, null, contentValues, SQLiteDatabase.CONFLICT_REPLACE);
         } else {
-            getWritableDatabase().update(TABLE_NAME, contentValues, "nodeId=?", new String[]{oldNodeId});
-        }
-    }
-
-    public ConnectionConfiguration[] getAllConfigurations() {
-        Cursor cursor = getReadableDatabase().query(TABLE_NAME, null, null, null, null, null, null);
-        if (cursor != null) {
-            List<ConnectionConfiguration> configurations = new ArrayList<ConnectionConfiguration>();
-            while (cursor.moveToNext()) {
-                configurations.add(configFromCursor(cursor));
+            int updated = getWritableDatabase().update(TABLE_NAME, contentValues, "nodeId=?", new String[]{oldNodeId});
+            if (updated == 0) {
+                getWritableDatabase().insertWithOnConflict(TABLE_NAME, null, contentValues, SQLiteDatabase.CONFLICT_REPLACE);
             }
-            cursor.close();
-            return configurations.toArray(new ConnectionConfiguration[configurations.size()]);
-        } else {
-            return null;
         }
     }
 
-    public void setEnabledState(String name, boolean enabled) {
-        getWritableDatabase().execSQL("UPDATE connectionConfigurations SET connectionEnabled=? WHERE name=?", new String[]{enabled ? "1" : "0", name});
+    public synchronized ConnectionConfiguration[] getAllConfigurations() {
+        Cursor cursor = getReadableDatabase().query(TABLE_NAME, null, null, null, null, null, null);
+        List<ConnectionConfiguration> configurations = new ArrayList<ConnectionConfiguration>();
+        if (cursor != null) {
+            try {
+                while (cursor.moveToNext()) {
+                    configurations.add(configFromCursor(cursor));
+                }
+            } finally {
+                cursor.close();
+            }
+        }
+        return configurations.toArray(new ConnectionConfiguration[0]);
     }
 
-    public int deleteConfiguration(String name) {
+    public synchronized void setEnabledState(String name, boolean enabled) {
+        if (name == null) return;
+        ContentValues cv = new ContentValues();
+        cv.put("connectionEnabled", enabled ? 1 : 0);
+        getWritableDatabase().update(TABLE_NAME, cv, BY_NAME, new String[]{name});
+    }
+
+    public synchronized int deleteConfiguration(String name) {
+        if (name == null) return 0;
         return getWritableDatabase().delete(TABLE_NAME, BY_NAME, new String[]{name});
     }
 }

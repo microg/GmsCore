@@ -1,17 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 package com.google.android.gms.wearable;
@@ -19,7 +8,17 @@ package com.google.android.gms.wearable;
 import org.microg.safeparcel.AutoSafeParcelable;
 import org.microg.safeparcel.SafeParceled;
 
+import java.util.Arrays;
+import java.util.List;
+
 public class ConnectionConfiguration extends AutoSafeParcelable {
+    public static final int TYPE_BLUETOOTH_CLASSIC = 1;
+    public static final int TYPE_NETWORK = 2;
+    public static final int TYPE_BLUETOOTH_LE = 3;
+    public static final int TYPE_WEAR_OS_3_BTC = 5;
+
+    public static final int ROLE_CLIENT = 1;
+    public static final int ROLE_SERVER = 2;
 
     @SafeParceled(1)
     private int versionCode = 1;
@@ -41,6 +40,16 @@ public class ConnectionConfiguration extends AutoSafeParcelable {
     public boolean btlePriority = true;
     @SafeParceled(10)
     public String nodeId;
+    @SafeParceled(11)
+    public String packageName;
+    @SafeParceled(12)
+    public int connectionRetryStrategy = 0;
+    @SafeParceled(value = 13, subClass = String.class)
+    public List<String> allowedConfigPackages;
+    @SafeParceled(14)
+    public boolean migrating = false;
+    @SafeParceled(15)
+    public boolean dataItemSyncEnabled = true;
 
     private ConnectionConfiguration() {
         name = address = null;
@@ -65,19 +74,57 @@ public class ConnectionConfiguration extends AutoSafeParcelable {
         this.nodeId = nodeId;
     }
 
+    public ConnectionConfiguration(String name, String address, int type, int role, boolean enabled, boolean connected, String peerNodeId, boolean btlePriority, String nodeId, String packageName) {
+        this.name = name;
+        this.address = address;
+        this.type = type;
+        this.role = role;
+        this.enabled = enabled;
+        this.connected = connected;
+        this.peerNodeId = peerNodeId;
+        this.btlePriority = btlePriority;
+        this.nodeId = nodeId;
+        this.packageName = packageName;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof ConnectionConfiguration)) return false;
+        ConnectionConfiguration that = (ConnectionConfiguration) o;
+        return type == that.type
+                && role == that.role
+                && enabled == that.enabled
+                && btlePriority == that.btlePriority
+                && migrating == that.migrating
+                && dataItemSyncEnabled == that.dataItemSyncEnabled
+                && (name != null ? name.equals(that.name) : that.name == null)
+                && (address != null ? address.equals(that.address) : that.address == null);
+    }
+
+    @Override
+    public int hashCode() {
+        return Arrays.hashCode(new Object[]{name, address, type, role, enabled, btlePriority, migrating, dataItemSyncEnabled});
+    }
+
     @Override
     public String toString() {
-        final StringBuilder sb = new StringBuilder("ConnectionConfiguration{");
-        sb.append("name='").append(name).append('\'');
-        sb.append(", address='").append(address).append('\'');
-        sb.append(", type=").append(type);
-        sb.append(", role=").append(role);
-        sb.append(", enabled=").append(enabled);
-        sb.append(", connected=").append(connected);
-        sb.append(", peerNodeId='").append(peerNodeId).append('\'');
-        sb.append(", btlePriority=").append(btlePriority);
-        sb.append(", nodeId='").append(nodeId).append('\'');
-        sb.append('}');
+        final StringBuilder sb = new StringBuilder("ConnectionConfiguration[");
+        sb.append("Name=").append(name);
+        sb.append(", Address=").append(address);
+        sb.append(", Type=").append(type);
+        sb.append(", Role=").append(role);
+        sb.append(", Enabled=").append(enabled);
+        sb.append(", IsConnected=").append(connected);
+        sb.append(", PeerNodeId=").append(peerNodeId);
+        sb.append(", BtlePriority=").append(btlePriority);
+        sb.append(", NodeId=").append(nodeId);
+        sb.append(", PackageName=").append(packageName);
+        sb.append(", ConnectionRetryStrategy=").append(connectionRetryStrategy);
+        sb.append(", allowedConfigPackages=").append(allowedConfigPackages);
+        sb.append(", Migrating=").append(migrating);
+        sb.append(", DataItemSyncEnabled=").append(dataItemSyncEnabled);
+        sb.append(']');
         return sb.toString();
     }
 

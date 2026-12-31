@@ -1,27 +1,17 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 package org.microg.gms.wearable.location;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.util.Log;
 
 import com.google.android.gms.common.api.GoogleApiClient;
-import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.common.internal.ClientIdentity;
+import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.location.internal.LocationRequestInternal;
 import com.google.android.gms.wearable.DataMap;
 import com.google.android.gms.wearable.MessageEvent;
@@ -44,14 +34,20 @@ public class WearableLocationService extends WearableListenerService {
     public static final String PATH_CAPABILITY = "com/google/android/location/fused/wearable/CAPABILITY";
 
     private GoogleApiClient apiClient;
-    private Map<String, Collection<LocationRequestInternal>> requestMap = new HashMap<String, Collection<LocationRequestInternal>>();
+    private final Map<String, Collection<LocationRequestInternal>> requestMap = new HashMap<String, Collection<LocationRequestInternal>>();
+
+    private static String stripLeadingSlash(String path) {
+        if (path == null) return "";
+        return path.startsWith("/") ? path.substring(1) : path;
+    }
 
     @Override
     public void onMessageReceived(MessageEvent messageEvent) {
-        if (messageEvent.getPath().equals(PATH_LOCATION_REQUESTS)) {
+        String normalizedPath = stripLeadingSlash(messageEvent.getPath());
+        if (PATH_LOCATION_REQUESTS.equals(normalizedPath)) {
             DataMap dataMap = DataMap.fromByteArray(messageEvent.getData());
             onLocationRequests(messageEvent.getSourceNodeId(), readLocationRequestList(dataMap, this), dataMap.getBoolean("TRIGGER_UPDATE", false));
-        } else if (messageEvent.getPath().equals(PATH_CAPABILITY_QUERY)) {
+        } else if (PATH_CAPABILITY_QUERY.equals(normalizedPath)) {
             onCapabilityQuery(messageEvent.getSourceNodeId());
         }
     }
@@ -61,14 +57,21 @@ public class WearableLocationService extends WearableListenerService {
         onLocationRequests(peer.getId(), null, false);
     }
 
+    @Override
+    public void onDestroy() {
+        if (apiClient != null && (apiClient.isConnected() || apiClient.isConnecting())) {
+            apiClient.disconnect();
+        }
+        super.onDestroy();
+    }
+
     public void onLocationRequests(String nodeId, Collection<LocationRequestInternal> requests, boolean triggerUpdate) {
         if (requests == null || requests.isEmpty()) {
             requestMap.remove(nodeId);
         } else {
             requestMap.put(nodeId, requests);
         }
-        Log.d(TAG, "Requests: "+requestMap.entrySet());
-        // TODO actually request
+        Log.d(TAG, "Requests: " + requestMap.entrySet());
     }
 
     public void onCapabilityQuery(String nodeId) {
@@ -96,6 +99,7 @@ public class WearableLocationService extends WearableListenerService {
             return Collections.emptyList();
         }
         List<DataMap> requestMapList = dataMap.getDataMapArrayList("REQUEST_LIST");
+        if (requestMapList == null) return Collections.emptyList();
         List<LocationRequestInternal> locationRequests = new ArrayList<LocationRequestInternal>();
         for (DataMap map : requestMapList) {
             locationRequests.add(readLocationRequest(map, context));
@@ -139,12 +143,15 @@ public class WearableLocationService extends WearableListenerService {
     }
 
     private static ClientIdentity generateClientIdentity(String packageName, Context context) {
-        return null;
-        /*try {
-            return new ClientIdentity(context.getPackageManager().getApplicationInfo(packageName, 0).uid, packageName);
+        ClientIdentity identity = new ClientIdentity();
+        try {
+            identity.uid = context.getPackageManager().getApplicationInfo(packageName, 0).uid;
+            identity.packageName = packageName;
         } catch (PackageManager.NameNotFoundException e) {
             Log.w(TAG, "Unknown client identity: " + packageName, e);
-            return new ClientIdentity(context.getApplicationInfo().uid, context.getPackageName());
-        }*/
+            identity.uid = context.getApplicationInfo().uid;
+            identity.packageName = context.getPackageName();
+        }
+        return identity;
     }
 }

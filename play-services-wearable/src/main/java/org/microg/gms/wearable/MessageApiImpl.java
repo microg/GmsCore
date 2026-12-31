@@ -1,21 +1,13 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 package org.microg.gms.wearable;
 
+import android.content.IntentFilter;
+import android.net.Uri;
+import android.os.Looper;
 import android.os.RemoteException;
 
 import com.google.android.gms.common.api.GoogleApiClient;
@@ -23,6 +15,10 @@ import com.google.android.gms.common.api.PendingResult;
 import com.google.android.gms.common.api.Status;
 import com.google.android.gms.wearable.MessageApi;
 import com.google.android.gms.wearable.Wearable;
+import com.google.android.gms.wearable.WearableStatusCodes;
+import com.google.android.gms.wearable.internal.AddListenerRequest;
+import com.google.android.gms.wearable.internal.IWearableListener;
+import com.google.android.gms.wearable.internal.RemoveListenerRequest;
 import com.google.android.gms.wearable.internal.SendMessageResponse;
 
 import org.microg.gms.common.GmsConnector;
@@ -30,12 +26,43 @@ import org.microg.gms.common.GmsConnector;
 public class MessageApiImpl implements MessageApi {
     @Override
     public PendingResult<Status> addListener(GoogleApiClient client, MessageListener listener) {
-        throw new UnsupportedOperationException();
+        return addListenerWithFilters(client, listener, new IntentFilter[]{WearableListenerPool.createFilter(ACTION_MESSAGE_RECEIVED)});
     }
 
     @Override
-    public PendingResult<Status> removeListener(GoogleApiClient client, MessageListener listener) {
-        throw new UnsupportedOperationException();
+    public PendingResult<Status> addListener(GoogleApiClient client, MessageListener listener, Uri uri, int filterType) {
+        if (uri == null) throw new IllegalArgumentException("uri must not be null");
+        return addListenerWithFilters(client, listener, new IntentFilter[]{WearableListenerPool.createFilter(ACTION_MESSAGE_RECEIVED, uri, filterType)});
+    }
+
+    private PendingResult<Status> addListenerWithFilters(GoogleApiClient client, final MessageListener listener, final IntentFilter[] filters) {
+        final Looper looper = client != null ? client.getLooper() : Looper.getMainLooper();
+        return GmsConnector.call(client, Wearable.API, (GmsConnector.Callback<WearableClientImpl, Status>) (wearClient, resultProvider) -> {
+            IWearableListener stub = WearableListenerPool.INSTANCE.getOrCreateMessageStub(listener, looper);
+            wearClient.getServiceInterface().addListener(new BaseWearableCallbacks() {
+                @Override
+                public void onStatus(Status status) {
+                    resultProvider.onResultAvailable(status);
+                }
+            }, new AddListenerRequest(stub, filters, null, null));
+        });
+    }
+
+    @Override
+    public PendingResult<Status> removeListener(GoogleApiClient client, final MessageListener listener) {
+        return GmsConnector.call(client, Wearable.API, (GmsConnector.Callback<WearableClientImpl, Status>) (wearClient, resultProvider) -> {
+            IWearableListener stub = WearableListenerPool.INSTANCE.removeStub(listener);
+            if (stub == null) {
+                resultProvider.onResultAvailable(new Status(WearableStatusCodes.UNKNOWN_LISTENER));
+                return;
+            }
+            wearClient.getServiceInterface().removeListener(new BaseWearableCallbacks() {
+                @Override
+                public void onStatus(Status status) {
+                    resultProvider.onResultAvailable(status);
+                }
+            }, new RemoveListenerRequest(stub));
+        });
     }
 
     @Override
@@ -54,7 +81,7 @@ public class MessageApiImpl implements MessageApi {
     }
 
     public static class SendMessageResultImpl implements SendMessageResult {
-        private SendMessageResponse response;
+        private final SendMessageResponse response;
 
         public SendMessageResultImpl(SendMessageResponse response) {
             this.response = response;

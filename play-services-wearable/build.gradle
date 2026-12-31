@@ -29,6 +29,10 @@ android {
         targetCompatibility = 1.8
     }
 
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
     lintOptions {
         disable 'InvalidPackage'
     }
@@ -47,9 +51,11 @@ description = 'microG implementation of play-services-wearable'
 dependencies {
     implementation "com.squareup.wire:wire-runtime:$wireVersion"
 
-    // Dependencies from play-services-wearable:17.1.0
+    // Dependencies from play-services-wearable:18.2.0
     api "androidx.core:core:1.0.0"
     api project(':play-services-base')
     api project(':play-services-basement')
     api project(':play-services-tasks')
+
+    testImplementation 'junit:junit:4.13.2'
 }
