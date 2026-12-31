@@ -39,7 +39,8 @@ class SourceDeviceService : BaseService("SourceDevice", GmsService.SMARTDEVICE_D
             return
         }
         val ownerUid = android.os.Binder.getCallingUid()
-        org.microg.gms.common.PackageUtils.getAndCheckCallingPackage(this, request.packageName)
+        val packageName = org.microg.gms.common.PackageUtils.getAndCheckCallingPackage(this, request.packageName)
+        SourceTransferCallers.assertAllowed(this, service, packageName)
         val legacy = object : ISourceDeviceService.Stub() {
             override fun getBootstrappableAccounts(call: ISourceDeviceCallbacks) {
                 if (android.os.Binder.getCallingUid() != ownerUid) throw SecurityException("SourceDevice caller changed")

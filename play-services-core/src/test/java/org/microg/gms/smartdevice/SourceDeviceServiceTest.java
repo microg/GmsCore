@@ -61,6 +61,8 @@ import static org.junit.Assert.*;
 @Config(sdk = 28, manifest = Config.NONE)
 public class SourceDeviceServiceTest {
     private static final Account ACCOUNT = new Account("first@example.invalid", "com.google");
+    /** Gives the test caller Google account access, as {@code PackageUtils.callerHasGooglePackagePermission} accepts it. */
+    private static final String EXTENDED_ACCESS = "org.microg.gms.EXTENDED_ACCESS";
     private ServiceController<SourceDeviceService> controller;
     private SourceDeviceService service;
     private boolean destroyed;
@@ -68,6 +70,7 @@ public class SourceDeviceServiceTest {
     @Before public void setUp() {
         controller = Robolectric.buildService(SourceDeviceService.class).create();
         service = controller.get();
+        org.robolectric.Shadows.shadowOf(service.getApplication()).grantPermissions(EXTENDED_ACCESS);
         AccountManager.get(service).addAccountExplicitly(ACCOUNT, null, null);
     }
 
@@ -127,6 +130,20 @@ public class SourceDeviceServiceTest {
             Bound bound = new Bound();
             service.handleServiceRequest(bound, new GetServiceRequest(type.SERVICE_ID), type);
             assertNotEquals(0, bound.status);
+            assertNull(bound.binder);
+        }
+    }
+
+    @Test public void callerWithoutAccountAccessCannotBindEitherTransferService() throws Exception {
+        org.robolectric.Shadows.shadowOf(service.getApplication()).denyPermissions(EXTENDED_ACCESS);
+        for (GmsService type : new GmsService[]{GmsService.SMARTDEVICE_D2D_SOURCE_DEVICE, GmsService.SMARTDEVICE_SOURCE_DIRECT_TRANSFER}) {
+            Bound bound = new Bound();
+            try {
+                service.handleServiceRequest(bound, new GetServiceRequest(type.SERVICE_ID), type);
+                fail(type + " must reject a caller without account access");
+            } catch (SecurityException expected) {
+                assertTrue(expected.getMessage(), expected.getMessage().endsWith("is not authorized"));
+            }
             assertNull(bound.binder);
         }
     }
