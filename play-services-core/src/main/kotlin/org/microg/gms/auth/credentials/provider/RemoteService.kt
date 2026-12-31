@@ -56,6 +56,11 @@ open class RemoteService : CredentialProviderService() {
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<BeginGetCredentialResponse, GetCredentialException>
     ) {
+        // Avoid listing microG's own entries while microG queries Credential Manager.
+        if (CredentialProviderSelfCallGuard.isSelfGet(request, packageName)) {
+            callback.onResult(BeginGetCredentialResponse.Builder().build())
+            return
+        }
         runCatching {
             val option = request.beginGetCredentialOptions.firstOrNull { it.type == TYPE_PUBLIC_KEY_CREDENTIAL }
                     as? BeginGetPublicKeyCredentialOption?
@@ -80,6 +85,11 @@ open class RemoteService : CredentialProviderService() {
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<BeginCreateCredentialResponse, CreateCredentialException>
     ) {
+        // Avoid recursive creation when microG forwards a hybrid request to Credential Manager.
+        if (CredentialProviderSelfCallGuard.isSelfCreate(request, packageName)) {
+            callback.onResult(BeginCreateCredentialResponse.Builder().build())
+            return
+        }
         runCatching {
             if (request.type != TYPE_PUBLIC_KEY_CREDENTIAL) {
                 return callback.onError(CreateCredentialNoCreateOptionException())
