@@ -20,6 +20,7 @@ import java.net.URL
 import kotlin.math.roundToInt
 
 private const val TAG = "CryptAuthRequests"
+private const val NETWORK_TIMEOUT_MS = 15_000
 
 private const val CRYPTAUTH_BASE_URL = "https://cryptauthenrollment.googleapis.com/"
 private const val CRYPTAUTH_METHOD_SYNC_KEYS = "v1:syncKeys"
@@ -99,6 +100,8 @@ internal suspend fun Context.cryptAuthEnrollKeys(authToken: String, session: Str
 private suspend fun Context.cryptAuthQuery(url: String, authToken: String, requestBody: JSONObject) = withContext(
     Dispatchers.IO) {
     val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        connectTimeout = NETWORK_TIMEOUT_MS
+        readTimeout = NETWORK_TIMEOUT_MS
         setRequestMethod("POST")
         setDoInput(true)
         setDoOutput(true)

@@ -41,6 +41,7 @@ import java.net.URLConnection;
 
 public class PeopleManager {
     private static final String TAG = "GmsPeopleManager";
+    private static final int NETWORK_TIMEOUT_MS = 12_000;
     public static final String USERINFO_SCOPE = "oauth2:" + Scopes.USERINFO_PROFILE;
     public static final String USERINFO_URL = "https://www.googleapis.com/oauth2/v1/userinfo";
     public static final String REGEX_SEARCH_USER_PHOTO = "https?\\:\\/\\/lh([0-9]*)\\.googleusercontent\\.com/";
@@ -96,6 +97,8 @@ public class PeopleManager {
         if (!network) return null;
         try {
             URLConnection conn = new URL(url).openConnection();
+            conn.setConnectTimeout(NETWORK_TIMEOUT_MS);
+            conn.setReadTimeout(NETWORK_TIMEOUT_MS);
             conn.setDoInput(true);
             byte[] bytes = Utils.readStreamToEnd(conn.getInputStream());
             FileOutputStream outputStream = new FileOutputStream(file);
@@ -128,8 +131,12 @@ public class PeopleManager {
 
     public static String loadUserInfo(Context context, Account account) {
         try {
+            String authKey = getUserInfoAuthKey(context, account);
+            if (authKey == null) return null;
             URLConnection conn = new URL(USERINFO_URL).openConnection();
-            conn.addRequestProperty("Authorization", "Bearer " + getUserInfoAuthKey(context, account));
+            conn.setConnectTimeout(NETWORK_TIMEOUT_MS);
+            conn.setReadTimeout(NETWORK_TIMEOUT_MS);
+            conn.addRequestProperty("Authorization", "Bearer " + authKey);
             conn.setDoInput(true);
             byte[] bytes = Utils.readStreamToEnd(conn.getInputStream());
             JSONObject info = new JSONObject(new String(bytes));

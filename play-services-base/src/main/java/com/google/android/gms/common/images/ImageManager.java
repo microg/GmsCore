@@ -180,6 +180,8 @@ public class ImageManager {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setConnectTimeout(12_000);
+            connection.setReadTimeout(12_000);
             connection.connect();
             if (connection.getResponseCode() == HttpURLConnection.HTTP_OK) {
                 InputStream inputStream = connection.getInputStream();
