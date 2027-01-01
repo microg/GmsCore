@@ -24,6 +24,8 @@ dependencies {
     implementation "com.android.volley:volley:$volleyVersion"
 
     implementation 'org.microg:address-formatter:0.3.1'
+
+    testImplementation 'junit:junit:4.13.2'
 }
 
 android {
@@ -45,6 +47,7 @@ android {
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+        test.java.srcDirs += 'src/test/kotlin'
     }
 
     compileOptions {

@@ -320,8 +320,13 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
     private suspend fun queryWifiLocationFromDatabase(wifis: List<WifiDetails>): Location? =
         queryLocationFromRetriever(wifis, 1000.0) { database.getWifiLocation(it, settings.wifiLearning) }
 
-    private suspend fun queryCellLocationFromDatabase(cells: List<CellDetails>): Location? =
-        queryLocationFromRetriever(cells, 50000.0) { it.location ?: database.getCellLocation(it, settings.cellLearning) }
+    private suspend fun queryCellLocationFromDatabase(
+        cells: List<CellDetails>,
+        fetchedLocations: Map<CellDetails, Location> = emptyMap()
+    ): Location? =
+        queryLocationFromRetriever(cells, 50000.0) {
+            it.location ?: fetchedLocations[it] ?: database.getCellLocation(it, settings.cellLearning)
+        }
 
     private val NetworkDetails.signalStrengthBounded: Int
         get() = (signalStrength ?: -100).coerceIn(-100, -10)
@@ -441,29 +446,31 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
     private suspend fun queryCellLocation(cells: List<CellDetails>): Location? {
         val candidate = queryCellLocationFromDatabase(cells)
         if ((candidate?.precision ?: 0.0) > 1.0) return candidate
-        val cellsToUpdate = cells.filter { it.location == null && database.getCellLocation(it, settings.cellLearning) == null }
+        val cellsToUpdate = selectCellsForOnlineLookup(cells) { cell ->
+            database.getCellLocation(cell, allowLearned = false)
+        }
+        if (cellsToUpdate.isEmpty()) return candidate
+        val fetchedLocations = mutableMapOf<CellDetails, Location>()
         for (cell in cellsToUpdate) {
-            queryIchnaeaCellLocation(cell)
+            queryIchnaeaCellLocation(cell)?.let { fetchedLocations[cell] = it }
         }
         // Try again after fetching records from internet
-        return queryCellLocationFromDatabase(cells)
+        return queryCellLocationFromDatabase(cells, fetchedLocations)
     }
 
     private suspend fun queryIchnaeaCellLocation(cell: CellDetails): Location? {
         if (settings.cellIchnaea) {
             try {
-                val ichnaeaCandidate = ichnaea.retrieveSingleCellLocation(cell) { cell, location ->
-                    if (settings.cellCaching) database.putCellLocation(cell, location)
+                val ichnaeaCandidate = ichnaea.retrieveSingleCellLocation(cell) { rawCell, location ->
+                    if (settings.cellCaching) database.putCellLocation(rawCell, location)
                 } ?: NEGATIVE_CACHE_ENTRY
-                if (settings.cellCaching) {
-                    if (ichnaeaCandidate == NEGATIVE_CACHE_ENTRY) {
-                        database.putCellLocation(cell, NEGATIVE_CACHE_ENTRY)
-                        return null
-                    } else {
-                        ichnaeaCandidate.time = System.currentTimeMillis()
-                        database.putCellLocation(cell, ichnaeaCandidate)
-                        return ichnaeaCandidate
-                    }
+                if (ichnaeaCandidate == NEGATIVE_CACHE_ENTRY) {
+                    if (settings.cellCaching) database.putCellLocation(cell, NEGATIVE_CACHE_ENTRY)
+                    return null
+                } else {
+                    ichnaeaCandidate.time = System.currentTimeMillis()
+                    if (settings.cellCaching) database.putCellLocation(cell, ichnaeaCandidate)
+                    return ichnaeaCandidate
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed retrieving location for cell network", e)
@@ -487,8 +494,8 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
             Log.d(TAG, "Ignoring cell details, similar age as last ($scanResultRealtimeMillis < $lastCellDetailsRealtimeMillis + $interval / 2)")
             return
         }
-        val previousLastRealtimeMillis = lastWifiDetailsRealtimeMillis
-        lastCellDetailsRealtimeMillis = scanResultRealtimeMillis
+        val previousLastRealtimeMillis = lastCellDetailsRealtimeMillis
+        if (scanResultRealtimeMillis != 0L) lastCellDetailsRealtimeMillis = scanResultRealtimeMillis
         lifecycleScope.launch {
             val location = queryCellLocation(cells)
             if (location == null) {
@@ -619,3 +626,8 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
         const val MOVING_WIFI_HIGH_POWER_ACCURACY = 100f
     }
 }
+
+internal fun <T> selectCellsForOnlineLookup(
+    cells: List<CellDetails>,
+    cachedLocationLookup: (CellDetails) -> T?
+): List<CellDetails> = cells.filter { it.location == null && cachedLocationLookup(it) == null }
