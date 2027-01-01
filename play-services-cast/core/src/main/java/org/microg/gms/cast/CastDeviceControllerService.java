@@ -24,6 +24,8 @@ import android.util.Log;
 
 import com.google.android.gms.cast.CastDevice;
 import com.google.android.gms.cast.internal.ICastDeviceControllerListener;
+import com.google.android.gms.common.Feature;
+import com.google.android.gms.common.internal.ConnectionInfo;
 import com.google.android.gms.common.internal.GetServiceRequest;
 import com.google.android.gms.common.internal.BinderWrapper;
 import com.google.android.gms.common.internal.IGmsCallbacks;
@@ -38,13 +40,20 @@ import su.litvak.chromecast.api.v2.ChromeCastsListener;
 
 public class CastDeviceControllerService extends BaseService {
     private static final String TAG = CastDeviceControllerService.class.getSimpleName();
+    private static final Feature[] FEATURES = new Feature[]{
+            new Feature("cxless_client_minimal", 1),
+            new Feature("cxless_caf_control", 1),
+    };
 
     public CastDeviceControllerService() {
-        super("GmsCastDeviceControllerSvc", GmsService.CAST);
+        super("GmsCastDeviceControllerSvc", GmsService.CAST, GmsService.CAST_API);
     }
 
     @Override
     public void handleServiceRequest(IGmsCallbacks callback, GetServiceRequest request, GmsService service) throws RemoteException {
-        callback.onPostInitComplete(0, new CastDeviceControllerImpl(this, request.packageName, request.extras), null);
+        ConnectionInfo info = new ConnectionInfo();
+        info.features = FEATURES;
+        callback.onPostInitCompleteWithConnectionInfo(
+                0, new CastDeviceControllerImpl(this, request.packageName, request.extras), info);
     }
 }
