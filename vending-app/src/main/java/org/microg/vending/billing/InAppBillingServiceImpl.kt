@@ -220,7 +220,10 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
     }
 
     override fun isBillingSupported(apiVersion: Int, packageName: String?, type: String?): Int {
-        val result = isBillingSupported(apiVersion, type, packageName!!, null)
+        if (packageName.isNullOrBlank()) {
+            return BillingResponseCode.DEVELOPER_ERROR
+        }
+        val result = isBillingSupported(apiVersion, type, packageName, null)
         Log.d(TAG, "isBillingSupported(apiVersion=$apiVersion, packageName=$packageName, type=$type)=$result")
         return result.getInt("RESPONSE_CODE")
     }
@@ -263,7 +266,10 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         purchaseToken: String?
     ): Int {
         Log.d(TAG, "consumePurchase(apiVersion=$apiVersion, packageName=$packageName, purchaseToken=$purchaseToken)")
-        return BillingResponseCode.BILLING_UNAVAILABLE
+        if (purchaseToken.isNullOrBlank()) {
+            return BillingResponseCode.DEVELOPER_ERROR
+        }
+        return consumePurchaseExtraParams(apiVersion, packageName, purchaseToken, null).getInt("RESPONSE_CODE")
     }
 
     override fun isPromoEligible(apiVersion: Int, packageName: String?, type: String?): Int {
@@ -691,13 +697,29 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         }
     }
 
+    private inline fun deliverCallback(method: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to deliver $method callback", e)
+        }
+    }
+
     override fun isAlternativeBillingOnlyAvailable(
         apiVersion: Int,
         packageName: String?,
         extraParams: Bundle?,
         callback: IInAppBillingIsAlternativeBillingOnlyAvailableCallback?
     ) {
-        Log.d(TAG, "isAlternativeBillingOnlyAvailable Not yet implemented")
+        Log.d(TAG, "isAlternativeBillingOnlyAvailable(apiVersion=$apiVersion, packageName=$packageName): not supported")
+        deliverCallback("isAlternativeBillingOnlyAvailable") {
+            callback?.callback(
+                resultBundle(
+                    BillingResponseCode.FEATURE_NOT_SUPPORTED,
+                    "Alternative billing is not supported."
+                )
+            )
+        }
     }
 
     override fun createAlternativeBillingOnlyToken(
@@ -706,7 +728,15 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         extraParams: Bundle?,
         callback: IInAppBillingCreateAlternativeBillingOnlyTokenCallback?
     ) {
-        Log.d(TAG, "createAlternativeBillingOnlyToken Not yet implemented")
+        Log.d(TAG, "createAlternativeBillingOnlyToken(apiVersion=$apiVersion, packageName=$packageName): not supported")
+        deliverCallback("createAlternativeBillingOnlyToken") {
+            callback?.callback(
+                resultBundle(
+                    BillingResponseCode.FEATURE_NOT_SUPPORTED,
+                    "Alternative billing is not supported."
+                )
+            )
+        }
     }
 
     override fun getAlternativeBillingOnlyDialogIntent(
@@ -715,8 +745,15 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         extraParams: Bundle?,
         callback: IInAppBillingGetAlternativeBillingOnlyDialogIntentCallback?
     ) {
-        Log.d(TAG, "getAlternativeBillingOnlyDialogIntent Not yet implemented")
-        callback?.callback(Bundle())
+        Log.d(TAG, "getAlternativeBillingOnlyDialogIntent(apiVersion=$apiVersion, packageName=$packageName): not supported")
+        deliverCallback("getAlternativeBillingOnlyDialogIntent") {
+            callback?.callback(
+                resultBundle(
+                    BillingResponseCode.FEATURE_NOT_SUPPORTED,
+                    "Alternative billing is not supported."
+                )
+            )
+        }
     }
 
     override fun isExternalOfferAvailable(
@@ -725,7 +762,15 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         extraParams: Bundle?,
         callback: IInAppBillingIsExternalPaymentAvailableCallback?
     ) {
-        Log.d(TAG, "isExternalOfferAvailable Not yet implemented")
+        Log.d(TAG, "isExternalOfferAvailable(apiVersion=$apiVersion, packageName=$packageName): not supported")
+        deliverCallback("isExternalOfferAvailable") {
+            callback?.callback(
+                resultBundle(
+                    BillingResponseCode.FEATURE_NOT_SUPPORTED,
+                    "External offer is not supported."
+                )
+            )
+        }
     }
 
     override fun createExternalOfferReportingDetails(
@@ -734,7 +779,15 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         extraParams: Bundle?,
         callback: IInAppBillingCreateExternalPaymentReportingDetailsCallback?
     ) {
-        Log.d(TAG, "createExternalOfferReportingDetails Not yet implemented")
+        Log.d(TAG, "createExternalOfferReportingDetails(apiVersion=$apiVersion, packageName=$packageName): not supported")
+        deliverCallback("createExternalOfferReportingDetails") {
+            callback?.callback(
+                resultBundle(
+                    BillingResponseCode.FEATURE_NOT_SUPPORTED,
+                    "External offer is not supported."
+                )
+            )
+        }
     }
 
     override fun showExternalOfferInformationDialog(
@@ -743,7 +796,15 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         extraParams: Bundle?,
         callback: IInAppBillingGetExternalPaymentDialogIntentCallback?
     ) {
-        Log.d(TAG, "showExternalOfferInformationDialog Not yet implemented")
+        Log.d(TAG, "showExternalOfferInformationDialog(apiVersion=$apiVersion, packageName=$packageName): not supported")
+        deliverCallback("showExternalOfferInformationDialog") {
+            callback?.callback(
+                resultBundle(
+                    BillingResponseCode.FEATURE_NOT_SUPPORTED,
+                    "External offer is not supported."
+                )
+            )
+        }
     }
 
     override fun delegateToBackend(bundle: Bundle?, callback: IInAppBillingDelegateToBackendCallback?) {
@@ -758,9 +819,17 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
     ) {
         extraParams?.keySet()
         Log.w(TAG, "initialize: apiVersion: $apiVersion packageName:$packageName params:$extraParams")
-        callback?.callback(resultBundle(BillingResponseCode.OK, "", bundleOf(
-            "BILLING_API_VERSION_KEY" to apiVersion
-        )))
+        if (!VendingPreferences.isBillingEnabled(context)) {
+            deliverCallback("initialize") {
+                callback?.callback(resultBundle(BillingResponseCode.BILLING_UNAVAILABLE, "Billing is disabled"))
+            }
+            return
+        }
+        deliverCallback("initialize") {
+            callback?.callback(resultBundle(BillingResponseCode.OK, "", bundleOf(
+                "BILLING_API_VERSION_KEY" to apiVersion
+            )))
+        }
     }
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean =
