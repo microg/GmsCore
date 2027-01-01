@@ -33,9 +33,12 @@ import java.util.Map;
 
 public class HttpFormClient {
     private static final String TAG = "GmsHttpFormClient";
+    private static final int NETWORK_TIMEOUT_MS = 15_000;
 
     public static <T> T request(String url, Request request, Class<T> tClass) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setConnectTimeout(NETWORK_TIMEOUT_MS);
+        connection.setReadTimeout(NETWORK_TIMEOUT_MS);
         connection.setRequestMethod("POST");
         connection.setDoInput(true);
         connection.setDoOutput(true);

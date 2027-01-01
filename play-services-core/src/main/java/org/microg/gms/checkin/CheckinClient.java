@@ -44,6 +44,7 @@ import java.util.zip.GZIPOutputStream;
 
 public class CheckinClient {
     private static final String TAG = "GmsCheckinClient";
+    private static final int NETWORK_TIMEOUT_MS = 15_000;
     private static final Object TODO = null; // TODO
     private static final List<String> TODO_LIST_STRING = new ArrayList<>(); // TODO
     private static final List<CheckinRequest.Checkin.Statistic> TODO_LIST_CHECKIN = new ArrayList<>(); // TODO
@@ -51,6 +52,8 @@ public class CheckinClient {
 
     public static CheckinResponse request(CheckinRequest request) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(SERVICE_URL).openConnection();
+        connection.setConnectTimeout(NETWORK_TIMEOUT_MS);
+        connection.setReadTimeout(NETWORK_TIMEOUT_MS);
         connection.setRequestMethod("POST");
         connection.setDoInput(true);
         connection.setDoOutput(true);
