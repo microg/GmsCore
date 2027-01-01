@@ -24,6 +24,7 @@ import android.util.Log;
 
 import androidx.mediarouter.media.MediaControlIntent;
 import androidx.mediarouter.media.MediaRouteSelector;
+import androidx.mediarouter.media.MediaRouter;
 
 import com.google.android.gms.cast.CastMediaControlIntent;
 import com.google.android.gms.cast.framework.CastOptions;
@@ -64,6 +65,15 @@ public class CastContextImpl extends ICastContext.Stub {
         String defaultCategory = CastMediaControlIntent.categoryForCast(receiverApplicationId);
 
         this.defaultSessionProvider = this.sessionProviders.get(defaultCategory);
+        if (this.defaultSessionProvider == null) {
+            // Keys can carry suffixes, e.g. ".../CC1AD845///ALLOW_IPV6"
+            for (Map.Entry<String, ISessionProvider> entry : this.sessionProviders.entrySet()) {
+                if (entry.getKey() != null && entry.getKey().startsWith(defaultCategory + "/")) {
+                    this.defaultSessionProvider = entry.getValue();
+                    break;
+                }
+            }
+        }
 
         // TODO: This should incorporate passed options
         this.mergedSelector = new MediaRouteSelector.Builder()
@@ -71,6 +81,16 @@ public class CastContextImpl extends ICastContext.Stub {
             .addControlCategory(MediaControlIntent.CATEGORY_REMOTE_PLAYBACK)
             .addControlCategory(defaultCategory)
             .build();
+
+        // Use the app's MediaRouter through IMediaRouter, calling it from here fails with Resources$NotFoundException
+        try {
+            this.router.registerMediaRouterCallbackImpl(this.mergedSelector.asBundle(),
+                    new MediaRouterCallbackImpl(this));
+            this.router.addCallback(this.mergedSelector.asBundle(),
+                    MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY);
+        } catch (RemoteException e) {
+            Log.w(TAG, "Failed to register media router callback: " + e.getMessage());
+        }
     }
 
     @Override

@@ -50,12 +50,13 @@ public class MediaRouterCallbackImpl extends IMediaRouterCallback.Stub {
     @Override
     public void onRouteSelected(String routeId, Bundle extras) throws RemoteException {
         CastDevice castDevice = CastDevice.getFromBundle(extras);
-
+        if (this.castContext.defaultSessionProvider == null) {
+            Log.w(TAG, "No session provider for route " + routeId);
+            return;
+        }
         SessionImpl session = (SessionImpl) ObjectWrapper.unwrap(this.castContext.defaultSessionProvider.getSession(null));
         Bundle routeInfoExtras = this.castContext.getRouter().getRouteInfoExtrasById(routeId);
-        if (routeInfoExtras != null) {
-            session.start(this.castContext, castDevice, routeId, routeInfoExtras);
-        }
+        session.start(this.castContext, castDevice, routeId, routeInfoExtras != null ? routeInfoExtras : extras);
     }
     @Override
     public void unknown(String routeId, Bundle extras) {
