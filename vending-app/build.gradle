@@ -138,6 +138,8 @@ dependencies {
 
     // multidex
     implementation "androidx.multidex:multidex:$multidexVersion"
+
+    testImplementation 'junit:junit:4.13.2'
 }
 
 wire {

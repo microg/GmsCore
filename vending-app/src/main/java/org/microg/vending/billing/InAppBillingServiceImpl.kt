@@ -466,7 +466,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         val dataList = ArrayList<String>()
         val signatureList = ArrayList<String>()
         PurchaseManager.queryPurchases(account, packageName, type!!).filter {
-            if (it.type == "subs" && it.expireAt < System.currentTimeMillis()) return@filter false
+            if (isSubscriptionExpired(it.type, it.expireAt, System.currentTimeMillis())) return@filter false
             true
         }.forEach {
             if (enablePendingPurchases || it.purchaseState != 4) {
