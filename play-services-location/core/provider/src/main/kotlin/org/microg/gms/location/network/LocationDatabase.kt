@@ -160,7 +160,7 @@ internal class LocationDatabase(private val context: Context) : SQLiteOpenHelper
         cursor = readableDatabase.query(TABLE_CELLS_PRE, arrayOf(FIELD_TIME), CELLS_PRE_SELECTION, getCellPreSelectionArgs(cell))
         try {
             if (cursor.moveToNext()) {
-                if (cursor.getLong(1) > System.currentTimeMillis() - MAX_CACHE_AGE) {
+                if (cursor.getLong(0) > System.currentTimeMillis() - MAX_CACHE_AGE) {
                     return NEGATIVE_CACHE_ENTRY
                 }
             }
