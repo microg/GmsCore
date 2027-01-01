@@ -6,6 +6,7 @@ import org.microg.vending.billing.core.AcquireParams
 import org.microg.vending.billing.core.PurchaseItem
 import org.microg.vending.billing.core.parsePurchaseItem
 import org.microg.vending.billing.core.responseBundleToMap
+import org.microg.vending.billing.resolveSubscriptionTimestamp
 import org.microg.vending.billing.proto.*
 
 data class AcquireParsedResult(
@@ -615,14 +616,33 @@ fun parseAcquireResponse(
         primaryResult to primaryPurchaseItem
     }
 
-    val purchaseItems = mutableSetOf<PurchaseItem>()
+    val rawPurchaseItems = mutableListOf<PurchaseItem>()
     acquireResponse.acquireResult?.ownedPurchase?.let { owned ->
         owned.purchaseItem.forEach {
-            purchaseItems.addAll(parsePurchaseItem(it))
+            rawPurchaseItems.addAll(parsePurchaseItem(it))
         }
     }
-    if (purchaseItem != null) purchaseItems.add(purchaseItem)
-    return AcquireParsedResult(action, result, purchaseItems.toList(), screenMap)
+    acquireResponse.acquireResult?.purchaseItem?.forEach {
+        rawPurchaseItems.addAll(parsePurchaseItem(it))
+    }
+    if (purchaseItem != null) rawPurchaseItems.add(purchaseItem)
+    return AcquireParsedResult(action, result, mergePurchaseItems(rawPurchaseItems), screenMap)
+}
+
+internal fun mergePurchaseItems(items: Iterable<PurchaseItem>): List<PurchaseItem> {
+    val byToken = linkedMapOf<String, PurchaseItem>()
+    for (item in items) {
+        val existing = byToken[item.purchaseToken]
+        byToken[item.purchaseToken] = if (existing == null) {
+            item
+        } else {
+            item.copy(
+                startAt = resolveSubscriptionTimestamp(item.startAt, existing.startAt),
+                expireAt = resolveSubscriptionTimestamp(item.expireAt, existing.expireAt)
+            )
+        }
+    }
+    return byToken.values.toList()
 }
 private fun extractPurchaseItemFromScreens(
     acquireParams: AcquireParams,

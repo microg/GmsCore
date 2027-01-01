@@ -12,6 +12,12 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.microg.vending.billing.core.PurchaseItem
 
+internal fun resolveSubscriptionTimestamp(updated: Long, existing: Long): Long =
+    if (updated > 0L) updated else existing
+
+internal fun isSubscriptionExpired(type: String, expireAt: Long, nowMillis: Long): Boolean =
+    type == "subs" && expireAt in 1 until nowMillis
+
 object PurchaseManager {
     private val database by lazy { PurchaseDB(ContextProvider.context) }
 
@@ -66,6 +72,12 @@ object PurchaseManager {
             upItem.put("purchase_state", purchaseItem.purchaseState)
             upItem.put("json_data", purchaseItem.jsonData)
             upItem.put("signature", purchaseItem.signature)
+            if (purchaseItem.startAt > 0L) {
+                upItem.put("start_at", purchaseItem.startAt)
+            }
+            if (purchaseItem.expireAt > 0L) {
+                upItem.put("expire_at", purchaseItem.expireAt)
+            }
             return writableDatabase.update(
                 PURCHASE_TABLE,
                 upItem,
@@ -81,6 +93,24 @@ object PurchaseManager {
 
         @Synchronized
         fun addPurchase(account: Account, pkgName: String, purchaseItem: PurchaseItem) {
+            var startAt = purchaseItem.startAt
+            var expireAt = purchaseItem.expireAt
+            if (startAt <= 0L || expireAt <= 0L) {
+                readableDatabase.query(
+                    PURCHASE_TABLE,
+                    arrayOf("start_at", "expire_at"),
+                    "purchase_token=?",
+                    arrayOf(purchaseItem.purchaseToken),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        startAt = resolveSubscriptionTimestamp(startAt, cursor.getLong(0))
+                        expireAt = resolveSubscriptionTimestamp(expireAt, cursor.getLong(1))
+                    }
+                }
+            }
             val cv = ContentValues()
             cv.put("account", account.name)
             cv.put("package_name", pkgName)
@@ -90,8 +120,8 @@ object PurchaseManager {
             cv.put("purchase_state", purchaseItem.purchaseState)
             cv.put("json_data", purchaseItem.jsonData)
             cv.put("signature", purchaseItem.signature)
-            cv.put("start_at", purchaseItem.startAt)
-            cv.put("expire_at", purchaseItem.expireAt)
+            cv.put("start_at", startAt)
+            cv.put("expire_at", expireAt)
             writableDatabase.insertWithOnConflict(
                 PURCHASE_TABLE,
                 null,
