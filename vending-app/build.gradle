@@ -60,6 +60,15 @@ android {
                 srcDirs += "build/generated/source/proto/main/java"
             }
         }
+        test {
+            java {
+                srcDirs += "src/test/kotlin"
+            }
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
     }
 
 
@@ -138,6 +147,8 @@ dependencies {
 
     // multidex
     implementation "androidx.multidex:multidex:$multidexVersion"
+
+    testImplementation 'junit:junit:4.13.2'
 }
 
 wire {

@@ -50,7 +50,7 @@ const val AUTH_TOKEN_SCOPE: String = "oauth2:https://www.googleapis.com/auth/goo
 private const val BASE64_FLAGS = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
 private const val FINSKY_VERSION = "Finsky/37.5.24-29%20%5B0%5D%20%5BPR%5D%20565477504"
 
-fun buildRequestHeaders(auth: String, androidId: Long, language: List<String>? = null): Map<String, String> {
+fun buildRequestHeaderBytes(androidId: Long, language: List<String>? = null): ByteArray {
     var millis = System.currentTimeMillis()
     val timestamp = TimestampContainer.Builder().container2(
         TimestampContainer2.Builder().wrapper(TimestampWrapper.Builder().timestamp(makeTimestamp(millis)).build()).timestamp(makeTimestamp(millis)).build()
@@ -72,7 +72,7 @@ fun buildRequestHeaders(auth: String, androidId: Long, language: List<String>? =
         Base64.encode(locality.encode(), BASE64_FLAGS)
     )
 
-    val header = RequestHeader.Builder().encodedTimestamps(StringWrapper.Builder().string(encodedTimestamps).build()).triple(
+    return RequestHeader.Builder().encodedTimestamps(StringWrapper.Builder().string(encodedTimestamps).build()).triple(
         EncodedTripleWrapper.Builder().triple(
             EncodedTriple.Builder().encoded1("").encoded2("").empty("").build()
         ).build()
@@ -95,7 +95,14 @@ fun buildRequestHeaders(auth: String, androidId: Long, language: List<String>? =
             )
         }
     }.build().encode()
+}
 
+fun buildRequestHeaders(
+    auth: String,
+    androidId: Long,
+    language: List<String>? = null,
+    header: ByteArray = buildRequestHeaderBytes(androidId, language),
+): Map<String, String> {
     val xPsRh = String(Base64.encode(header.encodeGzip(), BASE64_FLAGS))
     Log.v(TAG, "X-PS-RH: $xPsRh")
     val userAgent = getUserAgent()
