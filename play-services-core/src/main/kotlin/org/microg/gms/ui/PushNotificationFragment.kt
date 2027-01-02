@@ -22,6 +22,7 @@ import com.google.android.gms.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.microg.gms.checkin.CheckinPreferences
+import org.microg.gms.gcm.DozeTempAllowlistHelper
 import org.microg.gms.gcm.GcmDatabase
 import org.microg.gms.gcm.GcmPrefs
 import org.microg.gms.gcm.getGcmServiceInfo
@@ -30,6 +31,7 @@ class PushNotificationFragment : PreferenceFragmentCompat() {
     private lateinit var switchBarPreference: SwitchBarPreference
     private lateinit var pushStatusCategory: PreferenceCategory
     private lateinit var pushStatus: Preference
+    private lateinit var pushDozeTempAllowlistWarning: Preference
     private lateinit var pushApps: PreferenceCategory
     private lateinit var pushAppsAll: Preference
     private lateinit var pushAppsNone: Preference
@@ -51,6 +53,7 @@ class PushNotificationFragment : PreferenceFragmentCompat() {
         switchBarPreference = preferenceScreen.findPreference("pref_push_enabled") ?: switchBarPreference
         pushStatusCategory = preferenceScreen.findPreference("prefcat_push_status") ?: pushStatusCategory
         pushStatus = preferenceScreen.findPreference("pref_push_status") ?: pushStatus
+        pushDozeTempAllowlistWarning = preferenceScreen.findPreference("pref_push_doze_temp_allowlist_warning") ?: pushDozeTempAllowlistWarning
         pushApps = preferenceScreen.findPreference("prefcat_push_apps") ?: pushApps
         pushAppsAll = preferenceScreen.findPreference("pref_push_apps_all") ?: pushAppsAll
         pushAppsNone = preferenceScreen.findPreference("pref_push_apps_none") ?: pushAppsNone
@@ -86,8 +89,10 @@ class PushNotificationFragment : PreferenceFragmentCompat() {
         val appContext = requireContext().applicationContext
         lifecycleScope.launchWhenStarted {
             val statusInfo = getGcmServiceInfo(appContext)
-            switchBarPreference.isChecked = statusInfo.configuration.enabled
-            pushStatusCategory.isVisible = statusInfo != null && statusInfo.configuration.enabled
+            val pushEnabled = statusInfo != null && statusInfo.configuration.enabled
+            switchBarPreference.isChecked = pushEnabled
+            pushStatusCategory.isVisible = pushEnabled
+            pushDozeTempAllowlistWarning.isVisible = pushEnabled && DozeTempAllowlistHelper.isMissingTempAllowlistPermission(appContext)
             pushStatus.summary = if (statusInfo != null && statusInfo.connected) {
                 appContext.getString(R.string.gcm_network_state_connected, DateUtils.getRelativeTimeSpanString(statusInfo.startTimestamp, System.currentTimeMillis(), 0))
             } else {

@@ -37,6 +37,12 @@
             android:title="@string/pref_info_status"
             tools:summary="Connected since 15 minutes ago"
             app:iconSpaceReserved="false" />
+        <org.microg.gms.ui.TextPreference
+            android:key="pref_push_doze_temp_allowlist_warning"
+            android:icon="@drawable/ic_circle_warn"
+            android:selectable="false"
+            android:summary="@string/gcm_doze_temp_allowlist_missing_warning"
+            app:isPreferenceVisible="false" />
     </PreferenceCategory>
     <PreferenceCategory android:layout="@layout/preference_category_no_label">
         <org.microg.gms.ui.FooterPreference
