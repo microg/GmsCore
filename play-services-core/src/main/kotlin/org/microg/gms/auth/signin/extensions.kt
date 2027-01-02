@@ -23,6 +23,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.microg.gms.auth.AuthManager
+import org.microg.gms.auth.AuthPrefs
 import org.microg.gms.auth.ConsentCookiesResponse
 import org.microg.gms.auth.ConsentUrlResponse
 import org.microg.gms.auth.NonceWrapper
@@ -70,10 +71,14 @@ val consentRequestOptions: String?
         Base64.encodeToString(requestOptions.encode(), Base64.DEFAULT)
     }.getOrNull()
 
-fun getOAuthManager(context: Context, packageName: String, options: GoogleSignInOptions?, account: Account, includeGrantedScopes: String? = null): AuthManager {
-    val scopes = options?.scopes.orEmpty().sortedBy { it.scopeUri }.toMutableList().apply {
+internal fun resolveOAuthScopes(options: GoogleSignInOptions?): List<Scope> {
+    return options?.scopes.orEmpty().toMutableSet().apply {
         if (options?.includeGame == true) { add(Scope(Scopes.GAMES_LITE)) }
-    }
+    }.sortedBy { it.scopeUri }
+}
+
+fun getOAuthManager(context: Context, packageName: String, options: GoogleSignInOptions?, account: Account, includeGrantedScopes: String? = null): AuthManager {
+    val scopes = resolveOAuthScopes(options)
     return AuthManager(context, account.name, packageName, "oauth2:${scopes.joinToString(" ")}").also {
         it.includeGrantedScopes = includeGrantedScopes ?: "1"
     }
@@ -117,7 +122,7 @@ suspend fun checkAccountAuthStatus(context: Context, packageName: String, scopeL
 suspend fun performSignIn(context: Context, packageName: String, options: GoogleSignInOptions?, account: Account, permitted: Boolean = false, idNonce: String? = null, includeGrantedScopes: String? = null): Pair<String?, GoogleSignInAccount?> {
     val authManager = getOAuthManager(context, packageName, options, account, includeGrantedScopes)
     var authResponse = withContext(Dispatchers.IO) {
-        if (options?.includeUnacceptableScope == true || !permitted) {
+        if (options?.includeUnacceptableScope == true || (!permitted && !authManager.isPermitted && !AuthPrefs.isTrustGooglePermitted(context))) {
             authManager.setTokenRequestOptions(consentRequestOptions)
         }
         if (permitted) authManager.isPermitted = true
