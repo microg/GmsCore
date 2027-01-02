@@ -56,6 +56,10 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
     override fun signIn(callback: IGamesConnectCallbacks?, request: GamesSignInRequest?) {
         Log.d(TAG, "signIn($request)")
         suspend fun sendSignInRequired() {
+            if (request?.previousStepResolutionResult != null) {
+                callback?.onSignIn(Status(CommonStatusCodes.SIGN_IN_REQUIRED), null)
+                return
+            }
             val resolution = PendingIntentCompat.getActivity(context, packageName.hashCode(), Intent(context, GamesSignInActivity::class.java).apply {
                 putExtra(EXTRA_GAME_PACKAGE_NAME, packageName)
                 putExtra(EXTRA_ACCOUNT, GamesConfigurationService.getDefaultAccount(context, packageName))
@@ -109,7 +113,7 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
             Log.d(TAG, "autoSelectLogin: account: ${account.name}")
             val authManager = AuthManager(context, account.name, packageName, "oauth2:${Scopes.GAMES_LITE}")
             if (!authManager.isPermitted && !AuthPrefs.isTrustGooglePermitted(context)) return false
-            val performGamesSignInStatus = performGamesSignIn(context, packageName, account)
+            val performGamesSignInStatus = performGamesSignIn(context, packageName, account, permitted = authManager.isPermitted)
             if (performGamesSignInStatus) {
                 GamesConfigurationService.setDefaultAccount(context, packageName, account)
             }

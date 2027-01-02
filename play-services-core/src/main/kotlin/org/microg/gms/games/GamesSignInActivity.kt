@@ -1,4 +1,4 @@
-﻿/*
+/*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -62,10 +62,10 @@ class GamesSignInActivity : AppCompatActivity() {
                 runCatching { notifyGamePlayed(this, gamePackageName!!, account) }
             }
             GamesConfigurationService.setDefaultAccount(this, gamePackageName, account)
+            setResult(RESULT_OK, Intent().apply {
+                putExtra(EXTRA_ACCOUNT, account)
+            })
         }
-        setResult(RESULT_OK, Intent().apply {
-            putExtra(EXTRA_ACCOUNT, account)
-        })
         finish()
     }
 

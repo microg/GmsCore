@@ -39,6 +39,7 @@ import okhttp3.OkHttpClient
 import org.json.JSONObject
 import org.microg.gms.auth.AuthConstants
 import org.microg.gms.auth.AuthManager
+import org.microg.gms.auth.AuthPrefs
 import org.microg.gms.auth.consent.CONSENT_RESULT
 import org.microg.gms.auth.signin.consentRequestOptions
 import org.microg.gms.auth.signin.performConsentView
@@ -265,7 +266,7 @@ suspend fun performGamesSignIn(
     if (realScopes.size == 1) authManager.setItCaveatTypes("2")
     if (permitted) {
         authManager.isPermitted = true
-    } else {
+    } else if (!authManager.isPermitted && !AuthPrefs.isTrustGooglePermitted(context)) {
         authManager.setTokenRequestOptions(consentRequestOptions)
     }
     var authResponse = withContext(Dispatchers.IO) { authManager.requestAuthWithBackgroundResolution(true) }

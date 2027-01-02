@@ -118,7 +118,7 @@ class GamesService : BaseService(TAG, GmsService.GAMES) {
                 }
 
                 try {
-                    if (!performGamesSignIn(this@GamesService, packageName, account, scopes = scopes)) {
+                    if (!performGamesSignIn(this@GamesService, packageName, account, permitted = authManager.isPermitted, scopes = scopes)) {
                         Log.d(TAG, "performGamesSignIn fail, sign in required")
                         return@launchWhenStarted sendSignInRequired(account)
                     }
