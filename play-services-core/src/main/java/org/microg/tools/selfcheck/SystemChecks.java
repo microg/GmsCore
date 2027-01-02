@@ -27,6 +27,8 @@ import androidx.fragment.app.Fragment;
 
 import com.google.android.gms.R;
 
+import org.microg.gms.gcm.DozeTempAllowlistHelper;
+
 import static org.microg.tools.selfcheck.SelfCheckGroup.Result.Negative;
 import static org.microg.tools.selfcheck.SelfCheckGroup.Result.Positive;
 
@@ -43,6 +45,7 @@ public class SystemChecks implements SelfCheckGroup, SelfCheckGroup.CheckResolve
     @Override
     public void doChecks(Context context, ResultCollector collector) {
         isBatterySavingDisabled(context, collector);
+        hasDozeTempAllowlistPermission(context, collector);
     }
 
     private void isBatterySavingDisabled(final Context context, ResultCollector collector) {
@@ -50,6 +53,12 @@ public class SystemChecks implements SelfCheckGroup, SelfCheckGroup.CheckResolve
         collector.addResult(context.getString(R.string.self_check_name_battery_optimizations),
                 pm.isIgnoringBatteryOptimizations(context.getPackageName()) ? Positive : Negative,
                 context.getString(R.string.self_check_resolution_battery_optimizations), this);
+    }
+
+    private void hasDozeTempAllowlistPermission(final Context context, ResultCollector collector) {
+        collector.addResult(context.getString(R.string.self_check_name_doze_temp_allowlist),
+                DozeTempAllowlistHelper.isMissingTempAllowlistPermission(context) ? Negative : Positive,
+                context.getString(R.string.self_check_resolution_doze_temp_allowlist));
     }
 
     @Override

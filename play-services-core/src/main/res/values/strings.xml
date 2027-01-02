@@ -140,6 +140,8 @@ Please set up a password, PIN, or pattern lock screen."</string>
 
     <string name="self_check_name_battery_optimizations">Battery optimizations ignored:</string>
     <string name="self_check_resolution_battery_optimizations">Touch here to disable battery optimizations. Not doing this may result in misbehaving applications.</string>
+    <string name="self_check_name_doze_temp_allowlist">Doze push network exemption granted:</string>
+    <string name="self_check_resolution_doze_temp_allowlist">microG lacks the privileged CHANGE_DEVICE_IDLE_TEMP_WHITELIST permission because it is installed as a user app. Apps woken by high-priority push data messages in Doze cannot access the network until opened unless microG is installed as a privileged system app.</string>
 
     <!-- Settings strings -->
 
@@ -217,6 +219,7 @@ Please set up a password, PIN, or pattern lock screen."</string>
     <string name="gcm_messages_counter">Messages: <xliff:g example="123">%1$d</xliff:g> (<xliff:g example="12345">%2$d</xliff:g> bytes)</string>
     <string name="gcm_network_state_disconnected">Disconnected</string>
     <string name="gcm_network_state_connected">Connected since <xliff:g example="2 hours ago">%1$s</xliff:g></string>
+    <string name="gcm_doze_temp_allowlist_missing_warning">microG lacks CHANGE_DEVICE_IDLE_TEMP_WHITELIST (not installed as a privileged system app). Apps woken by high-priority push data messages during Doze will not receive temporary network access.</string>
     <string name="gcm_enable_switch">Receive push notifications</string>
     <string name="gcm_allow_app_popup">Allow <xliff:g example="F-Droid">%1$s</xliff:g> to register for push notifications?</string>
 

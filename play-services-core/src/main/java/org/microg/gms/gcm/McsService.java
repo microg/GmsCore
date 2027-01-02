@@ -184,32 +184,37 @@ public class McsService extends Service implements Handler.Callback {
         heartbeatIntent = PendingIntentCompat.getService(this, 0, new Intent(ACTION_HEARTBEAT, null, this, McsService.class), 0, false);
         alarmManager = (AlarmManager) getSystemService(ALARM_SERVICE);
         powerManager = (PowerManager) getSystemService(POWER_SERVICE);
-        if (SDK_INT >= 23 && checkSelfPermission("android.permission.CHANGE_DEVICE_IDLE_TEMP_WHITELIST") == PackageManager.PERMISSION_GRANTED) {
-            try {
-                if (SDK_INT >= 31) {
-                    Class<?> powerExemptionManagerClass = Class.forName("android.os.PowerExemptionManager");
-                    powerExemptionManager = getSystemService(powerExemptionManagerClass);
-                    addToTemporaryAllowListMethod =
-                            powerExemptionManagerClass.getMethod("addToTemporaryAllowList", String.class, int.class, String.class, long.class);
-                } else {
-                    String deviceIdleControllerName = "deviceidle";
-                    try {
-                        Field field = Context.class.getField("DEVICE_IDLE_CONTROLLER");
-                        deviceIdleControllerName = (String) field.get(null);
-                    } catch (Exception ignored) {
+        if (SDK_INT >= 23) {
+            int tempAllowlistPermission = checkSelfPermission(DozeTempAllowlistHelper.PERMISSION_CHANGE_DEVICE_IDLE_TEMP_WHITELIST);
+            if (tempAllowlistPermission == PackageManager.PERMISSION_GRANTED) {
+                try {
+                    if (SDK_INT >= 31) {
+                        Class<?> powerExemptionManagerClass = Class.forName("android.os.PowerExemptionManager");
+                        powerExemptionManager = getSystemService(powerExemptionManagerClass);
+                        addToTemporaryAllowListMethod =
+                                powerExemptionManagerClass.getMethod("addToTemporaryAllowList", String.class, int.class, String.class, long.class);
+                    } else {
+                        String deviceIdleControllerName = "deviceidle";
+                        try {
+                            Field field = Context.class.getField("DEVICE_IDLE_CONTROLLER");
+                            deviceIdleControllerName = (String) field.get(null);
+                        } catch (Exception ignored) {
+                        }
+                        IBinder binder = (IBinder) Class.forName("android.os.ServiceManager")
+                                .getMethod("getService", String.class).invoke(null, deviceIdleControllerName);
+                        if (binder != null) {
+                            deviceIdleController = Class.forName("android.os.IDeviceIdleController$Stub")
+                                    .getMethod("asInterface", IBinder.class).invoke(null, binder);
+                            getUserIdMethod = UserHandle.class.getMethod("getUserId", int.class);
+                            addPowerSaveTempWhitelistAppMethod = deviceIdleController.getClass()
+                                    .getMethod("addPowerSaveTempWhitelistApp", String.class, long.class, int.class, String.class);
+                        }
                     }
-                    IBinder binder = (IBinder) Class.forName("android.os.ServiceManager")
-                            .getMethod("getService", String.class).invoke(null, deviceIdleControllerName);
-                    if (binder != null) {
-                        deviceIdleController = Class.forName("android.os.IDeviceIdleController$Stub")
-                                .getMethod("asInterface", IBinder.class).invoke(null, binder);
-                        getUserIdMethod = UserHandle.class.getMethod("getUserId", int.class);
-                        addPowerSaveTempWhitelistAppMethod = deviceIdleController.getClass()
-                                .getMethod("addPowerSaveTempWhitelistApp", String.class, long.class, int.class, String.class);
-                    }
+                } catch (Exception e) {
+                    Log.w(TAG, e);
                 }
-            } catch (Exception e) {
-                Log.w(TAG, e);
+            } else {
+                DozeTempAllowlistHelper.warnOnceOnInitIfMissing(SDK_INT, tempAllowlistPermission, TAG);
             }
         }
         synchronized (McsService.class) {
@@ -645,19 +650,37 @@ public class McsService extends Service implements Handler.Callback {
     private void addPowerSaveTempWhitelistApp(String packageName) {
         if (SDK_INT >= 31) {
             try {
-                if (addToTemporaryAllowListMethod != null && powerExemptionManager != null) {
+                boolean available = addToTemporaryAllowListMethod != null && powerExemptionManager != null;
+                if (available) {
                     logd(this, "Adding app " + packageName + " to the temp allowlist");
-                    addToTemporaryAllowListMethod.invoke(powerExemptionManager, packageName, 0, "GCM Push", 10000);
+                    addToTemporaryAllowListMethod.invoke(
+                            powerExemptionManager,
+                            packageName,
+                            0,
+                            DozeTempAllowlistHelper.TEMP_ALLOWLIST_REASON,
+                            DozeTempAllowlistHelper.TEMP_ALLOWLIST_DURATION_MS
+                    );
+                } else {
+                    DozeTempAllowlistHelper.warnOnceOnDeliveryIfUnavailable(SDK_INT, false, packageName, TAG);
                 }
             } catch (Exception e) {
-                Log.e(TAG, "Error adding app" + packageName + " to the temp allowlist.", e);
+                Log.e(TAG, "Error adding app " + packageName + " to the temp allowlist.", e);
             }
         } else if (SDK_INT >= 23) {
             try {
-                if (getUserIdMethod != null && addPowerSaveTempWhitelistAppMethod != null && deviceIdleController != null) {
+                boolean available = getUserIdMethod != null && addPowerSaveTempWhitelistAppMethod != null && deviceIdleController != null;
+                if (available) {
                     int userId = (int) getUserIdMethod.invoke(null, getPackageManager().getApplicationInfo(packageName, 0).uid);
                     logd(this, "Adding app " + packageName + " for userId " + userId + " to the temp whitelist");
-                    addPowerSaveTempWhitelistAppMethod.invoke(deviceIdleController, packageName, 10000, userId, "GCM Push");
+                    addPowerSaveTempWhitelistAppMethod.invoke(
+                            deviceIdleController,
+                            packageName,
+                            DozeTempAllowlistHelper.TEMP_ALLOWLIST_DURATION_MS,
+                            userId,
+                            DozeTempAllowlistHelper.TEMP_ALLOWLIST_REASON
+                    );
+                } else {
+                    DozeTempAllowlistHelper.warnOnceOnDeliveryIfUnavailable(SDK_INT, false, packageName, TAG);
                 }
             } catch (Exception e) {
                 Log.w(TAG, e);
