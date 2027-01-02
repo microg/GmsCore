@@ -98,6 +98,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.android.vending.licensing.ILicensingService" />
+                <action android:name="com.android.vending.licensing.IBackgroundLicensingService" />
             </intent-filter>
         </service>
 

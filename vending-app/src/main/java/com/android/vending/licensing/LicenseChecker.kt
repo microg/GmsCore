@@ -10,11 +10,15 @@ import android.util.Log
 import com.android.vending.AUTH_TOKEN_SCOPE
 import com.android.vending.buildRequestHeaders
 import com.android.vending.getAuthToken
+import io.ktor.client.plugins.ClientRequestException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import org.microg.vending.billing.core.HttpClient
 import org.microg.vending.billing.proto.GoogleApiResponse
 import java.io.IOException
 
 private const val TAG = "FakeLicenseChecker"
+internal const val LICENSE_AUTH_TOKEN_TIMEOUT_MS = 15_000L
 
 /* Possible response codes for checkLicense v1, from
  * https://developer.android.com/google/play/licensing/licensing-reference#server-response-codes and
@@ -104,34 +108,114 @@ suspend fun HttpClient.checkLicense(
 ) : LicenseResponse {
 
     val auth = try {
-        getAuthToken(accountManager, account, AUTH_TOKEN_SCOPE)
-            .getString(AccountManager.KEY_AUTHTOKEN)
+        withTimeoutOrNull(LICENSE_AUTH_TOKEN_TIMEOUT_MS) {
+            getAuthToken(accountManager, account, AUTH_TOKEN_SCOPE)
+                .getString(AccountManager.KEY_AUTHTOKEN)
+        }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: AuthenticatorException) {
-        Log.e(TAG, "Could not fetch auth token for account $account")
+        Log.e(TAG, "Could not fetch auth token for account $account", e)
+        return ErrorResponse(ERROR_CONTACTING_SERVER)
+    } catch (e: IOException) {
+        Log.e(TAG, "Network error while fetching auth token for account $account", e)
+        return ErrorResponse(ERROR_CONTACTING_SERVER)
+    } catch (e: OperationCanceledException) {
+        Log.e(TAG, "Auth token request canceled for account $account", e)
+        return ErrorResponse(ERROR_CONTACTING_SERVER)
+    } catch (e: Exception) {
+        Log.e(TAG, "Unexpected error fetching auth token for account $account", e)
         return ErrorResponse(ERROR_CONTACTING_SERVER)
     }
 
-    if (auth == null) {
+    if (auth.isNullOrEmpty()) {
         return ErrorResponse(ERROR_CONTACTING_SERVER)
     }
 
-    val decodedAndroidId = androidId?.toLong(16) ?: 1
+    val decodedAndroidId = androidId?.toLongOrNull(16) ?: 1L
 
     return try {
         when (queryData) {
             is V1Parameters -> makeLicenseV1Request(
                 packageName, auth, packageInfo.versionCode, queryData.nonce, decodedAndroidId
-            )
+            ) ?: ErrorResponse(ERROR_CONTACTING_SERVER)
             is V2Parameters -> makeLicenseV2Request(
                 packageName, auth, packageInfo.versionCode, decodedAndroidId
-            )
-        } ?: ErrorResponse(NOT_LICENSED)
+            ) ?: ErrorResponse(NOT_LICENSED)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ClientRequestException) {
+        Log.e(TAG, "Encountered HTTP ${e.response.status.value} during license check for $packageName")
+        ErrorResponse(ERROR_CONTACTING_SERVER)
     } catch (e: IOException) {
         Log.e(TAG, "Encountered a network error during operation", e)
         ErrorResponse(ERROR_CONTACTING_SERVER)
     } catch (e: OperationCanceledException) {
         ErrorResponse(ERROR_CONTACTING_SERVER)
+    } catch (e: Exception) {
+        Log.e(TAG, "Encountered an unexpected error during license check", e)
+        ErrorResponse(ERROR_CONTACTING_SERVER)
     }
+}
+
+internal suspend fun <A> resolveLicenseAcrossAccounts(
+    accounts: List<A>,
+    purchaseFreeApps: Boolean,
+    checkAccount: suspend (A) -> LicenseResponse,
+    acquireFreeApp: suspend (A) -> Boolean,
+): LicenseResponse {
+    var lastResponse: LicenseResponse = ErrorResponse(ERROR_CONTACTING_SERVER)
+    var licensedOldKeyResponse: LicenseResponse? = null
+    for (account in accounts) {
+        lastResponse = try {
+            checkAccount(account)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "License check failed for account", e)
+            ErrorResponse(ERROR_CONTACTING_SERVER)
+        }
+
+        if (lastResponse.result == LICENSED) {
+            return lastResponse
+        }
+        if (lastResponse.result == LICENSED_OLD_KEY && licensedOldKeyResponse == null) {
+            licensedOldKeyResponse = lastResponse
+        }
+    }
+
+    if (licensedOldKeyResponse != null) {
+        return licensedOldKeyResponse
+    }
+
+    if (purchaseFreeApps) {
+        for (account in accounts) {
+            val acquired = try {
+                acquireFreeApp(account)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Auto-purchase failed for account", e)
+                false
+            }
+            if (acquired) {
+                lastResponse = try {
+                    checkAccount(account)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Post-purchase license check failed for account", e)
+                    ErrorResponse(ERROR_CONTACTING_SERVER)
+                }
+                if (lastResponse.result == LICENSED || lastResponse.result == LICENSED_OLD_KEY) {
+                    return lastResponse
+                }
+            }
+        }
+    }
+
+    return lastResponse
 }
 
 suspend fun HttpClient.makeLicenseV1Request(
@@ -139,7 +223,8 @@ suspend fun HttpClient.makeLicenseV1Request(
 ): V1Response? = get(
     url = "https://play-fe.googleapis.com/fdfe/apps/checkLicense?pkgn=$packageName&vc=$versionCode&nnc=$nonce",
     headers = buildRequestHeaders(auth, androidId),
-    adapter = GoogleApiResponse.ADAPTER
+    adapter = GoogleApiResponse.ADAPTER,
+    cache = false
 ).payload?.licenseV1Response?.let {
     if (it.result != null && it.signedData != null && it.signature != null) {
         V1Response(it.result, it.signedData, it.signature)
@@ -154,7 +239,8 @@ suspend fun HttpClient.makeLicenseV2Request(
 ): V2Response? = get(
     url = "https://play-fe.googleapis.com/fdfe/apps/checkLicenseServerFallback?pkgn=$packageName&vc=$versionCode",
     headers = buildRequestHeaders(auth, androidId),
-    adapter = GoogleApiResponse.ADAPTER
+    adapter = GoogleApiResponse.ADAPTER,
+    cache = false
 ).payload?.licenseV2Response?.license?.jwt?.takeIf { it.isNotEmpty() }?.let {
     // Field present and non-empty ←→ user has license
     V2Response(LICENSED, it)
