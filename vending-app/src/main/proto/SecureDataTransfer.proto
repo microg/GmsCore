@@ -1,0 +1,44 @@
+syntax = "proto2";
+
+package play.gateway.adapter.phonesky;
+
+option java_package = "com.google.android.finsky.securedatatransfer";
+option java_multiple_files = true;
+
+message GetApplicationsSecureDataRequest {
+  repeated ApplicationSecureDataRequest requests = 1;
+  optional bytes wrapping_key = 2;
+  optional string integrity_token = 3;
+}
+
+message ApplicationSecureDataRequest {
+  optional string package_name = 1;
+  optional int32 version_code = 2;
+  oneof request_type {
+    AntiTamperEncryptionKeyRequest anti_tamper_key_request = 4;
+  }
+}
+
+message AntiTamperEncryptionKeyRequest {
+}
+
+message GetApplicationsSecureDataResponse {
+  repeated ApplicationSecureDataResponse responses = 1;
+}
+
+message ApplicationSecureDataResponse {
+  optional string package_name = 1;
+  optional int32 version_code = 2;
+  oneof response_type {
+    AntiTamperEncryptionKeyData anti_tamper_key_data = 4;
+  }
+}
+
+message AntiTamperEncryptionKeyData {
+  optional int32 status = 1;
+  optional bytes encrypted_key_payload = 2;
+  oneof protection_key {
+    bytes wrapped_protection_key = 3;
+    bytes unwrapped_protection_key = 6;
+  }
+}
